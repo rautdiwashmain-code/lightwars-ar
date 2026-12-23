@@ -1,5 +1,5 @@
 /*
- * LightWars audio: every sound and every bar of music is synthesized here, in code.
+ * LightWars audio: every sound is synthesized here, in code.
  * No asset files, no network, no dependencies.
  * The one exception is two short voice lines, embedded near the end of this file. Load it as a plain <script>, or inline it.
  *
@@ -8,17 +8,16 @@
  *   LWAudio.shot(gun, {...})                  that gun's shot, or the plain blaster for an unknown gun
  *   LWAudio.reload(gun, {...})                that gun's reload, or the plain one
  *   const h = LWAudio.loop(name, {...})       looping sound. h.set({pan, volume, rate}); h.stop()
- *   LWAudio.music('menu'|'battle'|'boss'|'off')   the scene. One built-in song plays through all of them;
- *                                             'off' silences it only while a voice line is recorded.
+ *   LWAudio.music('menu'|'battle'|'boss'|'off')   the scene. The game has no music, so this is silent;
+ *                                             only the soundboard (LW_CLASSIC_MUSIC) plays tracks.
  *   LWAudio.intensity(0..1)                   brings in the drive and lead layers of battle/boss music
  *   LWAudio.setVolume({master, sfx, music})   each 0..1
  *   LWAudio.setMuted(true|false)
  *   LWAudio.ready                             promise: all sounds rendered
- *   LWAudio.song(url, {start})                the player's own song replaces the music: it starts at
+ *   LWAudio.song(url, {start})                a song of the page's own (not used by the game): it starts at
  *                                             the next tap, plays on through every music() change and
  *                                             loops back to `start` (seconds). song(null) removes it.
- *                                             Screen and storage for this are in lw-mysong.js.
- *   LWAudio.songControl({pause, seek, start, rate}) for that screen: hold it, jump to a second,
+ *   LWAudio.songControl({pause, seek, start, rate}) hold it, jump to a second,
  *                                             move the start point, or play slightly faster or slower
  *   LWAudio.otherApp(true|false)              no music from the game, and on iPhone let a music app
  *                                             that is already playing carry on underneath
@@ -730,10 +729,6 @@
    * Player
    * ---------------------------------------------------------------------------------------- */
   const classic = !!root.LW_CLASSIC_MUSIC; // set before this file loads: menu, battle and boss each get their own track
-  /* The game's own song, a finished recording beside this file. It has half a second of its own end
-   * in front and of its own start behind, so the loop has no gap whatever padding a decoder adds. */
-  const SONG = { file: 'lightwars-song.mp3', from: 0.5, length: 36 * 4 * 60 / 100, level: 0.65 };
-  const here = root.document && root.document.currentScript && root.document.currentScript.src;
   const synth = createSynth(classic);
   const Ctx = root.AudioContext || root.webkitAudioContext;
   const sounds = {};  // name -> AudioBuffer[] (takes)
@@ -803,13 +798,11 @@
     else if (player.el.paused) player.el.play().catch(() => {});
     if (!player.seeking) player.gain.gain.setTargetAtTime(ownLevel(), ctx.currentTime, 0.04);
   }
-  /* One song from the first tap to the last screen. music('off') stops it only while the microphone
-   * is recording a voice line; the game over screen keeps it. */
-  let begun = false;
+  /* The game plays sound effects only. Music exists just for the soundboard (LW_CLASSIC_MUSIC). */
   const wantedNow = () => {
     if (own || outside) return 'off';
     if (classic) return songWanted;
-    return begun && !(songWanted === 'off' && sessionType === 'play-and-record') ? 'theme' : 'off';
+    return 'off';
   };
 
   function applySession() {
@@ -851,16 +844,6 @@
       worker.onerror = (e) => { e.preventDefault(); fallBack(); };
     } catch (e) { worker = null; onMain(); }
   });
-
-  function loadSong(tries) {
-    if (classic || !Ctx || !here || !root.fetch) return;
-    const Off = root.OfflineAudioContext || root.webkitOfflineAudioContext;
-    root.fetch(here.replace(/[^/]*$/, '') + SONG.file + (here.match(/\?.*$/) || [''])[0])
-      .then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.arrayBuffer(); })
-      .then((bytes) => new Promise((ok, no) => new Off(2, 1, 44100).decodeAudioData(bytes, ok, no)))
-      .then((b) => { songs.theme = [b]; syncSong(); })
-      .catch((e) => { if (tries > 1) setTimeout(() => loadSong(tries - 1), 4000); else console.warn('LWAudio: the song did not load', e); });
-  }
 
   function loadVoice(name) { // decoding needs no tap; if it fails, the backing plays alone
     try {
@@ -1045,10 +1028,10 @@
     }
     if (want === 'off') return;
     const out = ctx.createGain(); out.connect(bus.duck);
-    out.gain.value = 0; out.gain.setTargetAtTime(want === 'theme' ? SONG.level : 1, t, want === 'menu' ? 0.5 : 0.08);
+    out.gain.value = 0; out.gain.setTargetAtTime(1, t, want === 'menu' ? 0.5 : 0.08);
     const layers = songs[want].map((b, i) => {
       const src = ctx.createBufferSource(), g = ctx.createGain();
-      src.buffer = b; src.loop = true; if (want === 'theme') { src.loopStart = SONG.from; src.loopEnd = SONG.from + SONG.length; } g.gain.value = layerGain(i);
+      src.buffer = b; src.loop = true; g.gain.value = layerGain(i);
       src.connect(g); g.connect(out); src.start(t + 0.05, src.loopStart); // one shared start time keeps layers locked
       return { src, g };
     });
@@ -1063,7 +1046,6 @@
     lucas_dead: { at: 0.3, mp3: VOICE_LUCAS },
   };
   Object.keys(VOICES).forEach(loadVoice);
-  loadSong(3);
 
   root.LWAudio = {
     unlock: onTap,
@@ -1074,7 +1056,6 @@
     music(name) {
       const n = name || 'off';
       if (n !== 'off' && !SCENES.includes(n)) { console.warn('LWAudio: unknown music "' + n + '"'); return; }
-      if (n !== 'off') begun = true;
       songWanted = n; syncSong(); syncOwn();
     },
     intensity(x) {
