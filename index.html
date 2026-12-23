@@ -128,6 +128,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 /* sideways */
 @media(max-height:480px){#boss{right:calc(var(--r) + 96px);width:26%}#bossn{right:calc(var(--r) + 96px);white-space:nowrap}#alive{top:calc(var(--t) + 54px)}}
 @media(max-height:360px) and (orientation:landscape){.left{gap:8px}.build{gap:8px;margin-right:-92px}#hud .side{height:44px}#aim{width:78px;height:78px}#fire{width:92px;height:92px}#mark{left:calc(var(--l) + 92px);bottom:calc(var(--b) + 86px)}#rmed{left:calc(var(--l) + 30vw + 4px);top:calc(var(--t) + 74px);width:60px}#alive{top:calc(var(--t) + 48px);line-height:1.4}#map{left:calc(var(--l) + 86px);width:70px;height:79px}#mic{top:calc(var(--t) + 48px);width:48px;height:48px}#camera{top:calc(var(--t) + 46px);height:48px}#talk{top:calc(var(--t) + 50px)}#slots{gap:4px;bottom:calc(var(--b) + 98px)}#slots button{height:38px}#hp{top:calc(var(--t) + 76px)}#sh{top:calc(var(--t) + 88px)}}
+/* No double-tap or pinch zoom anywhere */
+html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lob button,.lob summary{touch-action:manipulation}
 </style>
 </head>
 <body>
@@ -197,18 +199,18 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <button id="again" class="big">Play again</button><button id="camera3" class="line" hidden>Play again with camera</button><button id="home" class="line">Quit to title</button></div></section>
 
 <!-- Optional parts: the game falls back to simple built-in sounds and shapes if a file is missing -->
-<script src="audio/lightwars-audio.js?v=20"></script>
-<script src="audio/lw-mysong.js?v=20"></script>
-<script src="shield/lw-shield.js?v=20"></script>
-<script src="map/lw-map.js?v=20"></script>
-<script src="voice/lw-voice.js?v=20"></script>
-<script src="controls/lw-controls.js?v=20"></script>
-<script src="cover/lw-cover.js?v=20"></script>
-<script src="visuals/lw-visuals.global.js?v=20"></script>
-<script src="visuals/lw-bombs.js?v=20"></script>
+<script src="audio/lightwars-audio.js?v=21"></script>
+<script src="audio/lw-mysong.js?v=21"></script>
+<script src="shield/lw-shield.js?v=21"></script>
+<script src="map/lw-map.js?v=21"></script>
+<script src="voice/lw-voice.js?v=21"></script>
+<script src="controls/lw-controls.js?v=21"></script>
+<script src="cover/lw-cover.js?v=21"></script>
+<script src="visuals/lw-visuals.global.js?v=21"></script>
+<script src="visuals/lw-bombs.js?v=21"></script>
 <script type="module">
-import { MED, walkDetector } from './pvp/med.js?v=20';
-import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=20';
+import { MED, walkDetector } from './pvp/med.js?v=21';
+import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=21';
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
   colors: { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f, night: 0x0b110f, power: 0x59d8ff },
@@ -967,12 +969,12 @@ async function openPvp() {
   const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; }; vis?.loadHuman?.();
   try {
     if (!await openCam(1920, 1080)) { fail('Playing with friends needs the camera.'); return camHelp(openPvp); }
-    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=20'), import('./pvp/lobby.js?v=20'), import('./pvp/shop.js?v=20')]);
-    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=20')).mountMarks($('marks'), pvp, $('cam'));
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=21'), import('./pvp/lobby.js?v=21'), import('./pvp/shop.js?v=21')]);
+    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=21')).mountMarks($('marks'), pvp, $('cam'));
     voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     map = window.LWMap?.create({ pvp, canvas: $('map'), heading: () => look.seen && window.LWCover ? window.LWCover.heading(look.q) : null, zoom: () => scope.hw, note: t => S.mode === 'pvp' && note(t), onChange: on => $('place').textContent = 'Share my location: ' + (on ? 'on' : 'off') }) ?? null; $('place').textContent = 'Share my location: off';
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
-    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=20'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, extra: both(lookPanel(), selfie.el, voice?.panel, map?.panel) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
+    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=21'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, extra: both(lookPanel(), selfie.el, voice?.panel, map?.panel) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { b.disabled = false; b.textContent = 'Play with friends'; }
 }
@@ -1208,14 +1210,34 @@ const resume = () => { if (S.mode === 'pvp') { $('pause').hidden = true; $('cam'
 $('pbtn').onclick = pause; $('resume').onclick = resume; $('center').onclick = () => { recenter(); resume(); }; $('quit').onclick = $('home').onclick = toTitle; $('again').onclick = () => { snd.start(); newGame(); };
 const showMute = () => $('mute').textContent = 'Sound: ' + (snd.on ? 'on' : 'off'); $('mute').onclick = () => { snd.on = !snd.on; store.set('lw-mute', snd.on ? '0' : '1'); snd.start(); showMute(); }; showMute();
 document.addEventListener('visibilitychange', () => document.hidden && pause());
-for (const t of ['contextmenu', 'gesturestart']) addEventListener(t, e => e.preventDefault());
+for (const t of ['contextmenu', 'dblclick', 'gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+/* iPhone browsers enlarge the page on a double tap or a pinch, whatever the page asks for. In the game no touch reaches the browser;
+   in menus one finger still scrolls, and only a second finger or a quick second tap is taken over. A tap taken over is clicked here. */
+{
+  const opts = { passive: false, capture: true }, taps = new Map(); let lastTap = 0;
+  const typing = t => t.closest?.('input,textarea,select'), inGame = t => !$('hud').hidden && (t === document.body || !!t.closest?.('#hud,#stage'));
+  document.addEventListener('touchstart', e => {
+    for (const t of e.changedTouches) taps.set(t.identifier, [t.clientX, t.clientY]);
+    if (!typing(e.target) && e.cancelable && (inGame(e.target) || e.touches.length > 1)) e.preventDefault();
+  }, opts);
+  document.addEventListener('touchmove', e => { if (e.cancelable && !typing(e.target) && (inGame(e.target) || e.touches.length > 1 || (e.scale ?? 1) !== 1)) e.preventDefault(); }, opts);
+  document.addEventListener('touchend', e => {
+    const t = e.changedTouches[0], from = taps.get(t.identifier), quick = e.timeStamp - lastTap < 400; for (const c of e.changedTouches) taps.delete(c.identifier);
+    lastTap = e.timeStamp; if (typing(e.target) || !e.cancelable || !(inGame(e.target) || quick || e.touches.length)) return;
+    e.preventDefault(); if (from && Math.hypot(t.clientX - from[0], t.clientY - from[1]) < 14) { const b = e.target.closest?.('button,summary,a,label'); if (b && !b.disabled) b.click(); }
+  }, opts);
+  document.addEventListener('touchcancel', e => { for (const c of e.changedTouches) taps.delete(c.identifier); }, opts);
+  // Should the page still end up enlarged, for example after typing a name, put it back.
+  const vp = document.querySelector('meta[name=viewport]'), size = vp.content; let back = 0;
+  visualViewport?.addEventListener('resize', () => { if (visualViewport.scale > 1.01 && !typing(document.activeElement || document.body)) { clearTimeout(back); vp.content = size + ',minimum-scale=1'; back = setTimeout(() => vp.content = size, 300); } });
+}
 // Desktop: the mouse is captured on click where the browser allows it
 $('gl').addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || S.mode !== 'play' || look.motion) return; if (document.pointerLockElement) e.button === 2 ? scope.open() : S.firing = true; else try { $('gl').requestPointerLock?.()?.catch?.(() => {}); } catch {} });
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { S.firing = false; S.aiming = false; } }); addEventListener('mousemove', e => { if (document.pointerLockElement && S.mode === 'play') turnBy(e.movementX * .6, e.movementY * .6); });
 addEventListener('keydown', e => { if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) k === 'rocket' ? launch(k) : pinOut(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') pinOut('grenade'); if (k === '3') pinOut('flash'); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === '2') throwOut('grenade'); if (e.key === '3') throwOut('flash'); if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
-try { extras = (await import('./extras/lw-extras.js?v=20')).create({ THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
+try { extras = (await import('./extras/lw-extras.js?v=21')).create({ THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
 catch (e) { console.warn('Extras not used', e); }
 window.LWMySong?.create({ buttons: [$('song'), $('song2')] });
 toTitle();
