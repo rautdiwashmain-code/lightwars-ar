@@ -16,7 +16,7 @@
 .lwc-fade:not(.down){filter:opacity(var(--lwc-o))}
 .lwc-edit .screen{display:none!important}
 .lwc-edit #hud .lwc{opacity:1!important;outline:1.5px dashed #ffffff80;outline-offset:3px}
-.lwc-edit #hud .lwc[hidden]:not(.lwc-out){display:grid!important}
+.lwc-edit #hud .lwc[hidden]:not(.lwc-out){display:grid!important;place-items:center;place-content:center}
 .lwc-edit #hud .lwc-bad{outline-color:#ff4260}
 .lwc-edit #hud .lwc-sel{outline:2.5px solid #d2ff3c}
 .lwc-edit #hud #msg,.lwc-edit #hud #hint,.lwc-edit #hud #arrows,.lwc-edit #hud #buff{visibility:hidden}

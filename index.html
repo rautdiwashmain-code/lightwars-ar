@@ -18,7 +18,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 Saira,system-ui,sans-serif;
 -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
 [hidden]{display:none!important}
-#cam,#gl{position:fixed;inset:0;width:100%;height:100%}
+#stage,#cam,#gl{position:fixed;inset:0;width:100%;height:100%}
 #cam{object-fit:cover;background:var(--bg);transform-origin:50% 50%}
 #gl{outline:0;touch-action:none}
 h1,h2,.num{font-family:"Saira Extra Condensed","Arial Narrow",Impact,sans-serif;font-weight:800;line-height:.95;margin:0}
@@ -64,7 +64,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .bar i{display:block;height:100%;width:100%;background:var(--you);transform-origin:0 50%}
 #hp{top:calc(var(--t) + 100px);max-width:460px}
 #sh{top:calc(var(--t) + 113px);max-width:460px;height:5px;opacity:0;transition:opacity .25s}#sh i{background:#e6eae2}
-.left{display:grid;gap:12px;justify-items:center}.side{width:84px;line-height:1.1;height:52px;border-radius:8px;background:#0b110f99;border:1.5px solid #ffffff66;font-size:15px;font-weight:600}
+.left{display:grid;gap:12px;justify-items:center}.side small{display:block;font-size:12px;font-weight:400}.side{width:84px;line-height:1.1;height:52px;border-radius:8px;background:#0b110f99;border:1.5px solid #ffffff66;font-size:15px;font-weight:600}
 #boss{top:calc(var(--t) + 142px)}#boss i{background:var(--foe)}
 #bossn{position:absolute;top:calc(var(--t) + 114px);left:var(--l);font-size:24px}
 #ret{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px}
@@ -100,12 +100,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(max-width:389px){#slots{gap:5px}#slots button{width:calc((100vw - 32px - 84px - 21px)/4)}#slots svg{width:42px}}
 @media(max-width:350px){.left .side{width:56px;justify-self:start}#wave{font-size:20px}.kit button{width:44px}#fire{width:92px;height:92px}#aim{width:78px;height:78px}}
 @media(max-width:350px),(max-height:620px) and (orientation:portrait){#hint{top:calc(50% - 108px)}}
-@media(max-height:480px){#slots{display:grid;grid-template-columns:1fr 1fr;gap:6px;bottom:calc(var(--b) + 116px)}#slots button{width:76px;height:42px;grid-auto-flow:column;gap:4px}#slots svg{width:42px;height:21px}#buff{bottom:auto;top:calc(var(--t) + 120px)}#title h1{font-size:64px}#msg{top:calc(var(--t) + 92px);left:var(--l);right:52%;padding:0;text-align:left}#msg b{font-size:44px}#hint{top:calc(50% - 88px)}#title .foot{max-width:380px;gap:8px}#title p{font-size:15px;line-height:1.35}#hp,#sh{right:auto;width:30%;top:calc(var(--t) + 78px)}#sh{top:calc(var(--t) + 91px)}#boss{left:auto;width:34%;top:calc(var(--t) + 84px)}#bossn{left:auto;right:var(--r);top:calc(var(--t) + 54px)}.card h2{font-size:40px}#fs .num{font-size:56px}.card{gap:8px}}
+@media(max-height:480px){#slots{display:grid;grid-template-columns:1fr 1fr;gap:6px;bottom:calc(var(--b) + 116px)}#slots button{width:76px;height:42px;grid-auto-flow:column;gap:4px}#slots svg{width:32px;height:16px}#slots button{font-size:12px;padding:0}#buff{bottom:auto;top:calc(var(--t) + 120px)}#title h1{font-size:64px}#msg{top:calc(var(--t) + 92px);left:var(--l);right:52%;padding:0;text-align:left}#msg b{font-size:44px}#hint{top:calc(50% - 88px)}#title .foot{max-width:380px;gap:8px}#title p{font-size:15px;line-height:1.35}#hp,#sh{right:auto;width:30%;top:calc(var(--t) + 78px)}#sh{top:calc(var(--t) + 91px)}#boss{left:auto;width:34%;top:calc(var(--t) + 84px)}#bossn{left:auto;right:var(--r);top:calc(var(--t) + 54px)}.card h2{font-size:40px}#fs .num{font-size:56px}.card{gap:8px}}
 </style>
 </head>
 <body>
-<video id="cam" playsinline muted autoplay hidden></video>
-<canvas id="gl" tabindex="-1" aria-label="Game view"></canvas>
+<div id="stage"><video id="cam" playsinline muted autoplay hidden></video>
+<canvas id="gl" tabindex="-1" aria-label="Game view"></canvas></div>
 
 <div id="hud" hidden>
   <div class="top">
@@ -128,7 +128,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <div id="hint"></div>
   <div id="slots"></div><div id="buff"></div>
   <div class="pad">
-    <div class="left"><div class="build"><button id="mine" data-ctl="Mine" class="side" aria-label="Landmine"><svg viewBox="0 0 26 22" fill="currentColor"><path d="M10 4h6v4h-6zM5 9h16l4 7H1zM1 18h24v3H1z"/></svg><span>Mine</span></button><button id="wall" data-ctl="Wall" class="side" aria-label="Cover wall"><svg viewBox="0 0 26 22" fill="currentColor"><path d="M1 2l7-1v20l-7-1zM9.500 1h7v20h-7zM18 1l7 1v18l-7 1z"/></svg><span>Wall</span></button></div><button id="shield" data-ctl="Shield" class="side">Shield</button><button id="aim" data-ctl="Aim" class="round">AIM</button></div>
+    <div class="left"><div class="build"><button id="mine" data-ctl="Mine" class="side" aria-label="Landmine"><svg viewBox="0 0 26 22" fill="currentColor"><path d="M10 4h6v4h-6zM5 9h16l4 7H1zM1 18h24v3H1z"/></svg><span>Mine</span></button><button id="wall" data-ctl="Wall" class="side" aria-label="Cover wall"><svg viewBox="0 0 26 22" fill="currentColor"><path d="M1 2l7-1v20l-7-1zM9.500 1h7v20h-7zM18 1l7 1v18l-7 1z"/></svg><span>Wall</span></button></div><button id="shield" data-ctl="Shield" class="side">Shield<small></small></button><button id="aim" data-ctl="Aim" class="round">AIM</button></div>
     <div class="kit">
       <div>
         <button id="rocket" data-ctl="Rocket" aria-label="Rocket"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 1c4 3 5 7 5 11l3 4v4l-5-2H9l-5 2v-4l3-4c0-4 1-8 5-11zM10 19h4l-2 4z"/></svg><span></span></button>
@@ -153,7 +153,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   </div>
 </section>
 <div id="pvp" class="lob" hidden></div>
-<section id="pause" class="screen" hidden><div class="card"><h2>Paused</h2>
+<section id="pause" class="screen" hidden><div class="card"><h2>Paused</h2><small id="hands"></small>
   <button id="resume" class="big">Resume</button><button id="center" class="line">Set this direction as front</button>
   <button id="laser" class="line">Laser sight: on</button><button id="mute" class="line">Sound: on</button><button id="layout" class="line" hidden>Customize buttons</button><button id="quit" class="line">Quit to title</button></div></section>
 <section id="over" class="screen" hidden><div class="card"><h2>Lights out</h2><div id="fs"><div class="num"></div><span></span></div>
@@ -161,11 +161,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <button id="again" class="big">Play again</button><button id="home" class="line">Quit to title</button></div></section>
 
 <!-- Optional parts: the game falls back to simple built-in sounds and shapes if a file is missing -->
-<script src="audio/lightwars-audio.js"></script>
-<script src="shield/lw-shield.js"></script>
-<script src="controls/lw-controls.js"></script>
-<script src="cover/lw-cover.js"></script>
-<script src="visuals/lw-visuals.global.js"></script>
+<script src="audio/lightwars-audio.js?v=9"></script>
+<script src="shield/lw-shield.js?v=9"></script>
+<script src="controls/lw-controls.js?v=9"></script>
+<script src="cover/lw-cover.js?v=9"></script>
+<script src="visuals/lw-visuals.global.js?v=9"></script>
 <script type="module">
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
@@ -444,6 +444,7 @@ const shield = window.LWShield?.create(THREE, { scene, camera, video: $('cam'), 
   if (e === 'block') { snd.fx('hit_armor', null, () => snd.play('triangle', 900, 260, .16, .3)); buzz(25); }
   else if (e === 'break') { snd.fx('shield_break', null, () => snd.play('noise', 4000, 200, .5, .5)); buzz([40, 30, 80]); note('Shield broken. It comes back in 4 seconds'); }
   else if (e === 'raise') snd.play('sine', 280, 760, .2, .16); else if (e === 'lower') snd.play('sine', 600, 240, .14, .1); else if (e === 'ready') { snd.play('sine', 420, 840, .25, .16); note('Shield is back'); }
+  else if (e === 'nohand') note('No hand seen yet. Hold it further from the phone, or hold the Shield button');
 } });
 
 $('name').value = store.get('lw-name') || ''; $('name').oninput = () => store.set('lw-name', $('name').value.trim()); $('name').onkeydown = e => { if (e.key === 'Enter') $('name').blur(); };
@@ -487,7 +488,7 @@ function coverTick(dt) {
 }
 /* Friend battles: the wall in front of the player you are looking at */
 let hid = null;
-const rivalWall = a => { if (cover && hid && a.box && a.id === hid.id && performance.now() - hid.at < 900) { cover.rival({ box: a.box, hp: hid.wall.hp, off: hid.wall.off }, $('cam'), view.fov); return true; } return false; };
+const rivalWall = a => { if (cover && hid && a.box && a.id === hid.id && performance.now() - hid.at < 900) { cover.rival({ box: a.box, hp: hid.wall.hp, off: hid.wall.off }, $('cam'), Math.atan(halfTan(view.fov) / scope.hw) * 360 / Math.PI); return true; } return false; };
 const coverEvents = {
   cover: c => { hid = c.wall ? { ...c, at: performance.now() } : null; },
   wall: d => { if (d.mine) { window.LWCover?.stay(); snd.play('noise', 1600, 90, .3, .5); buzz(40); note('Wall up. Stay behind it'); } },
@@ -506,6 +507,10 @@ if (!cover) $('wall').hidden = $('mine').hidden = true;
 const layout = window.LWControls?.create({ hud: $('hud'), onOpen: () => { if (!S.ammo) resetGuns(); if (!S.kit) Object.assign(S, { kit: { ...CONFIG.kit }, light: CONFIG.player.light, hp: CONFIG.player.hp, over: 0, dbl: 0 }); hudCommon(); }, onChange: n => layoutText(n) });
 const layoutText = n => { $('layout').textContent = 'Customize buttons: ' + n; };
 if (layout) { $('layout').hidden = $('layout2').hidden = false; layoutText(layout.name); $('layout').onclick = $('layout2').onclick = () => layout.open(); }
+
+// What the hand tracking is doing: a word on the Shield button, the details on the pause screen
+const HANDS = { off: ['Hold', 'off'], loading: ['Loading', 'loading'], looking: ['Show hand', 'on, no hand in view'], far: ['Closer', 'on, hand too far away'], seen: ['Hand seen', 'on, hand in view'], slow: ['Hold', 'too slow on this phone, hold the Shield button instead'], failed: ['Hold', 'could not start, hold the Shield button instead'] };
+function showHands() { const s = shield?.status; set('hs', s ? s.code : 'none', c => { $('shield').hidden = c === 'none'; if (s) $('shield').lastChild.textContent = HANDS[c][0]; }); if (s) set('hd', s.code + s.ms + s.via, () => $('hands').textContent = 'Hand tracking: ' + HANDS[s.code][1] + (s.code === 'off' || s.code === 'loading' ? '' : ` (${s.ms} ms, ${s.via})`)); }
 
 /* ---------- Looking around: phone motion, drag, mouse or keys ---------- */
 const look = { motion: false, yaw: 0, pitch: 0, off: 0, q: new Quaternion(), seen: false, keys: {} };
@@ -815,7 +820,7 @@ function hudCommon(dt = .016) {
   hudSlots(); const G = CONFIG.guns[S.gun], am = has(S.gun), low = am && !S.reload && am.mag <= G.mag * .2; set('ht', Math.round(100 * (!am ? 1 : S.reload > 0 ? 1 - S.reload : am.mag / G.mag)), v => $('heat').setAttribute('stroke-dasharray', Math.max(0, v) + ' 100')); set('hc', low ? '#ff4260' : S.reload > 0 ? '#ffffff' : '#d2ff3c', v => $('heat').setAttribute('stroke', v)); set('hw', S.reload > 0 && S.lamp > .3 ? 8 : 4, v => $('heat').setAttribute('stroke-width', v));
   set('hm', S.hitT > 0, v => $('hitm').setAttribute('opacity', v ? 1 : 0)); set('hu', (S.hurtT || 0).toFixed(2), v => $('hurt').style.opacity = v); set('wh', (S.white || 0).toFixed(2), v => $('white').style.opacity = v);
   set('bf', [S.reload > 0 && 'Reloading', S.dbl > 0 && 'Double ' + Math.ceil(S.dbl)].filter(Boolean).join('  '), v => $('buff').textContent = v);
-  set('sb', !shield || shield.tracking, v => $('shield').hidden = v); if (shield) { const z = shield.state; set('se', z.energy.toFixed(2), v => $('sh').firstChild.style.transform = `scaleX(${v})`); set('so', z.up || z.energy < .99, v => $('sh').style.opacity = v ? 1 : 0); }
+  if (shield) { const z = shield.state; set('se', z.energy.toFixed(2), v => $('sh').firstChild.style.transform = `scaleX(${v})`); set('so', z.up || z.energy < .99, v => $('sh').style.opacity = v ? 1 : 0); }
 }
 function hudSolo() {
   const b = S.bossE; set('bo', !!b, v => { $('boss').hidden = $('bossn').hidden = !v; $('bossn').textContent = S.bossName || ''; });
@@ -853,7 +858,7 @@ async function openPvp() {
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { b.disabled = false; b.textContent = 'Play with friends'; }
 }
-function closePvp() { drawStains([]); pvpOffs.forEach(f => f()); pvpOffs = []; unmount?.(); unmount = null; pvp?.leave(); pvp = null; $('pvp').hidden = true; $('radar').hidden = false; $('clock').hidden = true; sight(false); }
+function closePvp() { standUp(); drawStains([]); pvpOffs.forEach(f => f()); pvpOffs = []; unmount?.(); unmount = null; pvp?.leave(); pvp = null; $('pvp').hidden = true; $('radar').hidden = false; $('clock').hidden = true; sight(false); }
 const markOf = id => CONFIG.guns[id]?.model || id;
 const sight = on => $('ticks').setAttribute('stroke', on ? '#ff4260' : '#fff');
 const restock = () => Object.assign(S, { seen: false, kit: { ...CONFIG.kit } });
@@ -861,15 +866,15 @@ function beginMatch() {
   clearField(); Object.assign(S, { mode: 'pvp', t: 0, hp: 100, alive: true, side: 0, slideT: 0, cool: 0, spin: 0, lootN: 0, slash: 0, lootClock: undefined, dbl: 0, lamp: 0, lampT: 0, firing: false, aiming: false, bossE: null, told: {}, count: 0, hurtT: 0, white: 0, combo: 1, wave: 0, queue: [], mixT: 0, fakes: [] }); restock(); resetGuns(); shield?.reset(); shield?.setPlayer({ name: who(pvp?.state?.me) }); shield?.start().then(ok => ok && S.mode === 'pvp' && note('Hold up your left hand for a shield'));
   $('pvp').className = 'lob off'; $('hud').hidden = false; $('dodge').hidden = true; layout?.refresh(); $('radar').hidden = true; $('clock').hidden = false; $('boss').hidden = $('bossn').hidden = true; for (const a of arrows) a.style.opacity = 0; eyeAt.set(0, 0, 0);
 }
-function endMatch() { if (S.mode !== 'pvp') return; layout?.close(); drawStains([]); S.mode = 'lobby'; S.firing = S.aiming = false; shield?.stop(); shield?.reset(); clearField(); snd.quiet(); snd.music('menu'); $('hud').hidden = $('pause').hidden = true; $('pvp').className = 'lob'; $('hurt').style.opacity = $('white').style.opacity = 0; sight(false); }
+function endMatch() { if (S.mode !== 'pvp') return; standUp(); layout?.close(); drawStains([]); S.mode = 'lobby'; S.firing = S.aiming = false; shield?.stop(); shield?.reset(); clearField(); snd.quiet(); snd.music('menu'); $('hud').hidden = $('pause').hidden = true; $('pvp').className = 'lob'; $('hurt').style.opacity = $('white').style.opacity = 0; sight(false); }
 const pvpEvents = {
   state: s => { if (S.mode === 'pvp' && s.phase !== 'live' && s.phase !== 'countdown') endMatch(); },
   rush: () => snd.fx('rush'),
-  aim: a => { S.seen = !!a.id && !rivalWall(a); sight(S.seen); const p = a.id && a.box && pvp?.state?.players.find(p => p.id === a.id); shield?.setRival(p && p.guardUp && p.alive ? { name: p.name, hp: p.health, energy: p.guardEnergy, box: a.box } : null); },
+  aim: a => { if (a.id && a.box) lastBox = { id: a.id, box: a.box, at: performance.now() }; S.seen = !!a.id && !rivalWall(a); sight(S.seen); const p = a.id && a.box && pvp?.state?.players.find(p => p.id === a.id); shield?.setRival(p && p.guardUp && p.alive ? { name: p.name, hp: p.health, energy: p.guardEnergy, box: a.box } : null); },
   matchStart: () => { say('Go', 'Find them and shoot'); snd.fx('countdown_go'); },
   damaged: d => { if (d.mine) { if (d.blocked) shield?.absorb(d.raw); if (d.damage) { vis?.fx.hurtSplat?.(markOf(d.weapon)); S.hurtT = 1; snd.hurt(); markHit(null, who(d.by), d.spot?.part); buzz(90); } } else if (d.byMe) { S.hitT = .16; snd.fx(d.blocked ? 'hit_armor' : 'hit');  vis?.fx.impact(new V3(0, 0, -5), { color: C.you, size: .5 }); buzz(20); } },
-  eliminated: d => { if (d.mine) { S.streak = 0; say('You are out', who(d.by) + ' got you. Back in 5 seconds'); S.firing = S.aiming = false; buzz([80, 60, 200]); snd.fx('lose'); } else if (d.byMe) { say('Tagged', who(d.id)); if (++S.streak >= CONFIG.premium.tagStreak) unlock(CONFIG.premium.tagStreak + ' tags in a row'); snd.fx('drone_die'); vis?.fx.explosion(new V3(0, 0, -5), { size: 1.4, color: C.foe }); buzz([40, 30, 80]); } },
-  respawn: d => { if (d.mine) { restock(); if (!pvp?.state?.rules || pvp.state.rules.loot !== false) resetGuns(); shield?.setHeld(false); say('Back in', 'Shielded for a moment'); snd.fx('respawn'); } },
+  eliminated: d => { if (d.mine) { S.streak = 0; say('You are out', who(d.by) + ' got you. Back in 5 seconds'); S.firing = S.aiming = false; vis?.fx.goDown?.(gun); buzz([80, 60, 200]); snd.fx('lose'); } else if (d.byMe) { say('Tagged', who(d.id)); if (++S.streak >= CONFIG.premium.tagStreak) unlock(CONFIG.premium.tagStreak + ' tags in a row'); snd.fx('drone_die'); if (!dropFighter(d.id)) vis?.fx.explosion(new V3(0, 0, -5), { size: 1.4, color: C.foe }); buzz([40, 30, 80]); } },
+  respawn: d => { if (d.mine) { vis?.fx.rise?.(); restock(); if (!pvp?.state?.rules || pvp.state.rules.loot !== false) resetGuns(); shield?.setHeld(false); say('Back in', 'Shielded for a moment'); snd.fx('respawn'); } },
   blinded: d => { if (d.mine) { S.white = 2; snd.fx('flash_bang'); } else if (d.byMe) note(who(d.id) + ' is blinded'); },
   shotRefused: d => { const t = { friendly: 'That is your team', shielded: 'They are shielded for a moment' }[d.reason]; if (t) tell(t, true); },
   matchEnd: d => { const s = pvp.state, me = s?.players.find(p => p.id === s.me), won = d.winners.includes(me?.team || me?.id); endMatch(); snd.fx(won ? 'win' : 'lose'); },
@@ -884,9 +889,23 @@ function stainTex(n) {
   for (const [color, grow] of [['#3d0610', 4], ['#d4142c', 0]]) { x.fillStyle = x.strokeStyle = color; for (const [bx, by, br] of blobs) { x.lineWidth = br * .9 + grow * 2; x.beginPath(); x.moveTo(64, 64); x.lineTo(bx, by); x.stroke(); x.beginPath(); x.arc(bx, by, br + grow, 0, 7); x.fill(); } }
   x.fillStyle = '#ffffff70'; x.beginPath(); x.ellipse(56, 54, 8, 4, -.6, 0, 7); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return stainArt[i] = t;
 }
+/* World size of one camera-picture pixel, 3 m ahead. The camera's own zoom narrows the picture, so it counts too. */
+const pictureScale = () => { const v = $('cam'); return v.videoWidth ? Math.max(innerWidth / v.videoWidth, innerHeight / v.videoHeight) / (innerHeight / 2) * halfTan(view.fov) / scope.hw * 3 : 0; };
+/* When a player is out: a game figure falls where they stood on the other phone, and their own picture tips over. */
+let lastBox = null, fighter = null;
+function dropFighter(id) {
+  if (!vis?.fx.fallen) return false; const v = $('cam'), k = pictureScale(), fresh = lastBox?.id === id && performance.now() - lastBox.at < 3000;
+  let height = 1.1, x = 0, top = .45;
+  if (k && fresh) { const b = lastBox.box, w = v.videoWidth, h = v.videoHeight; height = Math.max(b.h * h, b.y + b.h > .97 ? b.w * w * 2.6 : 0) * k; x = (b.x + b.w / 2 - .5) * w * k; top = (.5 - b.y) * h * k; }
+  fighter?.stop(); fighter = vis.fx.fallen(stainAt.set(x, top - height, -3), { height }); return true;
+}
+function standUp() { fighter?.stop(); fighter = null; lastBox = null; vis?.fx.rise?.(); }
+function tipView() {
+  const v = vis?.fx.view, on = v && (v.dark > .001 || v.grey > .001 || Math.abs(v.roll) > .001); set('tv', on ? [v.roll, v.zoom, v.drop, v.grey, v.dark].map(x => x.toFixed(3)).join() : '', t => { const [roll, zoom, drop, grey, dark] = t.split(','), e = $('stage').style; e.transform = t && !calm ? `rotate(${-roll}rad) scale(${zoom}) translateY(${-drop * 100}%)` : ''; e.filter = t ? `grayscale(${grey}) brightness(${1 - dark})` : ''; });
+}
 const stains = new Map(), stainAt = new V3();
 function drawStains(list) {
-  const v = $('cam'), w = v.videoWidth, h = v.videoHeight, k = Math.max(innerWidth / w, innerHeight / h) / (innerHeight / 2) * Math.tan(view.fov * Math.PI / 360) * 3; let i = 0;
+  const v = $('cam'), w = v.videoWidth, h = v.videoHeight, k = pictureScale(); let i = 0; list = list.filter(m => pvp?.state?.players.find(p => p.id === m.id)?.alive !== false);
   if (vis?.fx.stain) {
     for (const [n, x] of stains) if (!w || !list.some(m => m.n === n)) { x.dispose(); stains.delete(n); }
     if (w) for (const m of list) { let x = stains.get(m.n); if (!x) stains.set(m.n, x = vis.fx.stain(m.weapon, { seed: m.n })); x.set(stainAt.set((m.x - .5) * w * k, (.5 - m.y) * h * k, -3), m.size * h * k, m.alpha); }
@@ -927,14 +946,14 @@ function launchPvp(kind) {
 let last = 0; const gunAt = new V3(); gunRig.position.set(.06, -.3, -.38);
 const halfTan = x => Math.tan(x * Math.PI / 360);
 function step(dt) {
-  gunRig.visible = S.mode === 'play' || S.mode === 'pause' || (S.mode === 'pvp' && S.alive);
-  if (S.mode === 'title') { vis?.update(dt); S.tt = (S.tt || 0) + dt; camera.fov = 62; const wide = camera.aspect > 1; showcase.position.set(wide ? 1.5 : 0, wide ? 0 : innerHeight < 640 ? .75 : .45, 0); camera.position.set(0, 0, 0); camera.quaternion.identity(); showcase.userData.forEach((m, i) => { m.g.position.y = m.base + Math.sin(S.tt * 1.2 + i * 2) * .08; if (m.spin) m.spin.rotation.z += dt * .7; if (!i && !calm) m.g.rotation.y = Math.sin(S.tt * .5) * .35; }); camera.updateProjectionMatrix(); return; }
+  gunRig.visible = S.mode === 'play' || S.mode === 'pause' || (S.mode === 'pvp' && (S.alive || vis?.fx.view?.dark > 0));
+  if (S.mode === 'title') { vis?.update(dt); tipView(); S.tt = (S.tt || 0) + dt; camera.fov = 62; const wide = camera.aspect > 1; showcase.position.set(wide ? 1.5 : 0, wide ? 0 : innerHeight < 640 ? .75 : .45, 0); camera.position.set(0, 0, 0); camera.quaternion.identity(); showcase.userData.forEach((m, i) => { m.g.position.y = m.base + Math.sin(S.tt * 1.2 + i * 2) * .08; if (m.spin) m.spin.rotation.z += dt * .7; if (!i && !calm) m.g.rotation.y = Math.sin(S.tt * .5) * .35; }); camera.updateProjectionMatrix(); return; }
   if (S.mode === 'pause') return; if (S.mode === 'pvp') { camera.quaternion.identity(); camera.position.set(0, 0, 0); } else { aimCamera(dt); steadyAim(dt, halfTan(view.fov) / halfTan(camera.fov)); }
   if (gun) { const w = Math.min(.13, .38 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * .62), k = Math.min(1, dt * 14), p = gunRig.position; p.lerp(gunAt.set(S.aiming ? 0 : w, (S.aiming ? -.105 : -.128) - (S.reload > 0 ? .06 * Math.sin(Math.PI * Math.min(1, S.reload)) : 0), -.38), k); gunRig.scale.setScalar(camera.aspect < 1 ? .6 : .85); gun.setAim(S.aiming); gun.setCharge?.(has(S.gun) ? S.reload > 0 ? 1 - S.reload : has(S.gun).mag / CONFIG.guns[S.gun].mag : 1); }
   scope.camera(); const f = 2 * Math.atan(halfTan(view.fov) / (S.aiming ? scope.zoom : 1)) * 180 / Math.PI; if (Math.abs(camera.fov - f) > .02) { camera.fov += (f - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
   const now = halfTan(view.fov) / halfTan(camera.fov); $('cam').style.transform = `translate(${steady.x.toFixed(1)}px,${steady.y.toFixed(1)}px) scale(${(now / scope.hw).toFixed(3)})`;
   set('zo', S.aiming && scope.range()[1] > 1 ? scope.zoom.toFixed(1).replace('.0', '') + '×' : 'AIM', v => $('aim').textContent = v); set('zs', now > 3.2, v => $('scope').style.opacity = v ? 1 : 0);
-  if (S.mode === 'play') tick(dt); if (S.mode === 'pvp') tickPvp(dt); if (S.mode === 'play' || S.mode === 'pvp') coverTick(dt); if (S.mode === 'play' || S.mode === 'pvp') { shield?.setPlayer({ hp: S.hp }); shield?.update(dt); } drawLaser(); vis?.update(dt); fadeFx(dt); if (S.mode === 'play') hud();
+  if (S.mode === 'play') tick(dt); if (S.mode === 'pvp') tickPvp(dt); if (S.mode === 'play' || S.mode === 'pvp') coverTick(dt); if (S.mode === 'play' || S.mode === 'pvp') { shield?.setPlayer({ hp: S.hp }); shield?.update(dt); showHands(); } drawLaser(); vis?.update(dt); tipView(); fadeFx(dt); if (S.mode === 'play') hud();
 }
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; step(dt); renderer.render(scene, camera); }
 

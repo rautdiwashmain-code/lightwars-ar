@@ -1,11 +1,11 @@
 /*
- * Lightwars shield: raise your left hand in front of the rear camera and a medieval shield appears in it,
+ * Lightwars shield: raise your free hand in front of the rear camera and a medieval shield appears in it,
  * with the flag of Nepal, the player's name and their health. Cracks show how much strength it has left.
  * The right hand holds the phone and fires. Load as a plain <script>. Needs three.js (passed in).
  *
  *   const sh = LWShield.create(THREE, { scene, camera, video, fov, on })
  *       fov  the vertical view angle that matches the un-zoomed camera picture (the game's CONFIG.fov)
- *       on   on(name), optional: 'raise' 'lower' 'block' 'break' 'ready' for sounds and buzzes
+ *       on   on(name), optional: 'raise' 'lower' 'block' 'break' 'ready' for sounds and buzzes, 'nohand' when none was found for a while
  *   sh.start()               load hand tracking, once the camera runs. Resolves true if it works.
  *   sh.stop()                stop tracking (leaving the match)
  *   sh.reset()               full strength, lowered (new game)
@@ -14,12 +14,13 @@
  *   sh.setPlayer({name, hp}) what is written on it: the player's name and health, 0..100. Cheap to call every frame
  *   sh.setRival({name, hp, energy, box} | null)
  *                            draw the shield of the person at box (0..1 video coordinates). Call again with each new box
- *   sh.setHeld(bool)         raise it with a button instead. For play without a camera.
+ *   sh.setHeld(bool)         raise it with a button instead. Works at any time, also while tracking runs
  *   sh.stopBolt(pos, dmg)    true if a bolt at this world position was just stopped by the shield
  *   sh.block(from, dmg)      true if the shield covers this world direction (beams, explosions)
  *   sh.absorb(dmg)           PvP, direction unknown: returns the damage that still gets through
  *   sh.setHands(1|2)         2 when other people are in view, so a friend's hand cannot take the only slot
- *   sh.tracking              true while hand tracking runs. Show a shield button when it is false.
+ *   sh.tracking              true while hand tracking runs. Keep the button on screen either way
+ *   sh.status                { code, ms, via } code: off loading looking far seen slow failed; ms per look; via GPU or CPU
  *   sh.state                 { up, energy 0..1, broken, box }  up = it blocks right now, and the game locks the gun box = the hand in 0..1 video coordinates, or null
  *
  * Every call is safe at any time. If tracking cannot load, setHeld still works.
@@ -47,6 +48,9 @@
   // Runs once on an empty picture, so the slow first look happens before the fight.
   function warmUp(marker) { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').fillRect(0, 0, 64, 64); try { marker.detectForVideo(c, performance.now()); } catch (e) { console.warn(e); } }
 
+  // Which processor found a hand last time on this phone
+  const remembered = () => { try { return localStorage.getItem('lw-hand'); } catch (e) { return null; } };
+  const remember = v => { try { localStorage.setItem('lw-hand', v); } catch (e) { /* private browsing */ } };
   const cleanName = s => String(s == null ? '' : s).replace(/[\p{C}<>]/gu, '').trim().slice(0, 14) || 'Player';   // same rule as the friends lobby
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -63,19 +67,32 @@
     return Promise.resolve(root.LWVision);
   }
 
-  async function openLandmarker(hands) {
+  async function openLandmarker(hands, delegate) {
     const { vision, fileset } = await loadVision();
     let last;
-    for (const [modelAssetPath, delegate] of [[BASE + 'hand_landmarker.task', 'GPU'], [MODEL, 'GPU'], [BASE + 'hand_landmarker.task', 'CPU'], [MODEL, 'CPU']]) {
+    for (const modelAssetPath of [BASE + 'hand_landmarker.task', MODEL]) {
       try {
         return await vision.HandLandmarker.createFromOptions(fileset, {
           baseOptions: { modelAssetPath, delegate }, runningMode: 'VIDEO', numHands: hands,
-          minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5,
+          minHandDetectionConfidence: .4, minHandPresenceConfidence: .4, minTrackingConfidence: .4,
         });
       } catch (e) { last = e; }
     }
     throw last;
   }
+
+  /* The picture handed to the tracker, with a grey margin around it. The player's hand is close to the phone and
+     often overfills the picture; the margin makes it small enough to be found. While searching, the margins take turns. */
+  const MARGINS = [.6, .15, 1.2], FRAME = 512;
+  class Frame {
+    constructor() { this.canvas = document.createElement('canvas'); this.g = this.canvas.getContext('2d'); }
+    draw(video, margin) {
+      const vw = video.videoWidth, vh = video.videoHeight, k = FRAME / Math.max(vw, vh), W = Math.round(vw * k), H = Math.round(vh * k), c = this.canvas;
+      if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      const w = W / (1 + margin), h = H / (1 + margin); this.g.fillStyle = '#777'; this.g.fillRect(0, 0, W, H); this.g.drawImage(video, (W - w) / 2, (H - h) / 2, w, h); return c;
+    }
+  }
+  const unframe = (result, margin) => { for (const lm of result.landmarks) for (const p of lm) { p.x = (p.x - .5) * (1 + margin) + .5; p.y = (p.y - .5) * (1 + margin) + .5; } return result; };
 
   // Palm length in pixels. The longest of several spans, so a tilted or closed hand still measures right.
   function palmSize(lm, w, h) {
@@ -83,27 +100,26 @@
     return Math.max(d(0, 5), d(0, 9), d(0, 17), d(5, 17) * 1.25);
   }
 
-  /* Decides which hand is the player's own left one, and holds on through single wrong or missing frames. */
-  class LeftHand {
+  /* Finds the player's own hand and holds on through single missing frames. The other hand holds the phone, so any
+     hand this close is the shield hand: left or right is only a tie-breaker, because the tracker mixes them up on
+     fists and half-hidden hands. */
+  class ShieldHand {
     constructor() { this.clear(); }
-    clear() { this.vote = 0; this.lm = null; this.world = null; this.palm = 0; this.up = false; this.age = 9; }
+    clear() { this.looks = 0; this.lm = null; this.world = null; this.palm = 0; this.up = false; this.age = 9; this.far = false; }
     see(result, w, h) {
-      let best = null, bestScore = 0;
+      let best = null, bestScore = 0; this.far = false;
       result.landmarks.forEach((lm, i) => {
-        const palm = palmSize(lm, w, h); if (palm < RULES.nearHand * Math.max(w, h)) return;
-        const c = result.handedness[i][0], left = c.categoryName === 'Left' ? c.score : 1 - c.score;
-        const near = this.lm && Math.hypot((lm[9].x - this.lm[9].x) * w, (lm[9].y - this.lm[9].y) * h) < palm * 1.5;
-        const score = left + (near ? .6 : 0);
-        if (!best || score > bestScore) { best = { lm, palm, left, near, world: result.worldLandmarks[i] }; bestScore = score; }
+        const palm = palmSize(lm, w, h); if (palm < RULES.nearHand * Math.max(w, h)) { this.far = true; return; }
+        const c = result.handedness[i][0], near = this.lm && Math.hypot((lm[9].x - this.lm[9].x) * w, (lm[9].y - this.lm[9].y) * h) < palm * 1.5;
+        const score = (c.categoryName === 'Left' ? c.score : 1 - c.score) + (near ? .6 : 0) + palm / Math.max(w, h);
+        if (!best || score > bestScore) { best = { lm, palm, world: result.worldLandmarks[i] }; bestScore = score; }
       });
-      if (!best) return;
-      if (!best.near) this.vote = this.up ? this.vote * .5 : 0;
-      this.vote += (best.left - this.vote) * .55;
-      this.up = this.vote > (this.up ? .4 : .6); this.age = 0;
-      this.lm = best.lm; this.world = best.world; this.palm = best.palm;
+      if (!best) return false;
+      this.up = ++this.looks > 1; this.age = 0;              // two looks in a row, so a flicker does not raise it
+      this.lm = best.lm; this.world = best.world; this.palm = best.palm; return true;
     }
-    // A hand that leaves the picture keeps its shield for a moment, so one missed look does not drop it. Kept short: the shield locks the gun.
-    tick(dt, every) { const keep = Math.max(.18, every * 1.6); this.age += dt; if (this.age > keep) { this.up = false; if (this.age > keep + .35) { this.vote = 0; this.lm = null; } } }
+    // Kept short: the shield locks the gun.
+    tick(dt, every) { const keep = Math.max(.18, every * 1.6); this.age += dt; if (this.age > keep) { this.up = false; this.looks = 0; this.lm = null; } }
   }
 
   /* ---------- The shield model: a medieval heater shield, oak and steel, carrying the flag of Nepal ---------- */
@@ -244,10 +260,12 @@
   function create(THREE, opt) {
     const { scene, camera, video } = opt, fov = () => opt.fov || 62, say = n => { try { opt.on && opt.on(n); } catch (e) { console.warn(e); } };
     const colors = Object.assign({ you: 0xd2ff3c }, opt.colors);
-    const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), hand = new LeftHand(), model = buildModel(THREE, colors, true);
+    const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), hand = new ShieldHand(), frame = new Frame(), model = buildModel(THREE, colors, true);
     scene.add(model.group);
 
-    let marker = null, opening = null, running = false, hands = 1, wait = 0, every = .1, cost = 12, lastTime = -1, lastStamp = 0, held = false;
+    let marker = null, running = false, hands = 1, wait = 0, every = .1, cost = 12, lastStamp = 0, held = false;
+    const trackers = {}, bad = {};                             // trackers by processor, and why one cannot be used
+    let known = remembered(), via = known || 'GPU', problem = '', turn = 0, margin = MARGINS[0], searching = 0, since = 0, everSeen = false, told = false;
     let strength = RULES.strength, idle = 9, broken = 0, open = 0, up = false, clock = 0, hitN = 0;
     const pose = { p: V(-.07, -.1, -.5), q: new THREE.Quaternion(), r: RULES.radius, set: false };   // in camera space
     const goal = { p: V(), q: new THREE.Quaternion(), r: RULES.radius };
@@ -263,22 +281,37 @@
     }
 
     function look() {
-      if (!running || !marker || !video || video.readyState < 2 || !video.videoWidth || video.currentTime === lastTime) return;
-      lastTime = video.currentTime; const t0 = performance.now(), stamp = lastStamp = Math.max(lastStamp + 1, t0);
-      let res; root.LWShield.busy = true;
-      try { res = marker.detectForVideo(video, stamp); } catch (e) { console.warn('Shield tracking stopped', e); running = false; hand.clear(); return; } finally { root.LWShield.busy = false; }
+      if (!running || !marker || !video || video.readyState < 2 || !video.videoWidth) return;
+      const t0 = performance.now(), stamp = lastStamp = Math.max(lastStamp + 1, t0), vw = video.videoWidth, vh = video.videoHeight;
+      if (!hand.lm) margin = MARGINS[turn++ % MARGINS.length];
+      let found; root.LWShield.busy = true;
+      try { found = hand.see(unframe(marker.detectForVideo(frame.draw(video, margin), stamp), margin), vw, vh); } catch (e) { console.warn('Shield tracking stopped', e); drop('failed'); return; } finally { root.LWShield.busy = false; }
       cost += (performance.now() - t0 - cost) * .2;
-      if (cost > RULES.tooSlow) { console.warn('Hand tracking is too slow on this phone: ' + Math.round(cost) + ' ms'); running = false; hand.clear(); return; }
-      hand.see(res, video.videoWidth, video.videoHeight);
       // At most a quarter of the phone's time, and slower while there is no hand to follow.
-      wait = every = clamp(cost * 4, hand.lm ? 45 : 110, 300) / 1000;
-      if (hand.up && hand.age === 0) follow();
+      wait = every = clamp(cost * 4, hand.lm ? 45 : 80, 300) / 1000;
+      if (found) { if (!everSeen && hand.up) { everSeen = true; known = via; remember(via); } if (hand.up) follow(); }
+      if (cost > RULES.tooSlow) { console.warn('Hand tracking is slow on ' + via + ': ' + Math.round(cost) + ' ms'); drop('slow'); }
+    }
+
+    // Some phones run the tracker on the graphics chip without any error but never find a hand. So until a hand has been
+    // found once on this phone, the two processors take turns. The one that finds it is remembered.
+    const other = () => via === 'GPU' ? 'CPU' : 'GPU';
+    function use(v) { via = v; marker = null; cost = 12; since = 0; hand.clear(); state.box = null; return ready(); }
+    function drop(why) { bad[via] = why; const t = trackers[via]; delete trackers[via]; if (t) t.then(m => m.close()).catch(() => {}); marker = null; hand.clear(); state.box = null; if (known === via) known = null; return bad[other()] ? giveUp(why) : use(other()); }
+    function giveUp(why) { running = false; problem = why; }
+    async function ready() {
+      const mine = via;
+      try {
+        const m = await (trackers[mine] = trackers[mine] || openLandmarker(hands, mine).then(m => { warmUp(m); return m; }));
+        if (mine === via && !bad[mine]) { lastStamp = performance.now(); marker = m; }
+      } catch (e) { console.warn('Hand tracking is not available on ' + mine, e); if (mine === via && !bad[mine]) return drop('failed'); }
     }
 
     function follow() {
       const lm = hand.lm, w = hand.world, vw = video.videoWidth, vh = video.videoHeight, s = Math.max(innerWidth / vw, innerHeight / vh);
-      const depth = clamp(RULES.palm * innerHeight / (2 * Math.tan(fov() * Math.PI / 360) * hand.palm * s), .28, .85);
+      const depth = clamp(RULES.palm * innerHeight / (2 * Math.tan(fov() * Math.PI / 360) * hand.palm * s), .46, .85), halfH = Math.tan(fov() * Math.PI / 360) * depth, halfW = halfH * innerWidth / innerHeight;
       place((lm[0].x + lm[5].x + lm[9].x + lm[17].x) / 4, (lm[0].y + lm[5].y + lm[9].y + lm[17].y) / 4, depth, goal.p);
+      goal.p.x = clamp(goal.p.x, -halfW * .5, halfW * .5); goal.p.y = clamp(goal.p.y, -halfH * .5, halfH * .3);   // a close hand can be centred outside the screen
       // Tilt with the palm, but never far from upright and facing the player, so the name and health stay readable.
       const at = i => V(w[i].x, -w[i].y, -w[i].z), wrist = at(0), n = at(5).sub(wrist).cross(at(17).sub(wrist)).normalize(); if (n.z < 0) n.negate();
       n.multiplyScalar(.45).add(V(0, 0, 1)).normalize();
@@ -313,11 +346,17 @@
       state,
       get tracking() { return running && !!marker; },
       get cost() { return cost; },
-      async start() {
-        if (!video) return false; running = true; opening = opening || openLandmarker(hands);
-        try { const m = await opening; if (!marker) { warmUp(m); lastStamp = performance.now(); marker = m; } return running; } catch (e) { console.warn('Hand tracking is not available', e); opening = null; running = false; return false; }
+      get status() {
+        const code = problem || (!running ? 'off' : !marker ? 'loading' : hand.up ? 'seen' : hand.far ? 'far' : 'looking');
+        return { code, ms: Math.round(cost), via };
       },
-      stop() { running = held = false; hand.clear(); state.box = null; lastTime = -1; },
+      async start() {
+        if (!video) return false; running = true; problem = ''; searching = since = 0; everSeen = told = false;
+        for (const v in bad) if (bad[v] === 'failed') delete bad[v];         // perhaps the connection is back
+        if (bad.GPU && bad.CPU) { giveUp(bad[via]); return false; }
+        await (bad[via] ? use(other()) : ready()); return api.tracking;
+      },
+      stop() { running = held = false; hand.clear(); state.box = null; },
       reset() { strength = RULES.strength; broken = 0; idle = 9; open = 0; up = held = false; hand.clear(); model.group.visible = false; api.setRival(null); Object.assign(state, { up: false, energy: 1, broken: false, box: null }); },
       repair() { strength = RULES.strength; state.energy = 1; if (broken > 0) { broken = 0; state.broken = false; say('ready'); } },
       setPlayer(p) { if (p.name !== undefined) me.name = cleanName(p.name); if (p.hp !== undefined) me.hp = p.hp; },
@@ -328,13 +367,17 @@
         rival.fresh = rival.fresh || rival.open === 0 || p.name !== rival.name; Object.assign(rival, { want: true, age: 0, name: cleanName(p.name), hp: p.hp, energy: p.energy === undefined ? 1 : p.energy, box: p.box });
       },
       setHeld(v) { held = !!v; },
-      setHands(n) { hands = n; if (marker) marker.setOptions({ numHands: n }).catch(e => console.warn(e)); },
+      setHands(n) { hands = n; for (const v in trackers) trackers[v].then(m => m.setOptions({ numHands: n })).catch(e => console.warn(e)); },
       covers(from) { return state.up && covered(from); },
       stopBolt(pos, dmg) { return state.up && pos.distanceTo(camera.position) < RULES.reach && covered(pos) && take(pos, dmg); },
       block(from, dmg) { return state.up && covered(from) && take(from, dmg); },
       absorb(dmg) { if (!state.up) return dmg; const left = Math.max(0, dmg - strength); take(null, dmg); return left; },
       update(dt) {
-        clock += dt; hand.tick(dt, every); if ((wait -= dt) <= 0) look(); if (!hand.lm) state.box = null;
+        clock += dt; hand.tick(dt, every); if ((wait -= dt) <= 0) look();
+if (running && marker && !everSeen && !held) {
+          searching += dt; since += dt; if (searching > 9 && !told) { told = true; say('nohand'); }
+          if (!known && since > 5 && !bad[other()]) use(other());
+        }
         idle += dt; if (broken > 0) { if ((broken -= dt) <= 0) { broken = 0; strength = RULES.strength / 2; say('ready'); } } else if (idle > RULES.refillWait) strength = Math.min(RULES.strength, strength + RULES.refill * dt);
         const want = held || hand.up; if (want !== up) { up = want; if (!broken) say(up ? 'raise' : 'lower'); }
         open = clamp(open + (up ? dt / .28 : -dt / .16), 0, 1);
@@ -355,10 +398,10 @@
         }
         u.flash.value = Math.max(0, u.flash.value - dt * 5);
       },
-      dispose() { api.stop(); scene.remove(model.group); model.free(); if (rival) { scene.remove(rival.model.group); rival.model.free(); rival = null; } if (marker) marker.close(); marker = opening = null; },
+      dispose() { api.stop(); scene.remove(model.group); model.free(); if (rival) { scene.remove(rival.model.group); rival.model.free(); rival = null; } for (const v in trackers) trackers[v].then(m => m.close()).catch(() => {}); marker = null; },
     };
     return api;
   }
 
-  root.LWShield = { create, RULES, busy: false, LeftHand, loadVision };
+  root.LWShield = { create, RULES, busy: false, ShieldHand, loadVision };
 })(window);

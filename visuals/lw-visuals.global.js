@@ -318,7 +318,7 @@ function createVisuals(THREE, opts = {}) {
   // Lit by a made-up room: ceiling, floor, a window-shaped lamp and a cool strip behind. It ignores the scene's own lights, so models look the same everywhere.
   const hullFrag = `
     precision highp sampler3D;
-    uniform sampler2D detail, roomMap; uniform sampler3D vol; uniform vec3 volStep, tint, lamp; uniform float tile, flash, wear, roomMix;
+    uniform sampler2D detail, roomMap; uniform sampler3D vol; uniform vec3 volStep, tint, lamp; uniform float tile, flash, wear, roomMix, fade; uniform vec3 fadeColor;
     varying vec3 vN, vW, vC, vA, vAn, vAl; varying vec4 vS; varying vec2 vUv; varying float vE;
     float pane(vec3 r, vec3 d, vec3 x, vec2 size, float blur) {
       float k = dot(r, d); if (k < 0.02) return 0.0; vec3 y = cross(d, x); vec2 q = abs(vec2(dot(r, x), dot(r, y)) / k);
@@ -340,6 +340,10 @@ function createVisuals(THREE, opts = {}) {
     void main() {
       vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.0 && !gl_FrontFacing) N = -N;
       vec2 uv = vUv * tile; vec4 d = texture2D(detail, uv); float big = texture2D(detail, uv * 0.23 + 0.31).b;
+      
+      #ifdef DISSOLVE
+        float burn = d.b * 0.55 + big * 0.3 + d.r * 0.15 - fade * 1.15 + 0.1; if (fade > 0.001 && burn < 0.0) discard;
+      #endif
       float kind = floor(vS.z * 8.0 + 0.4), rough = vS.x, metal = vS.y, bump = 0.0; vec3 c = vC;
       // how closed in this spot is, and whether the lamp reaches it
       vec3 an = normalize(vAn); float near = texture(vol, vA + an * volStep * 1.7).r, wide = texture(vol, vA + an * volStep * 3.6).g;
@@ -378,14 +382,17 @@ function createVisuals(THREE, opts = {}) {
       vec3 col = diff * E + room(R, rough, lit) * (f0 * fg.x + fg.y) * so;
       col *= tint; col = mix(col, vec3(1.0, 0.97, 0.92), clamp(flash * 0.75, 0.0, 0.85));
       col = col * (1.0 + col * 0.12) / (1.0 + col * 0.42); // soft shoulder, like a camera
+      #ifdef DISSOLVE
+        if (fade > 0.001) col += (fadeColor * 1.6 + 0.35) * smoothstep(0.075, 0.0, burn);
+      #endif
       gl_FragColor = vec4(col, 1.0);
       #include <colorspace_fragment>
     }`;
   const VOL = LOW ? 36 : 56;
-  function hullMat({ vol, tile = 6, wear = 1, bump = true } = {}) {
+  function hullMat({ vol, tile = 6, wear = 1, bump = true, dissolve = false, color = 0xffffff } = {}) {
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...shared, vol: { value: vol ? vol.tex : noVol }, volStep: { value: vol ? vol.step : new V3() }, tint: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 }, tile: { value: tile }, wear: { value: wear } },
-      vertexShader: hullVert, fragmentShader: hullFrag.replaceAll('bumpSize', (6 / tile).toFixed(3)), side: THREE.DoubleSide, defines: LOW ? {} : { SOFT_SHADOW: '', ...(bump ? { BUMP: '' } : {}) },
+      uniforms: { ...shared, vol: { value: vol ? vol.tex : noVol }, volStep: { value: vol ? vol.step : new V3() }, tint: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 }, tile: { value: tile }, wear: { value: wear }, fade: { value: 0 }, fadeColor: { value: new THREE.Color(color) } },
+      vertexShader: hullVert, fragmentShader: hullFrag.replaceAll('bumpSize', (6 / tile).toFixed(3)), side: THREE.DoubleSide, defines: { ...(LOW ? {} : { SOFT_SHADOW: '' }), ...(bump && !LOW ? { BUMP: '' } : {}), ...(dissolve ? { DISSOLVE: '' } : {}) },
     });
     m.color = m.uniforms.tint.value; return m;
   }
@@ -457,7 +464,8 @@ function createVisuals(THREE, opts = {}) {
   qMesh.frustumCulled = false; qMesh.renderOrder = 10; qMesh.name = 'lw-effects';
   if (scene) scene.add(qMesh);
 
-  let q = 0;
+  const BLACK = [0, 0, 0];
+  let q = 0, floorY = null;
   const camR = new V3(), camU = new V3(), camP = new V3(), t1 = new V3(), t2 = new V3(), t3 = new V3(), t4 = new V3();
   const rgbCache = new Map();
   function rgb(hex) { // display values, so blending matches the screen
@@ -509,6 +517,11 @@ function createVisuals(THREE, opts = {}) {
     a.toArray(qPos, o); b.toArray(qPos, o + 3); c.toArray(qPos, o + 6); d.toArray(qPos, o + 9);
     for (let k = 0; k < 4; k++) { qUv[uo + k * 2] = um; qUv[uo + k * 2 + 1] = vm; }
     putCol(i, 0, 0, col, sa, cover * sa); putCol(i, 1, 1, col, sb, cover * sb); putCol(i, 2, 2, col, sc2, cover * sc2); putCol(i, 3, 3, col, sd, cover * sd);
+  }
+  // Soft dark patch lying on the floor.
+  function shade(x, y, z, rx, rz, a) {
+    if (q >= MAXQ || a < 0.01) return; const i = q++, o = i * 12;
+    qPos.set([x - rx, y, z - rz, x + rx, y, z - rz, x + rx, y, z + rz, x - rx, y, z + rz], o); putCell(i, GLOW); putCol(i, 0, 3, BLACK, 1, a);
   }
   const WHITE = [1, 1, 1], HOT = [1, 0.86, 0.6];
   const parts = Array.from({ length: MAXP }, () => ({ on: false, p: new V3(), v: new V3() }));
@@ -582,7 +595,17 @@ function createVisuals(THREE, opts = {}) {
     }
   }
   const stains = new Set();
-  const trails = [], sights = [], BLACK = [0, 0, 0];
+  let down = null;
+  function updateDown(dt) {
+    if (!down) return; const d = down, v = fx.view, T = (d.t += dt), hop = (a, b) => { const x = clamp01((T - a) / (b - a)); return x * x; };
+    if (d.up) d.up = Math.min(1, d.up + dt / 0.45); const back = 1 - d.up * d.up * (3 - 2 * d.up);
+    // buckle to the knees, a breath, then over sideways with one small bounce
+    const knees = hop(0.1, 0.6), over = hop(0.95, 1.4), jolt = Math.exp(-T * 9) * Math.sin(T * 40) * 0.05, bump = T > 1.4 ? Math.exp(-(T - 1.4) * 7) * Math.sin((T - 1.4) * 22) * 0.06 : 0;
+    v.roll = (jolt + (over * 0.72 - bump) * d.side) * back; v.drop = (knees * 0.07 + over * 0.06 + Math.abs(bump) * 0.15) * back; { const c = Math.cos(v.roll), n = Math.abs(Math.sin(v.roll)), A = camera ? camera.aspect : 0.5; v.zoom = Math.max((A * n + c) / (1 - 2 * v.drop), c + n / A); } v.grey = clamp01(T / 1.6) * 0.85 * back; v.dark = (0.25 * knees + 0.4 * over + (T > 1.5 ? 0.06 * Math.sin(T * 3) : 0)) * back;
+    if (d.gun) { const g = d.gun.object3d, f = Math.min(1, T / 0.7) * back; g.position.set(d.p.x + f * 0.05 * d.side, d.p.y - f * f * 0.5, d.p.z - f * 0.06); g.rotation.set(d.r.x + f * f * 1.6, d.r.y + f * 0.5 * d.side, d.r.z + f * 1.3 * d.side); }
+    if (d.up >= 1) { if (d.gun) { d.gun.object3d.position.copy(d.p); d.gun.object3d.rotation.copy(d.r); } v.roll = v.drop = v.dark = v.grey = 0; v.zoom = 1; down = null; }
+  }
+  const trails = [], sights = [];
 
   const fx = {
     whiteout: 0,
@@ -697,6 +720,23 @@ function createVisuals(THREE, opts = {}) {
       stains.add(s);
       return { set(pos, height = 1.75, alpha = 1) { s.p.copy(pos); s.size = height; s.a = clamp01(alpha); }, dispose() { stains.delete(s); } };
     },
+    // A fighter drops where a player was tagged: hit, knees, falls, breaks into light. feet is the ground under them, height theirs in metres.
+    // Runs by itself for 3.1 s. Returns { move(feet, height), stop(), done }.
+    fallen(feet, { height = 1.75, color = C.striker, flip = Math.random() < 0.5 } = {}) {
+      const m = new Model('fighter', 'fighter', FIGHTERS.fighter, { color, flip }), h = { move(p, t = height) { m.object3d.position.copy(p); m.object3d.scale.setScalar(t / 1.75); }, stop() { if (!m.over) { m.over = true; m.object3d.removeFromParent(); m.dispose(); } }, get done() { return !!m.over; } };
+      for (const k of marks) if (!k.edge && !k.o) k.on = false; // the marks belong to the person, not the figure
+      h.move(feet); if (camera) { camera.getWorldPosition(t3); m.object3d.rotation.y = Math.atan2(m.object3d.position.x - t3.x, m.object3d.position.z - t3.z); }
+      scene.add(m.object3d); t4.copy(feet); t4.y += height * 0.6;
+      emit(t4, ZERO, { life: 0.16, s0: height * 0.5, s1: height * 0.25, c: WHITE, cell: FLARE, b: 0.9 }); emit(t4, ZERO, { life: 0.4, s0: height * 0.12, s1: height * 0.6, c: rgb(color), cell: RING, b: 0.8, ease: 0.5 }); return h;
+    },
+    // The eliminated player's own view. gun is the model in the hand: it drops out of view. Then read fx.view every frame:
+    // as CSS on the picture, rotate(-roll rad) scale(zoom) translateY(-drop * 100%) with filter grayscale(grey) brightness(1 - dark). zoom keeps the corners covered. rise() brings it all back.
+    goDown(gun) {
+      down = { t: 0, up: 0, gun, p: gun ? gun.object3d.position.clone() : null, r: gun ? gun.object3d.rotation.clone() : null, side: Math.random() < 0.5 ? -1 : 1 };
+      for (let i = 0, a = rand(TAU); i < 3; i++) fx.hurtSplat('scatter', { angle: a + i / 3 * TAU, scale: 1.25 });
+    },
+    rise() { if (down && !down.up) down.up = 0.0001; },
+    view: { roll: 0, drop: 0, zoom: 1, dark: 0, grey: 0 },
     // Splatter on the edge of the player's own screen. angle in radians (0 right, PI/2 top) or left out for a random side.
     hurtSplat(weapon = 'pulse', { angle, scale = 1 } = {}) {
       if (weapon === 'flash') return;
@@ -834,7 +874,7 @@ function createVisuals(THREE, opts = {}) {
       const key = kind + type;
       if (!o.ready && !cache.has(key)) build(key, def);
       const { parts: spec, vol } = o.ready || cache.get(key);
-      this.hullMat = hullMat({ vol, tile: def.tile || (kind === 'drone' ? 2.2 : kind === 'boss' ? 1 : 6), wear: def.wear ?? (kind === 'blaster' ? 0.75 : 1), bump: kind !== 'drone' && kind !== 'boss' }); this.glowMat = glowMat();
+      this.hullMat = hullMat({ vol, tile: def.tile || (kind === 'drone' ? 2.2 : kind === 'boss' ? 1 : 6), wear: def.wear ?? (kind === 'blaster' ? 0.75 : 1), bump: kind !== 'drone' && kind !== 'boss' && kind !== 'fighter', dissolve: kind === 'fighter', color: o.color ?? def.color }); this.glowMat = glowMat();
       this.t = rand(100); this.flash = 0; this.kick = 0; this.health = 1; this.charge = 0; this.chargeNow = 0; this.phase = 1; this.aim = 0; this.aiming = false; this.shield = false; this.spin = 0; this.spinNow = 0;
       this.smoke = 0; this.part = {}; this.muzzles = []; this.anchors = []; this.weakPoints = [];
       for (const [name, s] of Object.entries(spec)) {
@@ -862,6 +902,7 @@ function createVisuals(THREE, opts = {}) {
         const wp = { object3d: o, radius: w.radius * this.size, alive: true, name: w.in, break: () => this.breakWeak(wp) };
         this.weakPoints.push(wp);
       }
+      this.lights = []; this.rig.traverse((x) => { if (x.isMesh && x.material === this.glowMat) this.lights.push(x); });
       if (def.init) def.init(this);
       live.add(this);
     }
@@ -891,7 +932,7 @@ function createVisuals(THREE, opts = {}) {
       this.t += dt; this.flash *= Math.exp(-11 * dt); this.kick *= Math.exp(-(this.def.recover || 12) * dt);
       this.chargeNow = damp(this.chargeNow, this.charge, 10, dt); this.aim = damp(this.aim, this.aiming ? 1 : 0, 12, dt);
       this.hullMat.color.copy(room); this.hullMat.uniforms.flash.value = this.flash;
-      const low = this.health < 0.35 && this.kind !== 'blaster' && this.kind !== 'melee' && this.kind !== 'prop';
+      const low = this.health < 0.35 && this.kind !== 'blaster' && this.kind !== 'melee' && this.kind !== 'prop' && this.kind !== 'fighter';
       const flick = low ? (Math.sin(this.t * 31) + Math.sin(this.t * 47) > 0.3 ? 0.35 : 1) : 1;
       this.power = flick * (0.92 + 0.08 * Math.sin(this.t * 5)) + this.chargeNow * 0.9 + this.flash * 1.5;
       this.glowMat.color.setScalar(this.power);
@@ -1607,6 +1648,85 @@ function createVisuals(THREE, opts = {}) {
     },
   };
 
+  /* ---------- fallen fighter: a game character that goes down where a player was tagged ---------- */
+  // Origin at the feet, 1.75 m tall, faces -Z. Joints: hips, chest, head, arm, fore, thigh, shin.
+  const limb = (k, r0, r1, len, c = C.dark) => k.add(turn([[0, 0.02], [r0 * 0.7, 0.012], [r0, -0.02], [(r0 + r1) / 2 * 1.02, -len * 0.5], [r1, -len + 0.02], [r1 * 0.7, -len - 0.01], [0, -len - 0.015]].reverse(), 14).rotateX(Math.PI / 2), c);
+  const guard = (k, w, h, d, y, z, c = C.shell, b = 0.012) => k.add(slab(w, h, d, Math.min(w, h) * 0.24, b), c, { p: [0, y, z] });
+  const FIGHTERS = {
+    fighter: {
+      color: C.striker, radius: 0.9, tile: 3.5, wear: 0.66,
+      parts: () => {
+        const arm = K((k) => { limb(k, 0.056, 0.044, 0.27); k.add(turn([[0, -0.075], [0.045, -0.07], [0.078, -0.03], [0.084, 0.02], [0.06, 0.055], [0, 0.066]], 14).rotateX(Math.PI / 2), C.shell, { p: [0, -0.02, 0], s: [0.95, 1, 1] }); guard(k, 0.074, 0.1, 0.04, -0.175, -0.042, C.shell2, 0.008); });
+        const fore = K((k) => {
+          limb(k, 0.045, 0.034, 0.23); k.add(turn([[0.03, -0.09], [0.042, -0.088], [0.054, 0.04], [0.05, 0.07], [0.036, 0.075]], 12).rotateX(Math.PI / 2), C.shell, { p: [0, -0.12, 0] }); k.light(box(0.006, 0.09, 0.004, 0.001), 0xffffff, { p: [0, -0.12, -0.0515] });
+          k.add(slab(0.05, 0.075, 0.07, 0.014, 0.01), C.rubber, { p: [0, -0.275, -0.006] }); k.add(slab(0.052, 0.034, 0.03, 0.008, 0.006), C.slate, { p: [0, -0.262, -0.034] });
+        });
+        const thigh = K((k) => { limb(k, 0.084, 0.06, 0.42); guard(k, 0.13, 0.22, 0.06, -0.19, -0.066, C.shell, 0.012); guard(k, 0.05, 0.1, 0.09, -0.16, 0.055, C.slate, 0.008); });
+        const shin = K((k) => {
+          limb(k, 0.058, 0.044, 0.38); k.add(turn([[0, -0.05], [0.042, -0.046], [0.062, -0.02], [0.062, 0.01], [0.03, 0.04], [0, 0.042]], 12).rotateY(Math.PI), C.shell2, { p: [0, 0.0, -0.05] }); guard(k, 0.098, 0.25, 0.056, -0.205, -0.047, C.shell, 0.012); k.light(box(0.03, 0.005, 0.004, 0.001), 0xffffff, { p: [0, -0.13, -0.0755] });
+          k.add(side(soft([[-0.09, -0.46], [0.17, -0.46], [0.175, -0.43], [0.1, -0.39], [0.05, -0.34], [-0.07, -0.34]], 0.03), 0.09, 0.016), C.rubber); k.add(slab(0.092, 0.03, 0.09, 0.01, 0.008), C.shell2, { p: [0, -0.405, -0.1], r: [0.35, 0, 0] });
+        });
+        const gun = BLASTERS.pulse.parts(), sides = {};
+        for (const [n, x] of [['L', -1], ['R', 1]]) Object.assign(sides, {
+          ['arm' + n]: { geo: arm, in: 'chest', p: [x * 0.225, 0.37, 0.01] }, ['fore' + n]: { geo: fore, in: 'arm' + n, p: [0, -0.285, 0] },
+          ['thigh' + n]: { geo: thigh, in: 'hips', p: [x * 0.105, -0.03, 0] }, ['shin' + n]: { geo: shin, in: 'thigh' + n, p: [0, -0.43, 0] },
+        });
+        return {
+          hips: { p: [0, 0.93, 0], geo: K((k) => {
+            k.add(slab(0.29, 0.17, 0.19, 0.05, 0.03), C.dark, { p: [0, 0.0, 0] }); k.add(slab(0.32, 0.05, 0.225, 0.012, 0.01), C.rubber, { p: [0, 0.075, 0] }); k.add(slab(0.07, 0.05, 0.02, 0.01, 0.005), C.steel, { p: [0, 0.075, -0.115] });
+            for (const x of [-0.12, 0.12]) k.add(slab(0.075, 0.085, 0.05, 0.012, 0.008), C.olive, { p: [x, 0.055, -0.118] }); guard(k, 0.12, 0.13, 0.04, -0.03, -0.095, C.shell2);
+          }) },
+          chest: { in: 'hips', p: [0, 0.11, 0], geo: K((k) => {
+            k.add(turn([[0, -0.03], [0.135, -0.02], [0.14, 0.1], [0.185, 0.27], [0.19, 0.36], [0.12, 0.43], [0.06, 0.46], [0, 0.465]], 18).rotateX(Math.PI / 2), C.dark, { s: [1, 1, 0.66] });
+            k.add(plate(soft([[-0.17, 0.4], [-0.075, 0.43], [0.075, 0.43], [0.17, 0.4], [0.185, 0.27], [0.12, 0.185], [-0.12, 0.185], [-0.185, 0.27]], 0.03), 0.07, 0.016), C.shell, { p: [0, 0, -0.118] });
+            k.add(plate(soft([[-0.1, 0.17], [0.1, 0.17], [0.085, 0.03], [-0.085, 0.03]], 0.02), 0.045, 0.01), C.shell2, { p: [0, 0, -0.095] }); for (const y of [0.075, 0.12]) k.add(box(0.17, 0.006, 0.05, 0.001), C.bore, { p: [0, y, -0.0945] });
+            k.light(plate(soft([[-0.045, 0.318], [0.045, 0.318], [0.028, 0.288], [-0.028, 0.288]], 0.006), 0.012, 0.002), 0xffffff, { p: [0, 0, -0.15] });
+            k.add(slab(0.27, 0.3, 0.11, 0.05, 0.02), C.slate, { p: [0, 0.25, 0.145] }); for (const x of [-0.075, 0.075]) k.add(turn([[0, -0.13], [0.03, -0.13], [0.04, -0.11], [0.04, 0.11], [0.03, 0.13], [0, 0.13]], 14).rotateX(Math.PI / 2), C.steel, { p: [x, 0.25, 0.205] });
+            for (const x of [-0.115, 0.115]) k.add(slab(0.05, 0.05, 0.24, 0.012, 0.01), C.rubber, { p: [x, 0.425, 0], r: [0, 0, x < 0 ? 0.3 : -0.3] }); k.add(turn([[0.05, -0.03], [0.085, -0.03], [0.08, 0.03], [0.055, 0.035]], 16).rotateX(Math.PI / 2), C.rubber, { p: [0, 0.465, 0] });
+          }) },
+          head: { in: 'chest', p: [0, 0.49, 0], geo: K((k) => {
+            k.add(ball(0.118, 22, 16), C.shell, { p: [0, 0.135, 0.012], s: [0.93, 1.08, 1.1] }); k.add(slab(0.15, 0.07, 0.14, 0.03, 0.018), C.dark, { p: [0, 0.055, -0.035] }); k.add(slab(0.075, 0.05, 0.05, 0.016, 0.012), C.shell2, { p: [0, 0.05, -0.095] });
+            k.add(ball(0.112, 20, 14), 0x15181c, { p: [0, 0.125, -0.012], s: [0.9, 0.62, 1.08], surf: [POLISHED, 0.07, 1] }); k.light(box(0.11, 0.004, 0.004, 0.001), 0xffffff, { p: [0, 0.128, -0.133] });
+            for (const x of [-0.108, 0.108]) k.add(turn([[0, -0.016], [0.036, -0.016], [0.04, -0.008], [0.04, 0.01], [0.03, 0.018], [0, 0.018]], 16).rotateY(Math.PI / 2), C.black, { p: [x, 0.115, 0.012] }); k.add(slab(0.03, 0.03, 0.2, 0.008, 0.006), C.shell2, { p: [0, 0.252, 0.02] });
+          }) },
+          ...sides, gun: { geo: gun.frame.geo, p: [0.1, 1.2, -0.34] }, gunTop: { geo: gun.slide.geo, in: 'gun' },
+        };
+      },
+      init(m) { m.age = 0; m.free = m.dispose; m.puff = 0; },
+      tick(m, dt) {
+        const T = (m.age += dt), P = FALL; let i = 0; while (i < P.length - 2 && T >= P[i + 1].t) i++;
+        const a = P[i], b = P[i + 1], x = clamp01((T - a.t) / (b.t - a.t)), k = b.ease === 'drop' ? x * x : x * x * (3 - 2 * x), v = (n, j) => { const p = a[n] ? a[n][j] : 0, q0 = b[n] ? b[n][j] : 0; return p + (q0 - p) * k; }, M = m.opts.flip ? -1 : 1;
+        m.part.hips.position.set(v('at', 0) * M, v('at', 1), v('at', 2)); m.part.hips.rotation.set(v('hips', 0), v('hips', 1) * M, v('hips', 2) * M);
+        for (const n of ['chest', 'head']) m.part[n].rotation.set(v(n, 0), v(n, 1) * M, v(n, 2) * M);
+        for (const n of ['arm', 'fore', 'thigh', 'shin']) for (const s of ['L', 'R']) { const f = n + (M > 0 ? s : s === 'L' ? 'R' : 'L'); m.part[n + s].rotation.set(v(f, 0), v(f, 1) * M, v(f, 2) * M); }
+        m.part.gun.position.set(v('gun', 0) * M, v('gun', 1), v('gun', 2)); m.part.gun.rotation.set(v('gun', 3), v('gun', 4) * M, v('gun', 5) * M);
+        // light knits it together, then takes it apart
+        const gone = clamp01((T - FADE) / (END - FADE)), come = 1 - clamp01(T / 0.16); m.hullMat.uniforms.fade.value = Math.max(gone * 1.02, come); m.power = (T < 0.5 ? 1.3 : 0.35 + 0.65 * (Math.sin(T * 38) > 0 ? 1 : 0.2) * (1 - gone)) * (1 - gone); m.glowMat.color.setHex(m.color).multiplyScalar(m.power);
+        for (const o of m.lights) o.visible = gone < 0.5 && come < 0.5;
+        if (gone > 0 && m.shown()) for (m.puff += dt * (LOW ? 90 : 210) * Math.sin(gone * Math.PI); m.puff > 1; m.puff--) {
+          const n = BONES[Math.floor(rand(BONES.length))], s = m.object3d.scale.x; t3.set(rand(-0.1, 0.1), n[0] === 'h' ? rand(0, 0.2) : n === 'chest' ? rand(0, 0.45) : rand(-0.4, 0), rand(-0.12, 0.1)); m.part[n].localToWorld(t3);
+          dirV.set(rand(-0.12, 0.12), rand(0.25, 0.9), rand(-0.12, 0.12)).multiplyScalar(s); emit(t3, dirV, { life: rand(0.5, 1.1), s0: rand(0.006, 0.016) * s, s1: 0.001, c: rand() < 0.3 ? WHITE : rgb(m.color), cell: rand() < 0.5 ? DOT : GLOW, b: 1.1, drag: 0.6 });
+        }
+        if (T >= END) { m.object3d.removeFromParent(); m.dispose(); m.over = true; }
+      },
+    },
+  };
+  const BONES = ['hips', 'chest', 'chest', 'head', 'armL', 'armR', 'foreL', 'foreR', 'thighL', 'thighR', 'shinL', 'shinR'];
+  // Poses over time in seconds. at is where the hips are; the rest are joint turns. Falls to the viewer's right.
+  const FADE = 2.15, END = 3.1, HANG = { armL: [0.1, 0, -0.12], armR: [0.1, 0, 0.12] };
+  const LYING = { at: [0.1, 0.17, 0], hips: [-0.12, 0.25, 1.5], chest: [-0.2, 0.15, 0.05], head: [-0.25, 0.1, 0.2], armL: [1.25, 0, 0.1], foreL: [0.55, 0, 0], armR: [0.5, 0, 0.12], foreR: [0.55, 0, 0], thighL: [0.55, 0, 0], shinL: [-1.2, 0, 0], thighR: [0.95, 0, -0.1], shinR: [-1.45, 0, 0], gun: [0.52, 0.03, -0.42, 0, 1.2, 1.5] };
+  const FALL = [
+    { t: 0, at: [0, 0.93, 0], armL: [0.95, 0, 0.35], foreL: [0.75, 0, 0], armR: [0.75, 0, -0.12], foreR: [0.95, 0, 0], thighL: [0.12, 0, -0.05], shinL: [-0.15, 0, 0], thighR: [-0.08, 0, 0.05], shinR: [-0.1, 0, 0], gun: [0.12, 1.26, -0.47, 0, 0, 0] },
+    { t: 0.24, ...HANG, at: [0, 0.91, 0.1], hips: [0.08, 0.1, 0], chest: [0.34, 0.25, 0.08], head: [0.4, 0.2, 0], armL: [0.7, 0, -0.75], foreL: [0.5, 0, 0], armR: [0.45, 0, 0.85], foreR: [0.6, 0, 0], thighL: [0.35, 0, -0.05], shinL: [-0.5, 0, 0], thighR: [-0.2, 0, 0.05], shinR: [-0.2, 0, 0], gun: [0.3, 1.32, -0.5, 1.1, 0.4, 0.4] },
+    { t: 0.6, ...HANG, at: [0, 0.74, 0.07], hips: [-0.1, 0.05, 0], chest: [-0.15, 0.1, 0], head: [-0.2, 0.1, 0], armL: [0.35, 0, -0.25], foreL: [0.4, 0, 0], armR: [0.3, 0, 0.3], foreR: [0.45, 0, 0], thighL: [0.72, 0, -0.06], shinL: [-1.2, 0, 0], thighR: [0.42, 0, 0.06], shinR: [-1.12, 0, 0], gun: [0.46, 0.55, -0.45, 2.6, 0.9, 1.1] },
+    { t: 0.86, ease: 'drop', ...HANG, at: [0, 0.5, 0.04], hips: [-0.04, 0, 0], chest: [-0.42, 0.05, 0], head: [-0.5, 0, 0.05], foreL: [0.25, 0, 0], foreR: [0.25, 0, 0], thighL: [0.06, 0, -0.1], shinL: [-1.5, 0, 0], thighR: [0.02, 0, 0.1], shinR: [-1.48, 0, 0], gun: [0.5, 0.03, -0.42, 3.14, 1.1, 1.5] },
+    { t: 1.22, ...HANG, at: [0.03, 0.51, 0.04], hips: [0, 0, 0.05], chest: [-0.2, 0.05, 0.1], head: [-0.3, 0, 0.25], foreL: [0.15, 0, 0], foreR: [0.15, 0, 0], thighL: [0.02, 0, -0.1], shinL: [-1.52, 0, 0], thighR: [0, 0, 0.1], shinR: [-1.5, 0, 0], gun: [0.52, 0.03, -0.42, 3.14, 1.2, 1.5] },
+    { ...LYING, t: 1.68, ease: 'drop', gun: [0.52, 0.03, -0.42, 3.14, 1.2, 1.5] },
+    { ...LYING, t: 1.8, at: [0.08, 0.21, 0], hips: [-0.12, 0.25, 1.42], head: [-0.2, 0.1, 0.05], gun: [0.52, 0.03, -0.42, 3.14, 1.2, 1.5] },
+    { ...LYING, t: 1.95, ease: 'drop', gun: [0.52, 0.03, -0.42, 3.14, 1.2, 1.5] },
+    { ...LYING, t: END + 1, gun: [0.52, 0.03, -0.42, 3.14, 1.2, 1.5] },
+  ];
+
   // The same finish for other people's shapes. pieces: [{ geometry, color, kind, rough, metal, position, rotation, scale, light }].
   // kind is 'paint', 'metal', 'polymer', 'wood' or 'polished'. Leave kind out and a colour from vis.colors brings its own.
   const KINDS = { paint: [PAINT, 0.5, 0], metal: [METAL, 0.36, 1], polymer: [POLYMER, 0.65, 0], wood: [WOOD, 0.42, 0], polished: [POLISHED, 0.16, 1] };
@@ -1623,13 +1743,22 @@ function createVisuals(THREE, opts = {}) {
   const maker = (kind, table) => (type, o) => { if (!table[type]) throw new Error(`Lightwars visuals: no ${kind} called "${type}". Try: ${Object.keys(table).join(', ')}`); return new Model(kind, type, table[type], o); };
 
   return {
-    version: 4, colors: C, fx, setRoomLight, setRoomImage,
+    version: 5, colors: C, fx, setRoomLight, setRoomImage,
+    // Height of the real floor, for soft shadows under drones and bosses. null turns them off.
+    setFloor(y) { floorY = Number.isFinite(y) ? y : null; },
     types: { drone: Object.keys(DRONES), boss: Object.keys(BOSSES), blaster: Object.keys(BLASTERS), projectile: Object.keys(PROJECTILES), melee: Object.keys(MELEE), prop: Object.keys(PROPS) },
     drone: maker('drone', DRONES), boss: maker('boss', BOSSES), blaster: maker('blaster', BLASTERS), projectile: maker('projectile', PROJECTILES), melee: maker('melee', MELEE), prop: maker('prop', PROPS), build: assemble,
     // Build every model now, so nothing hitches when it first appears mid-fight.
-    preload() { for (const [k, t] of [['drone', DRONES], ['boss', BOSSES], ['blaster', BLASTERS], ['projectile', PROJECTILES], ['melee', MELEE], ['prop', PROPS]]) for (const [n, d] of Object.entries(t)) if (!cache.has(k + n)) build(k + n, d); },
+    preload() { for (const [k, t] of [['drone', DRONES], ['boss', BOSSES], ['blaster', BLASTERS], ['projectile', PROJECTILES], ['melee', MELEE], ['prop', PROPS], ['fighter', FIGHTERS]]) for (const [n, d] of Object.entries(t)) if (!cache.has(k + n)) build(k + n, d); },
     update(dt) {
-      dt = Math.min(dt, 0.05); q = 0; room.lerp(roomTo, 1 - Math.exp(-6 * dt)); debris.material.color.copy(room); updateFx(dt);
+      dt = Math.min(dt, 0.05); q = 0; room.lerp(roomTo, 1 - Math.exp(-6 * dt)); debris.material.color.copy(room);
+      for (const m of live) { // shadows first, so everything else draws over them
+        const fallen = m.kind === 'fighter'; if (!fallen && (floorY === null || (m.kind !== 'drone' && m.kind !== 'boss'))) continue; if (!m.shown()) continue;
+        m.object3d.getWorldPosition(t3); const s = m.object3d.scale.x;
+        if (fallen) { const h = m.part.hips.position, low = clamp01((0.93 - h.y) / 0.76), u = m.hullMat.uniforms.fade.value; shade(t3.x + h.x * s * 1.6, t3.y + 0.012, t3.z, (0.42 + low * 0.55) * s, 0.34 * s, 0.6 * (1 - u)); continue; }
+        const up = Math.max(0, t3.y - floorY), r = m.radius * s; shade(t3.x, floorY + 0.01, t3.z, r * (1.1 + up * 0.35), r * (1.1 + up * 0.35), 0.5 / (1 + up * 0.7));
+      }
+      updateFx(dt); updateDown(dt);
       for (const m of live) { if (!m.stepped) m.step(dt); m.stepped = false; }
       flushFx();
     },
