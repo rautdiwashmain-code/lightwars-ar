@@ -14,7 +14,7 @@
  */
 (function (root) {
   'use strict';
-  const doc = root.document, KEY = 'lw-music', START = 'lw-song-start', MAX = 80e6;
+  const doc = root.document, KEY = 'lw-music-2', START = 'lw-song-start', MAX = 80e6;
   const TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg' };
   const LABEL = { mine: 'my song', game: 'game music', app: 'my music app', friend: 'friend’s song' };
   const get = (k) => { try { return root.localStorage.getItem(k); } catch (e) { return null; } };

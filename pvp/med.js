@@ -1,5 +1,5 @@
 // Med kits: the numbers, the host's rules and the "are you walking?" check. No DOM.
-import { rushDetector } from './rush.js?v=25';
+import { rushDetector } from './rush.js?v=26';
 
 /** heal: health per kit. ms: how long it takes. start: kits at the start of a life. max: how many you can carry. */
 export const MED = { heal: 75, ms: 4000, start: 1, max: 3 };
