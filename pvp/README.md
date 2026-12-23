@@ -9,7 +9,7 @@ Phone-versus-phone laser tag for the Lightwars page. Plain ES modules, no build 
     mountLobby(div, pvp, { onPlay, onClose });      // hides itself while a match runs
     pvp.fire('pulse', { aimed });                   // on FIRE, after the ammo check
 
-Weapon ids, also in `pvp.weaponIds`: `pulse`, `mg`, `scatter`, `rail`, `rocket`, `grenade`, `flash`. The hand shield is read from `window.LWShield`, or pass `getShield: () => ({state, busy, setHands})`.
+Weapon ids, also in `pvp.weaponIds`: `pulse`, `mg`, `scatter`, `rail`, `khukuri`, `rocket`, `grenade`, `flash`. The hand shield is read from `window.LWShield`, or pass `getShield: () => ({state, busy, setHands})`.
 
 Import both only when the player opens PvP: the detector files are about 18 MB. Call `pvp.prepare()` when the lobby opens.
 Camera: ask for `facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }`. Resolution sets the range.
@@ -38,6 +38,13 @@ Host only: `start()`, `rematch()`, `kick(id)`. `pvp.state` has mode, phase (`lob
 Every `box` is `{x, y, w, h}` from 0 to 1 of the camera picture itself, before `object-fit: cover` crops it, or null.
 Players in the state carry `guardUp` and `guardEnergy` (0 to 1) for the hand shield. `fire()` is refused while it is up.
 
+`fire('khukuri')` lands at roughly 1.4 to 2.6 m. Outside that it returns reason `too_close` or `too_far` and sends nothing.
+
+`pvp.stains()`, called once per drawn frame, returns the marks to draw: `[{id, n, weapon, x, y, size, alpha}]`. `x` and `y` are
+0 to 1 of the camera picture, `size` is the body's height as a share of the picture's height, and `n` never changes for one
+stain, so use it to pick the splatter shape. Every phone gets the same stains, at most 6 per player, cleared on respawn.
+`damaged` carries `spot: {u, v, part}` or null. `part` is `head`, `chest`, `stomach`, `arm` or `leg`.
+
 ## How a hit is decided
 A person detector looks at the picture around the crosshair. With two players, any person counts as the opponent, so
 nobody else should be in the arena. With three or more, each player wears a different bright top (red, yellow, green,
@@ -47,3 +54,10 @@ cyan, blue, pink) and the phone matches the colour. The host's phone checks ever
 PeerJS introduces the phones through its public server, then they talk directly. If the host leaves, the match ends.
 
 Third-party files in vendor/: MediaPipe Tasks Vision 1.5.0 and EfficientDet-Lite0 (Apache 2.0), PeerJS 1.5.5 (MIT).
+
+## Cover walls and landmines
+Rules are in cover.js and run on the host. Pass `getHeading: () => ({yaw, north})` to `create`: which way the phone points, in radians clockwise, and whether that is measured from north.
+Calls: `placeWall()`, `dropWall()`, `joinWall(id)`, `layMine()`, `walkedAway()`. A refusal arrives as `shotRefused` (`no_heading`, `no_walls`, `no_mines`, `wall_there`, `too_far`, `no_wall_here`).
+Events: `wall`, `wallShared`, `wallHit` `{id, by, target, own, hp}`, `wallDown` `{why: broken|time|left|taken}`, `mine`, `mineBlast`, `minesBack`, and `cover` `{id, wall: {hp, off} | null}`: the player you look at is behind a wall.
+Players in the state gain `wallsLeft`, `minesLeft`, `walls`, `mines`.
+The host learns the turn between two phones when both see each other within 0.8 s. Until then it uses the compass, with a wider wall. With neither, the shot goes through.

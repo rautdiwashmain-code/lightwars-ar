@@ -1,0 +1,193 @@
+/*
+ * Lightwars cover: deployable walls and landmines. Original design, built in code. Plain <script>, needs three.js (passed in).
+ *
+ *   const cv = LWCover.create(THREE, { scene, camera, floor: -1.45, on })
+ *       on(name, data)   'wall' 'down' 'hit' 'mine' 'armed' 'left' : for sounds and hints
+ *   cv.reset()                      new game: 4 walls, 2 mines, nothing standing
+ *   cv.update(dt)                   every frame, before render
+ *   cv.wallsLeft, cv.minesLeft
+ *
+ * Solo (this file keeps the rules):
+ *   cv.wall(yaw)                    put a wall up in that direction, or take down your wall there. Returns 'up' 'down' or null
+ *   cv.mine(origin, dir)            throw a mine where the player points. Returns its position or null
+ *   cv.stops(from, to, dmg)         true if a wall stood in the way of that line, and took the damage
+ *   cv.reach(origin, dir)           distance to the first wall along a ray, or Infinity
+ *   cv.tripped(points)              mines that have something over them: array of positions. Those mines are gone
+ *
+ * Friend matches (the host keeps the rules, see pvp/cover.js; this only draws):
+ *   cv.show(me, toPhone, bias)      each frame. me = this player's entry in pvp.state. toPhone = inverse phone turn
+ *   cv.rival({box, hp, off}, video, fov)   a wall in front of a person in the picture. Fades 0.4 s after the last call
+ *   cv.rivalBroke()                 that wall shatters
+ *   cv.broken(n)                    this player's wall n is about to go because it broke, so shatter it
+ *
+ * Direction and walking:
+ *   LWCover.heading(q)              {yaw, north}: which way the phone points. north is true once the compass has answered
+ *   LWCover.onWalk(fn)              fn() once the player has walked about 4 metres. LWCover.stay() starts counting again
+ */
+(function (root) {
+  'use strict';
+  const RULES = { walls: 4, mines: 2, hp: 200, life: 30, melt: 4, width: 1.3, height: 1.95, away: .95, mineArm: 1.5, mineNear: 1.1, stepsAway: 6 };
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  /* ---------- Compass and steps ---------- */
+  const sense = { x: 0, y: 0, north: false, alpha: null, steps: 0, run: 0, last: 0, high: false, base: 9.8, fn: null };
+  function learn(bias) { const k = sense.north ? .02 : 1; sense.x += (Math.cos(bias) - sense.x) * k; sense.y += (Math.sin(bias) - sense.y) * k; sense.north = true; }
+  const R = Math.PI / 180;
+  addEventListener('deviceorientation', e => {
+    if (e.alpha == null) return; sense.alpha = e.alpha;
+    // iOS: compass degrees clockwise from north; alpha counts the other way from an arbitrary start.
+    if (e.webkitCompassHeading >= 0 && !(e.webkitCompassAccuracy < 0)) learn((e.webkitCompassHeading + e.alpha) * R);
+    else if (e.absolute) learn(0);
+  });
+  addEventListener('deviceorientationabsolute', e => { if (e.alpha != null && sense.alpha != null) learn((sense.alpha - e.alpha) * R); });
+  addEventListener('devicemotion', e => {
+    const a = e.accelerationIncludingGravity, w = e.rotationRate; if (!a || a.x == null) return; const now = e.timeStamp || performance.now();
+    const m = Math.hypot(a.x, a.y, a.z), turn = w ? Math.hypot(w.alpha || 0, w.beta || 0, w.gamma || 0) : 0; sense.base += (m - sense.base) * .04; const d = m - sense.base;
+    if (!sense.high && d > 1.4) {
+      sense.high = true; const gap = now - sense.last; if (gap < 260) return; sense.last = now;
+      // Steps come in a steady rhythm. A knock, a turn or the kick of a button press does not.
+      sense.run = gap < 950 && turn < 140 ? sense.run + 1 : 0;
+      if (sense.run >= 3) { sense.steps += sense.run === 3 ? 3 : 1; if (sense.steps >= RULES.stepsAway) { sense.steps = sense.run = 0; sense.fn && sense.fn(); } }
+    } else if (d < .4) sense.high = false;
+  });
+  const biasNow = () => sense.north ? Math.atan2(sense.y, sense.x) : 0;
+  function heading(q) { const x = -2 * (q.x * q.z + q.w * q.y), z = -(1 - 2 * (q.x * q.x + q.y * q.y)); return { yaw: wrap(Math.atan2(x, -z) + biasNow()), north: sense.north }; }
+
+  /* ---------- Models ---------- */
+  function kit(THREE, colors) {
+    const V = THREE.Vector3, W = RULES.width, H = RULES.height;
+    const std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .25, ...o });
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    // Four crack pictures, each with everything the one before had and more
+    const crackTex = [2, 4, 7, 11].map(count => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 768; const g = c.getContext('2d'); let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647; g.strokeStyle = '#fff'; g.lineCap = 'round';
+      const run = (x, y, a, n, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < n; i++) { a += (r() - .5) * .9; const L = 14 + r() * 26; x += Math.cos(a) * L; y += Math.sin(a) * L; g.lineTo(x, y); if (w > 1.6 && r() < .3) { g.stroke(); run(x, y, a + (r() < .5 ? .9 : -.9), 3, w * .5); g.lineWidth = w; g.beginPath(); g.moveTo(x, y); } } g.stroke(); };
+      for (let i = 0; i < count; i++) { const x = 40 + r() * 432, y = 60 + r() * 640, k = 5 + (r() * 4 | 0); for (let j = 0; j < k; j++) run(x, y, j * 6.283 / k + r() * .6, 4 + r() * 4, 4); g.lineWidth = 2; for (const q of [10, 22]) { g.beginPath(); for (let j = 0; j <= 8; j++) g.lineTo(x + Math.cos(j * .785) * q * (.8 + r() * .4), y + Math.sin(j * .785) * q * (.8 + r() * .4)); g.stroke(); } }
+      return new THREE.CanvasTexture(c);
+    });
+    // Scuffed, poured surface, so the slabs do not look like flat plastic
+    const skin = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#dcdcdc'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2600; i++) { const v = 170 + Math.random() * 85 | 0; g.fillStyle = `rgba(${v},${v},${v},.35)`; const q = Math.random() * 5 + 1; g.fillRect(Math.random() * 256, Math.random() * 256, q, q); } g.strokeStyle = '#8885'; for (let i = 0; i < 26; i++) { g.lineWidth = Math.random() * 1.5; g.beginPath(); const x = Math.random() * 256, y = Math.random() * 256; g.moveTo(x, y); g.lineTo(x + Math.random() * 60 - 30, y + Math.random() * 40 - 20); g.stroke(); } const f = g.createLinearGradient(0, 0, 0, 256); f.addColorStop(0, '#fff0'); f.addColorStop(1, '#4b453b55'); g.fillStyle = f; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); return t; })();
+
+    // A folding barricade: dark frame, three armour leaves, light in the seams. `solid` false lets the player see out from behind it.
+    function wall(solid) {
+      const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+      const dark = std(colors.dark, { metalness: .5 }), hull = std(colors.hull, solid ? { map: skin, bumpMap: skin, bumpScale: 1.5, roughness: .8 } : { transparent: true, opacity: .3, depthWrite: false }), light = new THREE.MeshBasicMaterial(solid ? { color: colors.you } : { color: colors.you, transparent: true, opacity: .55, depthWrite: false }), seam = solid ? .025 : .009, glass = new THREE.MeshBasicMaterial({ color: colors.you, transparent: true, opacity: solid ? .0 : .1, side: THREE.DoubleSide, depthWrite: false });
+      const cracks = new THREE.MeshBasicMaterial({ map: crackTex[0], color: solid ? colors.dark : 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+      const add = (m, w, h, d, x, y, z, ry = 0, parent = body) => { const o = new THREE.Mesh(box, m); o.scale.set(w, h, d); o.position.set(x, y, z); o.rotation.y = ry; parent.add(o); return o; };
+      const leaf = W / 3, fold = .32, wing = leaf * Math.cos(fold), back = leaf * Math.sin(fold);
+      const slabs = [];
+      for (const k of [-1, 0, 1]) {
+        const p = new THREE.Group(); p.position.set(k * (leaf / 2 + wing / 2), 0, Math.abs(k) * back / 2); p.rotation.y = -k * fold; body.add(p);
+        const w = leaf - .035;
+        slabs.push(add(hull, w, .74, .05, 0, .5, 0, 0, p), add(hull, w, .44, .05, 0, 1.13, 0, 0, p), add(hull, w, .42, .05, 0, 1.64, 0, 0, p));
+        for (const y of [.89, 1.39]) add(light, w * .82, seam, .062, 0, y, 0, 0, p);
+        if (solid) add(dark, w, H - .1, .02, 0, H / 2, 0, 0, p); // nothing shows through the gaps
+        add(dark, leaf, .09, .1, 0, .06, 0, 0, p); add(dark, leaf, .07, .09, 0, H - .035, 0, 0, p);
+        add(dark, .1, .3, .064, 0, .42, 0, 0, p); add(light, solid ? .035 : .014, .2, .072, 0, .42, 0, 0, p);
+        const cg = new THREE.PlaneGeometry(w, H - .15), uv = cg.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, (uv.getX(i) + k + 1) / 3); // one picture across all three leaves
+        const c = new THREE.Mesh(cg, cracks); c.position.set(0, H / 2, -.034); c.rotation.y = Math.PI; p.add(c); const c2 = c.clone(); c2.position.z = .034; c2.rotation.y = 0; p.add(c2);
+        if (!solid) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, H - .15), glass); f.position.y = H / 2; p.add(f); }
+      }
+      for (const k of [-1, 1]) { add(dark, .055, H, .09, k * leaf / 2, H / 2, 0); add(dark, .06, H, .09, k * (leaf / 2 + wing), H / 2, back, 0); add(dark, .1, .05, .42, k * leaf / 2, .03, .12); }
+      const mats = [dark, hull, light, glass, cracks], tint = new THREE.Color(colors.you), low = new THREE.Color(colors.foe), white = new THREE.Color(0xffffff);
+      return {
+        g, body,
+        set(hp, rise, flash, melt = 0) {
+          body.scale.set(.7 + .3 * Math.min(1, rise), Math.max(.02, rise * (1 - melt * .9)), 1); body.rotation.x = flash * .035;
+          const n = hp > .9 ? 0 : hp > .7 ? 1 : hp > .45 ? 2 : hp > .22 ? 3 : 4; if (n && cracks.map !== crackTex[n - 1]) cracks.map = crackTex[n - 1]; cracks.opacity = n ? (solid ? .6 + n * .1 : .22 + n * .09) : 0;
+          // worn slabs slip out of line, then drop out
+          slabs[8].rotation.z = n > 2 ? -.07 : 0; slabs[0].rotation.z = n > 2 ? .05 : 0; slabs[2].visible = slabs[7].visible = n < 4;
+          light.color.copy(low).lerp(tint, clamp(hp * 1.6 - .2, 0, 1)); if (flash) light.color.lerp(white, flash); glass.opacity = solid ? 0 : .07 + flash * .3;
+        },
+        free() { mats.forEach(m => m.dispose()); g.traverse(o => { if (o.isMesh && o.geometry !== box) o.geometry.dispose(); }); },
+      };
+    }
+    function mine() {
+      const g = new THREE.Group(), dark = std(colors.dark, { metalness: .5 }), hull = std(colors.hull), light = new THREE.MeshBasicMaterial({ color: colors.you });
+      const cyl = (r1, r2, h, m, y) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 20), m); o.position.y = y; g.add(o); return o; };
+      cyl(.17, .21, .05, dark, .025); cyl(.12, .16, .035, hull, .066); cyl(.045, .05, .03, light, .098);
+      for (let i = 0; i < 6; i++) { const o = new THREE.Mesh(box, i % 2 ? light : dark); o.scale.set(.045, .02, .07); o.position.set(Math.sin(i * Math.PI / 3) * .175, .052, Math.cos(i * Math.PI / 3) * .175); o.rotation.y = i * Math.PI / 3; g.add(o); }
+      const ring = new THREE.Mesh(new THREE.RingGeometry(RULES.mineNear - .03, RULES.mineNear, 48), new THREE.MeshBasicMaterial({ color: colors.you, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; g.add(ring);
+      return { g, blink(t, armed) { light.color.setHex(armed && t % 1 < .18 ? 0xffffff : armed ? colors.you : 0x55603a); ring.material.opacity = armed ? .16 + .12 * Math.max(0, Math.sin(t * 3)) : 0; }, free() { g.traverse(o => { if (o.isMesh) { if (o.geometry !== box) o.geometry.dispose(); o.material.dispose(); } }); } };
+    }
+    const chunk = new THREE.DodecahedronGeometry(1, 0), stone = std(colors.hull, { flatShading: true, roughness: .85 }), steel = std(colors.dark, { flatShading: true, metalness: .5 }), spark = new THREE.MeshBasicMaterial({ color: colors.you });
+    return { wall, mine, shard: k => new THREE.Mesh(chunk, k % 5 === 4 ? spark : k % 4 === 3 ? steel : stone), V };
+  }
+
+  function create(THREE, opt) {
+    const { scene, camera } = opt, floor = opt.floor ?? -1.45, say = (n, d) => { try { opt.on && opt.on(n, d); } catch (e) { console.warn(e); } };
+    const colors = Object.assign({ you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f }, opt.colors), make = kit(THREE, colors), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+    const world = new THREE.Group(); scene.add(world);          // turned against the phone in friend matches
+    let walls = [], mines = [], shards = [], clock = 0, wallsLeft = RULES.walls, minesLeft = RULES.mines, them = null;
+
+    function stand(id, yaw) {
+      const m = make.wall(false); m.g.position.set(Math.sin(yaw) * RULES.away, floor, -Math.cos(yaw) * RULES.away); m.g.rotation.y = -yaw; world.add(m.g);
+      const w = { id, yaw, m, hp: 1, t: 0, flash: 0, n: V(Math.sin(yaw), 0, -Math.cos(yaw)) }; walls.push(w); return w;
+    }
+    // Pieces thrown off a wall: n small chips at a hit, or the whole wall coming down
+    function pieces(g, n, big, spot) {
+      for (let i = 0; i < n; i++) {
+        const o = make.shard(big ? i : 0), q = big ? .035 + Math.random() * .1 : .012 + Math.random() * .025, p = spot ? spot.clone().add(V((Math.random() - .5) * .1, (Math.random() - .5) * .1, 0)) : V((Math.random() - .5) * RULES.width, Math.random() * RULES.height, .05);
+        g.updateMatrix(); o.scale.set(q * (1 + Math.random()), q, q * (.4 + Math.random() * .5)); o.rotation.set(Math.random() * 6, Math.random() * 6, 0); o.position.copy(p).applyMatrix4(g.matrix); g.parent.add(o);
+        const v = V((Math.random() - .5) * 2 + p.x, (big ? .4 : .8) + Math.random() * 1.8, (Math.random() - .35) * (big ? 1.6 : 1.2)).applyQuaternion(g.quaternion);
+        shards.push({ o, v, t: 0, life: big ? 1.6 + Math.random() * .6 : .6, y: g.position.y + q * .4, s: o.scale.clone(), spin: 4 + Math.random() * 8 });
+      }
+    }
+    function fall(w, broken) { walls = walls.filter(x => x !== w); if (broken) pieces(w.m.g, 46, true); world.remove(w.m.g); w.m.free(); }
+    function put(id, p) { const m = make.mine(); m.g.position.copy(p); world.add(m.g); const x = { id, m, t: 0, p: p.clone(), armed: false }; mines.push(x); return x; }
+    function lift(x) { mines = mines.filter(y => y !== x); world.remove(x.m.g); x.m.free(); }
+    // where the line a -> b crosses the wall's face, as 0..1 along the line, or null
+    const c = V();
+    function cross(w, a, b) {
+      const da = a.dot(w.n) - RULES.away, db = b.dot(w.n) - RULES.away; if (da * db > 0 || da === db) return null; const k = da / (da - db); c.copy(b).sub(a).multiplyScalar(k).add(a);
+      const side = c.x * -w.n.z + c.z * w.n.x; return Math.abs(side) <= RULES.width / 2 && c.y >= floor - .1 && c.y <= floor + RULES.height ? k : null;
+    }
+    function hurt(w, dmg, at) { w.hp = w.hp - dmg / RULES.hp < 1e-6 ? 0 : w.hp - dmg / RULES.hp; w.flash = 1; if (dmg && at) { w.m.g.updateMatrix(); pieces(w.m.g, 5, false, at.applyMatrix4(w.m.g.matrix.clone().invert())); } if (w.hp <= 0) { fall(w, true); say('down', { why: 'broken' }); } else say('hit', { hp: w.hp }); }
+
+    const api = {
+      get wallsLeft() { return wallsLeft; }, get minesLeft() { return minesLeft; }, get walls() { return walls; }, get mines() { return mines; },
+      reset() { for (const w of [...walls]) fall(w); for (const x of [...mines]) lift(x); for (const s of shards) s.o.removeFromParent(); shards = []; wallsLeft = RULES.walls; minesLeft = RULES.mines; world.quaternion.identity(); if (them) them.age = 9, them.m.g.visible = false; },
+      facing(yaw) { return walls.find(w => Math.abs(wrap(w.yaw - yaw)) < .6) || null; },
+      wall(yaw) {
+        const w = api.facing(yaw); if (w) { if (w.t < 1) return null; fall(w); say('down', { why: 'taken' }); return 'down'; }
+        if (wallsLeft < 1) return null; wallsLeft--; stand('s' + clock, yaw); say('wall', { left: wallsLeft }); return 'up';
+      },
+      mine(origin, dir) {
+        if (minesLeft < 1) return null; minesLeft--; const flat = Math.hypot(dir.x, dir.z) || 1, d = dir.y < -.05 ? clamp((origin.y - floor) / -dir.y * flat, 2.5, 6) : 4.5;
+        const p = V(origin.x + dir.x / flat * d, floor, origin.z + dir.z / flat * d); put('s' + clock, p); say('mine', { left: minesLeft }); return p;
+      },
+      stops(from, to, dmg) { let best = null, k = 2; for (const w of walls) { const x = cross(w, from, to); if (x !== null && x < k) { k = x; best = w; } } if (best) hurt(best, dmg, V().copy(to).sub(from).multiplyScalar(k).add(from)); return !!best; },
+      reach(origin, dir) { const far = c.clone().copy(dir).multiplyScalar(60).add(origin); let k = Infinity; for (const w of walls) { const x = cross(w, origin, far); if (x !== null) k = Math.min(k, x * 60); } return k; },
+      tripped(points) {
+        const out = []; for (const x of [...mines]) if (x.armed && points.some(p => Math.hypot(p.x - x.p.x, p.z - x.p.z) < RULES.mineNear)) { out.push(x.p.clone()); lift(x); } return out;
+      },
+      show(me, toPhone) {
+        wallsLeft = me.wallsLeft ?? 0; minesLeft = me.minesLeft ?? 0; world.quaternion.copy(toPhone); const b = biasNow();
+        for (const w of [...walls]) if (!me.walls?.some(x => x.n === w.id)) fall(w, w.gone === 'broken');
+        for (const x of me.walls || []) { let w = walls.find(y => y.id === x.n); const yaw = wrap(x.yaw - b); if (!w) w = stand(x.n, yaw); if (x.hp < w.hp) { w.flash = 1; pieces(w.m.g, 5, false, V((Math.random() - .5) * .8, .8 + Math.random() * .8, .05)); } w.hp = x.hp; w.left = x.ms / 1000; w.yaw = yaw; w.n.set(Math.sin(yaw), 0, -Math.cos(yaw)); w.m.g.position.set(w.n.x * RULES.away, floor, w.n.z * RULES.away); w.m.g.rotation.y = -yaw; }
+        for (const x of [...mines]) if (!me.mines?.some(y => y.n === x.id)) lift(x);
+        for (const x of me.mines || []) { let m = mines.find(y => y.id === x.n); if (!m) m = put(x.n, V()); m.armed = x.armed; m.host = true; const yaw = x.yaw - b; m.m.g.position.set(Math.sin(yaw) * 2, floor, -Math.cos(yaw) * 2); }
+      },
+      broken(n) { const w = walls.find(x => x.id === n); if (w) w.gone = 'broken'; },
+      rival(r, video, fov) {
+        if (!them) { them = { m: make.wall(true), age: 9 }; scene.add(them.m.g); }
+        const vw = video.videoWidth || 720, vh = video.videoHeight || 1280, s = Math.max(innerWidth / vw, innerHeight / vh), k = 2 * Math.tan(fov * Math.PI / 360) / innerHeight, b = r.box;
+        // A standing person is about 1.75 m, so the height of their box gives the distance. The wall stands a step in front of them.
+        const px = Math.max(20, b.h * vh * s), d = clamp(1.75 / (px * k), 1.6, 40), at = Math.max(1, d - RULES.away), x = (b.x + b.w / 2 - .5) * vw * s * k * d, y = (.5 - b.y - b.h) * vh * s * k * d;
+        const p = V(x, y, -at), fresh = them.age > .4; if (fresh) them.m.g.position.copy(p); else them.m.g.position.lerp(p, .5);
+        them.m.g.rotation.y = Math.PI + clamp(r.off || 0, -.6, .6); if (r.hp < them.hp && !fresh) { them.flash = 1; pieces(them.m.g, 5, false, V((Math.random() - .5) * .3, .9 + Math.random() * .5, -.06)); } them.hp = r.hp; if (fresh) them.flash = 0; them.age = 0;
+      },
+      rivalBroke() { if (them && them.age < .4) { pieces(them.m.g, 46, true); them.age = 9; } },
+      update(dt) {
+        clock += dt;
+        for (const w of [...walls]) { w.t += dt; w.flash = Math.max(0, w.flash - dt * 5); const k = Math.min(1, w.t / .28); const left = w.left ?? RULES.life - w.t; if (w.left !== undefined) w.left -= dt; w.m.set(w.hp, k < 1 ? 1.1 * k * (2 - k) : 1 + .1 * Math.exp(-(w.t - .28) * 14), w.flash, clamp(1 - left / RULES.melt, 0, 1) ** 2); if (typeof w.id === 'string' && w.t > RULES.life) { fall(w); say('down', { why: 'time' }); } }
+        for (const x of mines) { x.t += dt; if (!x.host && !x.armed && x.t > RULES.mineArm) { x.armed = true; say('armed', x); } x.m.blink(x.t, x.armed); }
+        for (const s of shards) { s.t += dt; s.v.y -= 9.8 * dt; s.o.position.addScaledVector(s.v, dt); if (s.o.position.y < s.y) { s.o.position.y = s.y; s.v.set(s.v.x * .5, Math.abs(s.v.y) > 1 ? -s.v.y * .25 : 0, s.v.z * .5); s.spin *= .4; } s.o.rotation.x += dt * s.spin; s.o.rotation.z += dt * s.spin * .7; s.o.scale.copy(s.s).multiplyScalar(clamp((s.life - s.t) * 4, .01, 1)); if (s.t > s.life) s.o.removeFromParent(); } shards = shards.filter(s => s.t <= s.life);
+        if (them) { them.age += dt; them.flash = Math.max(0, (them.flash || 0) - dt * 5); them.m.g.visible = them.age < .4; if (them.m.g.visible) them.m.set(them.hp, 1, them.flash); }
+      },
+      get rivalShown() { return !!them && them.m.g.visible; },
+    };
+    return api;
+  }
+  root.LWCover = { create, models: kit, heading, RULES, onWalk(fn) { sense.fn = fn; }, stay() { sense.steps = sense.run = 0; }, bias: biasNow };
+})(window);

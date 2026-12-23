@@ -1,10 +1,13 @@
 # Lightwars AR
 
-A light-blaster game that puts drones in your room through your phone camera. Your blaster runs on real light: point it at a lamp or a bright wall to recharge.
+A light-blaster game that puts drones in your room through your phone camera. Ammo is limited, and pointing at a lamp or a bright wall makes you reload up to 2.5 times faster.
 
 **Play:** https://rautdiwashmain-code.github.io/lightwars-ar/ (open in Safari or Chrome on a phone, then allow motion and camera)
 
-- Turn your phone to look and aim. Hold **FIRE**, hold **AIM** to zoom.
+- Turn your phone to look and aim. Hold **FIRE**, hold **AIM** to zoom, and slide up on it for more: 3x on the blaster, 2x on the machine gun, 8x on the rail gun.
+- Each gun has a magazine and a fixed reserve. Tap the active slot to reload. Ammo crates add rounds; light does not.
+- **Wall** puts up cover (4 per game) and **Mine** sets a landmine (2 per game). Shots wear a wall down until it shatters.
+- A red arc around the sight points to where a hit came from.
 - Rockets, grenades and flash bangs sit between the two buttons.
 - Tap a slot to switch guns: blaster, machine gun, a third slot for a gun you find or earn, and the khukuri, which reaches 3 metres. The laser dot marks where the next shot lands.
 - Eight drone kills without being hit unlock the rail gun. In friend battles, three tags in a row or taking the lead does it.
@@ -14,9 +17,9 @@ A light-blaster game that puts drones in your room through your phone camera. Yo
 - **Play with friends:** one phone hosts a room, the others enter the room code. Two players can wear anything; with three or more, everyone wears a different bright top.
 - Hold your left hand up in front of the camera to raise a shield. It blocks shots until its energy runs out.
 - Clear some space first, and never point the camera at the sun.
-- No camera? It plays in a 3D arena: drag to look. On a computer, use the mouse, Space, Shift, 1, 2, 3, E to switch guns, Q for the shield, A and D.
+- No camera? It plays in a 3D arena: drag to look. On a computer, use the mouse, Space, Shift, 1, 2, 3, E to switch guns, Q for the shield, 4 for a wall, 5 for a mine, A and D.
 
 The camera picture stays on the phone. Nothing is recorded or uploaded. Friend battles connect the phones to each other through the public PeerJS server, and only game messages are sent.
 
 ## Files
-`index.html` holds the game. All tuning and colours are in `CONFIG` at the top of its script. `visuals/` and `audio/` are generated in code and optional. `vendor/` is three.js 0.170.0 (MIT). `pvp/` is friend battles, with PeerJS (MIT) and MediaPipe (Apache 2.0) in `pvp/vendor/`. `shield/` is the left-hand shield, with MediaPipe's hand model. There is no build step: serve the folder over HTTPS.
+`index.html` holds the game. All tuning and colours are in `CONFIG` at the top of its script. `visuals/` and `audio/` are generated in code and optional. `vendor/` is three.js 0.170.0 (MIT). `pvp/` is friend battles, with PeerJS (MIT) and MediaPipe (Apache 2.0) in `pvp/vendor/`. `shield/` is the left-hand shield, with MediaPipe's hand model. `cover/` is the walls and landmines. `roomtest/` is a separate test page for room tracking; it loads the 8th Wall engine from jsDelivr under Niantic Spatial's XR Engine License Agreement. There is no build step: serve the folder over HTTPS.
