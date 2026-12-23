@@ -69,6 +69,31 @@ export function mostlyInside(p, hand, w, h) {
   return over > 0.6 * p.w * p.h;
 }
 
+/**
+ * Is a person at arm's-length-plus for the khukuri, roughly 1.4 to 2.6 m? Players should never need to touch.
+ * Up close the feet and often the head leave the picture, so height alone cannot say "too close"; width can.
+ */
+export function reach(box, w, h) {
+  const long = Math.max(w, h), edge = long * 0.01;
+  const cutTop = box.y <= edge, cutBottom = box.y + box.h >= h - edge;
+  if (box.w > 0.28 * long || (cutTop && cutBottom)) return 'too_close';
+  const tall = box.h > 0.5 * long;
+  // Held sideways, the picture is too short to show a near person's full height.
+  const cutWide = w > h && cutBottom && box.w > 0.12 * long;
+  return tall || cutWide ? 'in_reach' : 'too_far';
+}
+
+/**
+ * The whole body's box, in source pixels. Near people run off the bottom of the picture, so their height is
+ * then guessed from what an upright person's width suggests. It may reach past the picture's edge.
+ */
+export function wholeBody(box, h) {
+  return box.y + box.h < h * 0.99 ? box : { ...box, h: Math.max(box.h, box.w * 2.6) };
+}
+/** A point on a body as [u, v], and back. Both use body height, because width changes as arms move. */
+export const spotOn = (body, x, y) => [(x - body.x - body.w / 2) / body.h, (y - body.y) / body.h];
+export const pointOf = (body, { u, v }) => [body.x + body.w / 2 + u * body.h, body.y + v * body.h];
+
 const INPUT = 320;
 
 export class HitDetector {
@@ -133,15 +158,40 @@ export class HitDetector {
     if (!w) return null;
     const cx = x ?? w / 2, cy = y ?? h / 2, short = Math.min(w, h), r = radius * short;
     // Wide view first; if it finds nobody, or only somebody tiny, look again zoomed in.
-    let hit = pickTarget(this.detectCrop(cx, cy, short), cx, cy, r);
+    this.people = this.detectCrop(cx, cy, short);
+    let hit = pickTarget(this.people, cx, cy, r);
     if (!hit || hit.h < short * 0.25) hit = pickTarget(this.detectCrop(cx, cy, short * 0.4), cx, cy, r) || hit;
     return hit;
+  }
+
+  /** Every recognised player in the last wide view, one box each, the one under the crosshair first. */
+  everyone(players, aimed) {
+    const found = new Map();
+    if (aimed.id) found.set(aimed.id, aimed.box);
+    for (const p of [...this.people].sort((a, b) => b.h - a.h)) {
+      const { id } = identify(this.colours(p), players);
+      if (id && !found.has(id)) found.set(id, p);
+    }
+    return [...found].map(([id, box]) => ({ id, box }));
+  }
+
+  /** Resolve a khukuri swing. Same answer as shoot(), or reason 'too_close' / 'too_far'. */
+  slash(players) {
+    if (!this.model) throw new Error('call load() first');
+    const [w, h] = this.size();
+    if (!w) return { id: null, reason: 'no_person' };
+    // The whole picture, because someone this near overflows the usual crops.
+    const box = pickTarget(this.detectCrop(w / 2, h / 2, Math.max(w, h)), w / 2, h / 2);
+    if (!box) return { id: null, reason: 'no_person' };
+    const range = reach(box, w, h);
+    if (range !== 'in_reach') return { id: null, reason: range, box };
+    return { ...identify(this.colours(box), players), box };
   }
 
   /** Resolve a shot. players: every other player as {id, colour}. */
   shoot(players, opts) {
     const box = this.look(opts);
-    if (!box) return { id: null, reason: 'no_person' };
-    return { ...identify(this.colours(box), players), box };
+    const result = box ? { ...identify(this.colours(box), players), box } : { id: null, reason: 'no_person' };
+    return { ...result, people: this.everyone(players, result) };
   }
 }
