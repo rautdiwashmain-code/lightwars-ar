@@ -1,6 +1,7 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
 import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js';
 import { Match, MODES, weaponIds } from './match.js';
+import { Radar, RADAR } from './radar.js';
 import { watchRush, chargeDetector } from './rush.js';
 import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js';
 
@@ -65,6 +66,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       emit('cover', { id: msg.id, wall: msg.wall });
     }
     else if (msg.t === 'voice') emit('voice', { from: msg.from, data: msg.data });
+    else if (msg.t === 'map') emit('map', msg.dots);
     else if (msg.t === 'refused') emit('shotRefused', { reason: msg.reason });
   }
 
@@ -231,6 +233,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     const tell = (link, msg) => { if (link === 'me') queueMicrotask(() => news(r, msg)); else link.send(msg); };
     const everyone = (msg) => { for (const link of r.seats.keys()) tell(link, msg); };
     const match = r.match = new Match({ mode, getWeapon, rules, emit: (event) => everyone({ t: 'event', event }) });
+    r.radar = new Radar(match); // who sees whom on the mini-map
     r.sync = () => { clearTimeout(r.soon); r.soon = null; const state = match.view(); for (const [link, id] of r.seats) tell(link, { t: 'state', state, you: id }); };
     const sit = (link, key, who) => {
       const { player, error } = match.join(key, who);
@@ -245,6 +248,9 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       const id = r.seats.get(link), p = match.players.get(id);
       if (!p) return;
       p.seen = Date.now();
+      if (msg.t === 'pos') return void r.radar.place(id, msg);
+      if (msg.t === 'nopos') return void r.radar.forget(id);
+      if (msg.t === 'loud') return void r.radar.loud(id);
       if (msg.t === 'voice') { // only introduces two phones; the sound itself never passes through here
         for (const [other, seat] of r.seats) if (seat === msg.to && seat !== id) tell(other, { t: 'voice', from: id, data: msg.data });
         return;
@@ -297,6 +303,9 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       if (mine) mine.seen = Date.now();
       const changed = match.tick();
       if (changed || ++beat % 5 === 0) r.sync();
+      // Positions only live as long as the match.
+      if (match.phase === 'lobby' || match.phase === 'ended') r.radar.clear();
+      else for (const [link, id] of r.seats) { const dots = r.radar.view(id); if (dots) tell(link, { t: 'map', dots }); }
     }, 200);
     await wait(0);
     return r.code;
@@ -412,6 +421,8 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     const left = ammoLeft(weapon);
     if (left === 0) return { id: null, reason: 'no_ammo' };
     if (left !== null) spend(weapon);
+    const now = performance.now(); // a shot, hit or miss, gives this player's place away on the mini-map
+    if (weapon !== 'khukuri' && now - (room.loudAt ?? -1e9) > RADAR.loudEveryMs) { room.loudAt = now; room.send({ t: 'loud' }); }
     let seen;
     const recent = room.aim && performance.now() - room.aim.at < (weapon === 'mg' ? 450 : 180);
     try { seen = weapon === 'khukuri' ? eyes.slash(others()) : REACH[weapon] || !recent ? look(REACH[weapon]) : room.aim.seen; } catch { return { id: null, reason: 'no_detector' }; }
@@ -439,6 +450,9 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     ready: (ready = true) => room?.send({ t: 'ready', ready }),
     useMed: () => room?.send({ t: 'med' }),
     voice: (to, data) => room?.send({ t: 'voice', to, data }),
+    // Mini-map: this phone's position, or null to stop sharing it. The `map` event brings the dots this player may see.
+    video,
+    place: (p) => room?.send(p ? { t: 'pos', x: p.x, y: p.y, acc: p.acc, frame: p.frame } : { t: 'nopos' }),
     start: hostOnly(() => room.match.start()),
     rematch: hostOnly(() => room.match.backToLobby()),
     kick: hostOnly((id) => {

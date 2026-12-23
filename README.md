@@ -8,6 +8,8 @@ A light-blaster game that puts drones in your room through your phone camera. Am
 - Each gun has a magazine and a fixed reserve. Tap the active slot to reload. Ammo crates add rounds; light does not.
 - **Wall** puts up cover (4 per game) and **Mine** sets a landmine (2 per game). Shots wear a wall down until it shatters.
 - **Customize buttons** on the title and pause screens lets you drag, resize and fade every button, and save three presets.
+- **Camera** turns the real camera on or off in Solo, in the game and on the pause screen, where phones that offer it also get the wide lens. If the camera is blocked or lost, the game says why and has **Try again**.
+- **Mini-map** in friend battles shows who the camera has seen, and friends who chose to share their location. Sharing is off until you turn it on in that room.
 - **Mark** in friend battles points out an enemy to your team.
 - A red arc around the sight points to where a hit came from.
 - Rockets, grenades and flash bangs sit between the two buttons.
@@ -23,7 +25,7 @@ A light-blaster game that puts drones in your room through your phone camera. Am
 - Clear some space first, and never point the camera at the sun.
 - No camera? It plays in a 3D arena: drag to look. On a computer, use the mouse, Space, Shift, 1, 2, 3, E to switch guns, Q for the shield, 4 for a wall, 5 for a mine, A and D.
 
-The camera picture stays on the phone. Nothing is recorded or uploaded. Friend battles connect the phones to each other through the public PeerJS server, and only game messages are sent.
+The camera picture stays on the phone. Nothing is recorded or uploaded. Friend battles connect the phones to each other through the public PeerJS server, and only game messages are sent, plus your voice or location if you turn those on.
 
 ## Files
 `index.html` holds the game. All tuning and colours are in `CONFIG` at the top of its script. `visuals/` and `audio/` are generated in code and optional. `vendor/` is three.js 0.170.0 (MIT). `pvp/` is friend battles, with PeerJS (MIT) and MediaPipe (Apache 2.0) in `pvp/vendor/`. `shield/` is the left-hand shield, with MediaPipe's hand model. `cover/` is the walls and landmines. `controls/` is the button editor. `voice/` is voice chat. `roomtest/` is a separate test page for room tracking; it loads the 8th Wall engine from jsDelivr under Niantic Spatial's XR Engine License Agreement. There is no build step: serve the folder over HTTPS.
