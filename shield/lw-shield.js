@@ -1,6 +1,7 @@
 /*
  * Lightwars shield: raise your free hand in front of the rear camera and a medieval shield appears in it,
- * with the flag of Nepal, the player's name and their health. Cracks show how much strength it has left.
+ * with the flag of Nepal, the player's name and their health on the front. The player looks at the inside of it:
+ * oak, leather straps, their gloved arm and a small health plate. Cracks show how much strength it has left.
  * The right hand holds the phone and fires. Load as a plain <script>. Needs three.js (passed in).
  *
  *   const sh = LWShield.create(THREE, { scene, camera, video, fov, on })
@@ -37,11 +38,11 @@
     refill: 9,           // strength per second...
     refillWait: 1.2,     // ...this long after the last hit
     brokenFor: 4,        // seconds until it comes back, at half strength
-    cover: .62,          // radians around the shield's centre that count as covered
+    cover: .74,          // radians around the shield's centre that count as covered
     reach: .8,           // metres from the eye at which bolts are stopped
     nearHand: .065,      // smallest palm, as a share of the picture's long side. Smaller = someone else's hand
     palm: .095,          // metres, wrist to knuckles
-    radius: .13,         // metres, for one unit of the model: about 22 cm wide and 27 cm tall
+    radius: .168,        // metres, for one unit of the model: about 28 cm wide and 35 cm tall
     tooSlow: 80,         // milliseconds per look at which tracking gives up and the button takes over
   };
 
@@ -154,28 +155,67 @@
 
   function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-  // Oak boards under worn cream paint, with the flag painted on. Drawn once.
-  function paintFace() {
-    const c = document.createElement('canvas'); c.width = PIC.w; c.height = PIC.h; const g = c.getContext('2d'), r = rng(7), boards = 6, bw = PIC.w / boards;
+  // Oak boards with grain, knots and seams. Each seam and split has a dark side and a lit side, so it reads as depth.
+  function paintBoards(g, r, boards, tone) {
+    const bw = PIC.w / boards, H = PIC.h;
     for (let i = 0; i < boards; i++) {
-      const k = .82 + r() * .3; g.fillStyle = `rgb(${120 * k | 0},${80 * k | 0},${46 * k | 0})`; g.fillRect(i * bw, 0, bw + 1, PIC.h);
-      for (let j = 0; j < 46; j++) { const x = (i + r()) * bw, s = 3 + r() * 9; g.strokeStyle = r() < .7 ? `rgba(46,26,12,${.1 + r() * .25})` : `rgba(214,164,104,${r() * .2})`; g.lineWidth = .6 + r() * 2; g.beginPath(); g.moveTo(x, 0); for (let y = 0; y <= PIC.h; y += 64) g.lineTo(x + Math.sin(y * .006 + j) * s, y); g.stroke(); }
+      const k = tone * (.84 + r() * .3), x0 = i * bw, knot = { x: x0 + bw * (.25 + r() * .5), y: r() * H, s: 10 + r() * 16 }; g.save(); g.beginPath(); g.rect(x0, 0, bw + 1, H); g.clip();
+      g.fillStyle = `rgb(${132 * k | 0},${88 * k | 0},${50 * k | 0})`; g.fillRect(x0, 0, bw + 1, H);
+      for (let j = 0; j < 90; j++) {
+        const x = x0 + r() * bw, s = 2 + r() * 8, dark = r() < .68; g.strokeStyle = dark ? `rgba(40,21,9,${.08 + r() * .26})` : `rgba(226,176,114,${.04 + r() * .16})`; g.lineWidth = .5 + r() * 2.2; g.beginPath();
+        for (let y = 0; y <= H; y += 24) { const d = (y - knot.y) / (knot.s * 3.2), away = Math.sign(x - knot.x || 1) * knot.s * Math.exp(-d * d) * Math.exp(-Math.abs(x - knot.x) / 34); g[y ? 'lineTo' : 'moveTo'](x + Math.sin(y * .005 + i * 3 + j * .05) * s + away, y); }
+        g.stroke();
+      }
+      for (let q = 5; q > 0; q--) { g.fillStyle = `rgba(${38 + q * 9},${20 + q * 6},${9 + q * 3},.5)`; g.beginPath(); g.ellipse(knot.x, knot.y, knot.s * q * .17, knot.s * q * .27, 0, 0, 7); g.fill(); }
+      const e = g.createLinearGradient(x0, 0, x0 + bw, 0); e.addColorStop(0, '#ffe0b040'); e.addColorStop(.06, '#0000'); e.addColorStop(.86, '#0000'); e.addColorStop(1, '#180b0380'); g.fillStyle = e; g.fillRect(x0, 0, bw, H);
+      g.restore();
     }
+    for (let i = 1; i < boards; i++) { g.fillStyle = '#0d0603'; g.fillRect(i * bw - 2.5, 0, 4.5, H); g.fillStyle = '#ecc08a50'; g.fillRect(i * bw + 2, 0, 2, H); }
+    for (let i = 0; i < 16; i++) { const x = r() * PIC.w, y = r() * H, l = 40 + r() * 150, b = (r() - .5) * 8; for (const [o, c, w] of [[1.6, '#f0c89038', 1.4], [0, '#160a04c0', 1.8]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x + o, y); g.quadraticCurveTo(x + b + o, y + l / 2, x + o, y + l); g.stroke(); } }
+  }
+  const canvasFor = () => { const c = document.createElement('canvas'); c.width = PIC.w; c.height = PIC.h; return c; };
+  // Dirt and shade gathering towards the rim
+  function grime(g, amount) { const d = g.createRadialGradient(PIC.w * .48, PIC.h * .4, PIC.w * .2, PIC.w * .5, PIC.h * .45, PIC.w * .78); d.addColorStop(0, '#0000'); d.addColorStop(1, `rgba(20,10,4,${amount})`); g.fillStyle = d; g.fillRect(0, 0, PIC.w, PIC.h); }
+
+  // The front: worn cream paint with the flag, over oak. Drawn once.
+  function paintFace() {
+    const c = canvasFor(), g = c.getContext('2d'), r = rng(7), boards = 6, bw = PIC.w / boards; paintBoards(g, r, boards, .95);
     // Paint on its own layer, so wear can take it off again
-    const p = document.createElement('canvas'); p.width = c.width; p.height = c.height; const q = p.getContext('2d');
-    q.fillStyle = '#e4dac0'; q.fillRect(0, 0, p.width, p.height);
+    const p = canvasFor(), q = p.getContext('2d');
+    q.fillStyle = '#dfd3b4'; q.fillRect(0, 0, p.width, p.height);
+    for (let i = 0; i < 260; i++) { q.fillStyle = r() < .5 ? '#fff6dc12' : '#6b4c2612'; q.beginPath(); q.ellipse(r() * PIC.w, r() * PIC.h, 20 + r() * 80, 30 + r() * 120, 0, 0, 7); q.fill(); }
     const u = (py(-.6) - py(.42)) / 4.3; drawFlag(q, px(-.36), py(-.6), u);
     q.globalCompositeOperation = 'destination-out';
-    for (let i = 1; i < boards; i++) for (let y = 0; y < PIC.h; y += 9) { q.globalAlpha = .35 + r() * .5; q.fillRect(i * bw - 1 - r() * 2.5, y, 2 + r() * 4, 10); }
-    for (let i = 0; i < 300; i++) { q.globalAlpha = .12 + r() * .4; const x = r() * PIC.w, y = r() * PIC.h; q.fillRect(x, y, .8 + r() * 1.8, 12 + r() * 90); }
-    for (let i = 0; i < 20; i++) { const x = r() * PIC.w, y = r() * PIC.h, l = 25 + r() * 85, t = -.9 + r() * .7; q.globalAlpha = .75; q.beginPath(); q.moveTo(x, y); q.lineTo(x + Math.cos(t) * l, y + Math.sin(t) * l); q.lineTo(x + Math.cos(t) * l * .5 + 3, y + Math.sin(t) * l * .5 + 4); q.fill(); }
-    g.drawImage(p, 0, 0);
-    const d = g.createRadialGradient(PIC.w * .46, PIC.h * .4, PIC.w * .25, PIC.w * .5, PIC.h * .46, PIC.w * .82); d.addColorStop(0, '#0000'); d.addColorStop(1, '#1a0e06b0'); g.fillStyle = d; g.fillRect(0, 0, PIC.w, PIC.h);
-    return c;
+    for (let i = 1; i < boards; i++) for (let y = 0; y < PIC.h; y += 9) { q.globalAlpha = .35 + r() * .6; q.fillRect(i * bw - 1.5 - r() * 3, y, 3 + r() * 5, 10); }
+    for (let i = 0; i < 420; i++) { q.globalAlpha = .1 + r() * .4; q.fillRect(r() * PIC.w, r() * PIC.h, .8 + r() * 1.8, 12 + r() * 90); }
+    // chips, most of them near the edge where blows land
+    for (let i = 0; i < 90; i++) { const t = r() * 7, d = .55 + r() * .5, x = px(Math.cos(t) * .8 * d), y = py(Math.sin(t) * 1 * d - .08), s = 2 + r() * 9; q.globalAlpha = .9; q.beginPath(); for (let k = 0; k < 7; k++) q.lineTo(x + Math.cos(k * .9) * s * (.4 + r()), y + Math.sin(k * .9) * s * (.5 + r() * 1.3)); q.fill(); }
+    q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1;
+    g.save(); g.shadowColor = '#000a'; g.shadowBlur = 3; g.shadowOffsetX = 1.5; g.shadowOffsetY = 2; g.drawImage(p, 0, 0); g.restore();
+    // sword cuts: a dark groove with a lit lip
+    for (let i = 0; i < 11; i++) { const x = PIC.w * (.1 + r() * .8), y = PIC.h * (.24 + r() * .6), l = 25 + r() * r() * 130, t = -1.3 + r() * 1.7, dx = Math.cos(t) * l, dy = Math.sin(t) * l; for (const [o, col, w] of [[2.5, '#fff2d480', 2], [0, '#4a2b15', 4]]) { g.fillStyle = col; g.beginPath(); g.moveTo(x, y + o); g.quadraticCurveTo(x + dx / 2 + w, y + dy / 2 + w + o, x + dx, y + dy + o); g.quadraticCurveTo(x + dx / 2 - w * .4, y + dy / 2 - w * .4 + o, x, y + o); g.fill(); } }
+    grime(g, .72); return c;
+  }
+
+  // Where the arm lies on the inside, in the shield's units: elbow, wrist, the middle of the fist, and the arm's angle
+  const ARM = { t: .47, fist: [.2, .03] }, along = (d, up = 0) => [ARM.fist[0] + Math.cos(ARM.t) * d - Math.sin(ARM.t) * up, ARM.fist[1] + Math.sin(ARM.t) * d + Math.cos(ARM.t) * up];
+  // The inside: bare oak, a stitched leather pad for the arm, and the shadows the arm and straps throw. Drawn once.
+  function paintInside() {
+    const c = canvasFor(), g = c.getContext('2d'), r = rng(23); paintBoards(g, r, 6, .86);
+    const k = PIC.w / (PIC.x1 - PIC.x0); g.save(); g.translate(px(ARM.fist[0]), py(ARM.fist[1])); g.rotate(-ARM.t);
+    const box = (x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
+    const X = -.86 * k, Y = -.36 * k, W = 1.2 * k, H = .72 * k;
+    g.save(); g.shadowColor = '#000c'; g.shadowBlur = 22; g.shadowOffsetX = -5; g.shadowOffsetY = 9; g.fillStyle = '#53301a'; box(X, Y, W, H, 46); g.fill(); g.restore();
+    box(X, Y, W, H, 46); g.save(); g.clip(); for (let i = 0; i < 2600; i++) { g.fillStyle = r() < .5 ? '#1c0d0530' : '#b9793f22'; g.beginPath(); g.arc(X + r() * W, Y + r() * H, 1 + r() * 3.4, 0, 7); g.fill(); }
+    for (let i = 0; i < 26; i++) { g.strokeStyle = r() < .5 ? '#1c0d0560' : '#c98a4c38'; g.lineWidth = 1 + r() * 1.5; const x = X + r() * W, y = Y + r() * H; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 30, y + r() * 30 - 15, x + 50 + r() * 60, y + r() * 40 - 20); g.stroke(); } g.restore();
+    g.lineWidth = 3; g.strokeStyle = '#c58d5670'; box(X + 2, Y + 2, W - 4, H - 4, 45); g.stroke(); g.setLineDash([13, 8]); g.lineWidth = 4; g.strokeStyle = '#1a0c05'; box(X + 17, Y + 19, W - 34, H - 34, 34); g.stroke(); g.strokeStyle = '#d9bb86'; g.lineWidth = 3; box(X + 17, Y + 17, W - 34, H - 34, 34); g.stroke(); g.setLineDash([]);
+    // shadows of the arm and fist: only the blur is wanted, so the shape itself is drawn far outside the picture
+    g.shadowColor = '#000d'; g.shadowBlur = 46; g.shadowOffsetX = 4000 - 8; g.shadowOffsetY = 26; g.fillStyle = '#000'; box(-1.5 * k - 4000, -.2 * k, 1.72 * k, .42 * k, 70); g.fill();
+    g.restore(); grime(g, .82); return c;
   }
 
   // The steel plate across the top: name above, health below. Redrawn only when one of them changes.
-  const PLATE = { x: .7, y0: .47, y1: .85 };
+  const PLATE = { x: .7, y0: .47, y1: .85 }, TAG = { x: .46, y0: .5, y1: .73 };   // the front plate, and the small one inside
   function drawPlate(c, name, hp) {
     const g = c.getContext('2d'), W = c.width, H = c.height, k = Math.min(1, Math.max(0, hp / 100)), low = hp <= 30, font = '"Saira Extra Condensed","Arial Narrow",Impact,"Noto Sans Devanagari",sans-serif';
     const s = g.createLinearGradient(0, 0, 0, H); s.addColorStop(0, '#3b4146'); s.addColorStop(.5, '#22272b'); s.addColorStop(1, '#15191c'); g.fillStyle = s; g.fillRect(0, 0, W, H);
@@ -186,11 +226,22 @@
     g.fillStyle = '#fff'; g.font = `800 ${h * .86 | 0}px ${font}`; g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = '#000b'; const t = 'HP ' + Math.max(0, Math.ceil(hp)); g.strokeText(t, W / 2, y + h * .54); g.fillText(t, W / 2, y + h * .54);
   }
 
+  // The small plate inside, for the player: only their health
+  function drawTag(c, hp) {
+    const g = c.getContext('2d'), W = c.width, H = c.height, k = clamp(hp / 100, 0, 1), font = '"Saira Extra Condensed","Arial Narrow",Impact,sans-serif';
+    const s = g.createLinearGradient(0, 0, W, H); s.addColorStop(0, '#6d5a35'); s.addColorStop(.45, '#a88c54'); s.addColorStop(1, '#57452a'); g.fillStyle = s; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#2b1f0e'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10); g.strokeStyle = '#e2c98a'; g.lineWidth = 3; g.strokeRect(12, 12, W - 24, H - 24);
+    for (const x of [38, W - 38]) { g.fillStyle = '#2b1f0e'; g.beginPath(); g.arc(x, H / 2 + 3, 16, 0, 7); g.fill(); g.fillStyle = '#e9d6a2'; g.beginPath(); g.arc(x, H / 2, 13, 0, 7); g.fill(); }
+    const x = 72, y = 40, w = W - 144, h = H - 80; g.fillStyle = '#0a0805'; g.fillRect(x, y, w, h); g.fillStyle = hp <= 30 ? '#e01f3d' : '#2f9e44'; g.fillRect(x + 6, y + 6, (w - 12) * k, h - 12);
+    g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `800 ${h * .9 | 0}px ${font}`; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#000c'; g.fillStyle = '#fff'; const t = 'HP ' + Math.max(0, Math.ceil(hp)); g.strokeText(t, W / 2, y + h * .55); g.fillText(t, W / 2, y + h * .55);
+  }
+
   const LIGHT = `vec3 light(vec3 m, float gloss){ float d = .5 + .5 * max(0., dot(m, normalize(vec3(.3, .8, .55)))) + .12 * max(0., dot(m, normalize(vec3(-.7, -.1, .5)))); float s = pow(max(0., dot(m, normalize(vec3(.2, .55, .8)))), 30.) * gloss; return vec3(d, s, 0.); }`;
   // Everything thins out close to the crosshair, so a raised shield never quite hides what is coming.
   const PEEK = `uniform vec3 sight; float peek(){ return sight.z <= 0. ? 1. : mix(.42, 1., smoothstep(sight.z * .7, sight.z * 1.3, distance(gl_FragCoord.xy, sight.xy))); }`;
   const FACE_V = `varying vec2 p; varying vec3 n; void main(){ p = position.xy; n = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-  const FACE_F = `precision highp float; varying vec2 p; varying vec3 n; uniform sampler2D face, plate; uniform float t, open, energy, broken, flash; uniform vec3 color; uniform vec3 hits[4]; ${PEEK} ${LIGHT}
+  const NOISE = `float h1(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5); } float vn(vec2 q){ vec2 i = floor(q), f = fract(q); f *= f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + 1.), f.x), f.y); }`;
+  const faceShader = P => `precision highp float; varying vec2 p; varying vec3 n; uniform sampler2D face, plate; uniform float t, open, energy, broken, flash; uniform vec3 color; uniform vec3 hits[4]; ${PEEK} ${LIGHT}
     vec2 h2(vec2 q){ return fract(sin(vec2(dot(q, vec2(127.1, 311.7)), dot(q, vec2(269.5, 183.3)))) * 43758.5); }
     // distance to the border between two random cells: the crack lines
     float crack(vec2 q){ vec2 i = floor(q), f = fract(q), mg, mr; float md = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + h2(i + g) - f; float d = dot(r, r); if (d < md) { md = d; mr = r; mg = g; } }
@@ -204,26 +255,77 @@
       float k = crack(p * vec2(3.4, 2.1) + rough), line = 1. - smoothstep(.006, .034 * grow + .008, k);
       c = mix(c, vec3(.05, .03, .02), line * grow * .95);
       c += vec3(1., .5, .16) * (1. - smoothstep(0., .014, k)) * grow * (.6 + .25 * sin(t * 5.)) * (1. - broken);
-      vec2 q = (p - vec2(${-PLATE.x}, ${PLATE.y0})) / vec2(${2 * PLATE.x}, ${(PLATE.y1 - PLATE.y0).toFixed(3)}); bool on = q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.;
+      vec2 q = (p - vec2(${-P.x}, ${P.y0})) / vec2(${2 * P.x}, ${(P.y1 - P.y0).toFixed(3)}); bool on = q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.;
       if (on) c = texture2D(plate, q).rgb * (.8 + .3 * l.x) + l.y * .5;
       for (int i = 0; i < 4; i++) { float a = t - hits[i].z; if (a < .5) { float d = distance(p, hits[i].xy); c += (color * exp(-pow((d - a * 2.6) * 8., 2.)) + vec3(1., .85, .6) * exp(-d * d * 60.) * 1.6) * (1. - a / .5) * (on ? .35 : 1.); } }
       c += color * flash * .08; if (broken > .5 && !on) c = mix(vec3(dot(c, vec3(.33))), c, .3) * .5;
       float a = open * peek() * (broken > .5 ? (on ? .85 : .34) : 1.); gl_FragColor = vec4(c, a);
     }`;
   const STEEL_V = `varying vec3 n; varying vec3 o; void main(){ n = normalize(normalMatrix * normal); o = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-  const STEEL_F = `precision highp float; varying vec3 n, o; uniform float t, open, energy, broken, flash; uniform vec3 color; ${PEEK} ${LIGHT}
-    void main(){ vec3 m = normalize(n); float sky = smoothstep(-.25, .35, m.y + m.x * .25), band = smoothstep(.1, .0, abs(m.y - .1)) * .25; float grit = fract(sin(dot(floor(o.xy * 90.), vec2(12.9, 78.2))) * 43758.5);
-      vec3 l = light(m, .9), c = mix(vec3(.2, .21, .23), vec3(.74, .77, .8), sky) * (.75 + .35 * l.x) - band + l.y; c *= .95 + .07 * grit;
+  // Old forged steel: a dark room mirrored in it, hammer marks, scratches worn bright and rust in the low spots
+  const STEEL_F = `precision highp float; varying vec3 n, o; uniform float t, open, energy, broken, flash; uniform vec3 color; ${PEEK} ${LIGHT} ${NOISE}
+    void main(){ vec3 m = normalize(n); m = normalize(m + .16 * vec3(vn(o.xy * 13.) - .5, vn(o.yx * 13. + 7.) - .5, 0.));
+      float sky = smoothstep(-.3, .75, m.y + m.x * .25), lamp = smoothstep(.12, 0., abs(m.y - .52 + m.x * .2)); vec3 l = light(m, .55);
+      vec3 c = mix(vec3(.1, .105, .115), vec3(.56, .58, .6), sky) * (.7 + .4 * l.x) + lamp * .2 + l.y;
+      float fine = vn(o.xy * vec2(160., 22.)) * .6 + vn(o.xy * vec2(26., 190.)) * .4, rust = smoothstep(.56, .8, vn(o.xy * 6.) * .6 + vn(o.xy * 31.) * .4);
+      c *= .78 + .36 * fine; c = mix(c, vec3(.24, .115, .05) * (.45 + .9 * l.x), rust * .7);
       c += color * (.02 + flash * .5) * energy * (1. - broken); if (broken > .5) c *= .45;
       gl_FragColor = vec4(c, open * peek() * (broken > .5 ? .5 : 1.)); }`;
+  // Arm, straps and battens in one mesh. k: 0 leather, 1 quilted cloth, 2 oak, 3 brass. q: along the piece, and across it (-1..1)
+  const PART_V = `attribute vec3 tint; attribute vec3 mark; varying vec3 n, o, c0, q; void main(){ n = normalMatrix * normal; o = position; c0 = tint; q = mark; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+  const PART_F = `precision highp float; varying vec3 n, o, c0, q; uniform float open, broken, flash; uniform vec3 color; ${PEEK} ${LIGHT} ${NOISE}
+    void main(){ vec3 m = normalize(n); if (!gl_FrontFacing) m = -m; vec3 c = c0; float gloss = .2, grain = vn(o.xy * 60. + o.z * 40.) * .6 + vn(o.xy * 140. + o.z * 90.) * .4;
+      if (q.z < .5) { float crease = smoothstep(.35, .75, vn(vec2(q.x * 26., q.y * 1.4))); m = normalize(m + .22 * vec3(grain - .5, vn(o.yx * 60.) - .5, 0.)); c *= .7 + .32 * grain + .24 * crease; c = mix(c, c * 1.7 + .03, smoothstep(.72, .95, abs(q.y)) * .4); }
+      else if (q.z < 1.5) { float d = abs(fract(q.x * 5.5) - .5) * 2., seam = smoothstep(.82, 1., d); m = normalize(m + vec3(.35 * sign(fract(q.x * 5.5) - .5) * d * d, 0., 0.)); float weave = .5 + .25 * sin(o.x * 420.) + .25 * sin(o.y * 420.); c *= (.72 + .22 * weave + .25 * vn(o.xy * 9.)) * (1. - seam * .6); gloss = 0.; }
+      else if (q.z < 2.5) { c *= .6 + .7 * vn(vec2(q.x * 3., q.y * 9. + o.z * 30.)); gloss = .06; }
+      else { float s = smoothstep(-.3, .8, m.y); c *= .45 + .95 * s; gloss = .7; }
+      vec3 l = light(m, gloss); float deep = smoothstep(-.12, .3, o.z + .1 - .22 * o.x * o.x * step(abs(o.x), .9)); c = c * l.x * mix(.45, 1.08, deep) + l.y; c *= .72 + .28 * smoothstep(-.6, .5, m.y);
+      c += color * flash * .06; if (broken > .5) c = mix(vec3(dot(c, vec3(.33))), c, .4) * .6;
+      gl_FragColor = vec4(c, open * peek() * (broken > .5 ? .8 : 1.)); }`;
 
-  let faceArt = null;   // one painting for every shield on screen
+  /* The arm that carries it: a quilted sleeve and a leather glove closed around the grip, held by two straps with buckles.
+     Every piece is a tube swept along a path with an oval or box-like section, all merged into one mesh. */
+  function buildArm(THREE) {
+    const pos = [], tint = [], mark = [], index = [], V = (x, y, z) => new THREE.Vector3(x, y, z), N = 14;
+    const A = (d, up, z) => { const [x, y] = along(d, up); return V(x, y, z); }, across = V(-Math.sin(ARM.t), Math.cos(ARM.t), 0), lengthways = V(Math.cos(ARM.t), Math.sin(ARM.t), 0);
+    // size(t) gives the half-width along `side` and the half-thickness. box: 1 oval, towards 0 square
+    function tube(path, side, size, color, kind, steps = 16, box = 1) {
+      const curve = new THREE.CatmullRomCurve3(path), len = curve.getLength(), T = V(), S = V(), U = V(), col = new THREE.Color().setHex(color, THREE.LinearSRGBColorSpace), base = pos.length / 3, sq = v => Math.sign(v) * Math.pow(Math.abs(v), box);
+      const add = (p, t, c) => { pos.push(p.x, p.y, p.z); tint.push(col.r, col.g, col.b); mark.push(t * len, c, kind); };
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps, p = curve.getPoint(t), [w, h] = size(t); curve.getTangent(t, T); U.crossVectors(T, side).normalize(); S.crossVectors(U, T).normalize();
+        for (let j = 0; j < N; j++) { const f = j / N * Math.PI * 2, c = sq(Math.cos(f)), s = sq(Math.sin(f)); add(p.clone().addScaledVector(S, c * w).addScaledVector(U, s * h), t, c); if (i < steps) { const a = base + i * N + j, b = base + i * N + (j + 1) % N; index.push(a, a + N, b, b, a + N, b + N); } }
+      }
+      for (const [i, flip] of [[0, 0], [steps, 1]]) { const m = pos.length / 3; add(curve.getPoint(i / steps), i / steps, 0); for (let j = 0; j < N; j++) { const a = base + i * N + j, b = base + i * N + (j + 1) % N; index.push(m, flip ? b : a, flip ? a : b); } }
+    }
+    const round = (w, h = w, end = .12) => t => { const e = Math.min(1, Math.min(t, 1 - t) / end), k = Math.sqrt(Math.max(.02, 1 - (1 - e) * (1 - e))); return [w * k, h * k]; }, flat = (w, h) => () => [w, h];
+    const GLOVE = 0x6b4023, DARK = 0x40230f, STRAP = 0x5a2f16, CLOTH = 0x7d1f2b, BRASS = 0xb08d4a;
+
+    // oak battens across the boards
+    for (const y of [.37, -.6]) { const w = halfWidth(y) - .07, p = []; for (let i = 0; i <= 8; i++) { const x = (i / 4 - 1) * w; p.push(V(x, y, bend(x) + .025)); } tube(p, V(0, 1, 0), round(.055, .034, .03), 0x7a4c28, 2, 20, .45); for (const x of [-.8, -.4, 0, .4, .8]) tube([V(x * w, y, bend(x * w) + .045), V(x * w, y, bend(x * w) + .075)], V(1, 0, 0), t => [.02 - t * .006, .02 - t * .006], BRASS, 3, 2); }
+    // forearm, from the elbow outside the shield to the wrist
+    tube([A(-1.75, -.12, .92), A(-1.2, -.05, .52), A(-.75, 0, .25), A(-.5, 0, .17)], across, t => [.265 - .06 * t, .235 - .06 * t], CLOTH, 1, 40);
+    // glove: flared cuff, back of the hand, grip, four fingers closed around it, thumb over them
+    tube([A(-.62, 0, .21), A(-.45, 0, .16), A(-.28, 0, .145)], across, t => [.232 - .062 * Math.sqrt(t), .205 - .062 * Math.sqrt(t)], GLOVE, 0, 12); tube([A(-.635, 0, .215), A(-.605, 0, .205)], across, flat(.243, .215), DARK, 0, 3);
+    tube([A(-.34, 0, .14), A(-.18, 0, .13), A(-.02, .0, .1), A(.1, 0, .07)], across, t => [.155 + .075 * Math.sin(t * 2.2), .135 - .04 * t], GLOVE, 0, 14);
+    tube([A(.05, -.44, -.07), A(.05, -.34, .1), A(.05, -.2, .16), A(.05, .2, .16), A(.05, .34, .1), A(.05, .44, -.07)], lengthways, flat(.06, .045), STRAP, 0, 30, .7);
+    [[.168, .066, .98], [.056, .07, 1.06], [-.058, .068, 1.02], [-.166, .06, .88]].forEach(([up, w, k]) => tube([A(.02, up, .06), A(.13 * k, up, .075), A(.2 * k, up, .155), A(.16 * k, up, .25), A(.05, up * .98, .272), A(-.055, up * .96, .235)], across, round(w, w * .94, .1), GLOVE, 0, 22));
+    tube([A(-.24, .13, .19), A(-.12, .215, .235), A(.0, .2, .3), A(.09, .13, .33), A(.14, .07, .325)], across, t => { const [w] = round(.063, .06, .13)(t); return [w, w * .92]; }, GLOVE, 0, 20);
+    // the arm straps, with a buckle each
+    for (const [d, w, h, z] of [[-.86, .085, .33, .57], [-.47, .065, .25, .345]]) {
+      const x = along(d)[0], floor = bend(clamp(x, -.8, .8)); tube([A(d, -h - .1, floor + .01), A(d, -h, floor + .05), A(d, -h * .86, z * .62), A(d, 0, z + .02), A(d, h * .86, z * .62), A(d, h, floor + .05), A(d, h + .1, floor + .01)], lengthways, flat(w, .017), STRAP, 0, 40, .4);
+      const c = u => A(d + u[0] * w * 1.35, .02 + u[1] * .075, z + .045), ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; ring.forEach((u, i) => tube([c(u), c(ring[(i + 1) % 4])], V(0, 0, 1), flat(.014, .014), BRASS, 3, 2)); tube([A(d, -.06, z + .05), A(d, .1, z + .062)], lengthways, flat(.011, .011), BRASS, 3, 2);
+    }
+    const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', pos], ['tint', tint], ['mark', mark]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); g.setIndex(index); g.computeVertexNormals(); return g;
+  }
+
+  const art = {};   // one painting of each side, for every shield on screen
   // mine: seen from behind, by the player who holds it. Otherwise seen from the front, on a rival.
   function buildModel(THREE, colors, mine) {
     const curve = x => mine ? bend(x) : -bend(x);
     const group = new THREE.Group(), body = new THREE.Group(); group.add(body); group.visible = false;
-    const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 278;
-    faceArt = faceArt || paintFace(); const face = new THREE.CanvasTexture(faceArt), plate = new THREE.CanvasTexture(canvas); face.anisotropy = plate.anisotropy = 4;
+    const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = mine ? 256 : 278;
+    const side = mine ? 'inside' : 'front'; art[side] = art[side] || (mine ? paintInside() : paintFace()); const face = new THREE.CanvasTexture(art[side]), plate = new THREE.CanvasTexture(canvas); face.anisotropy = plate.anisotropy = 4;
     const u = { t: { value: 0 }, open: { value: 0 }, energy: { value: 1 }, broken: { value: 0 }, flash: { value: 0 }, color: { value: new THREE.Color().setHex(colors.you, THREE.LinearSRGBColorSpace) }, sight: { value: new THREE.Vector3() }, face: { value: face }, plate: { value: plate }, hits: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, -9)) } };
 
     // Boards: a grid squeezed into the outline, then bent
@@ -231,7 +333,7 @@
     for (let i = 0; i <= ROWS; i++) { const y = TOP + (TIP - TOP) * i / ROWS, w = halfWidth(y); for (let j = 0; j <= COLS; j++) { const x = (j / COLS * 2 - 1) * w; pos.push(x, y, curve(x)); if (i < ROWS && j < COLS) { const a = i * (COLS + 1) + j, b = a + COLS + 1; index.push(a, b, a + 1, b, b + 1, a + 1); } } }
     const boards = new THREE.BufferGeometry(); boards.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); boards.setIndex(index); boards.computeVertexNormals();
     const mat = (vertexShader, fragmentShader, side) => new THREE.ShaderMaterial({ uniforms: u, vertexShader, fragmentShader, transparent: true, side });
-    const faceMesh = new THREE.Mesh(boards, mat(FACE_V, FACE_F, THREE.DoubleSide)); faceMesh.renderOrder = 5;
+    const faceMesh = new THREE.Mesh(boards, mat(FACE_V, faceShader(mine ? TAG : PLATE), THREE.DoubleSide)); faceMesh.renderOrder = 5;
     if (mine) { const size = new THREE.Vector2(); faceMesh.onBeforeRender = renderer => { renderer.getDrawingBufferSize(size); u.sight.value.set(size.x / 2, size.y / 2, 42 * size.y / innerHeight); }; }
 
     // Steel rim and rivets
@@ -244,14 +346,15 @@
     const stud = new THREE.SphereGeometry(1, 10, 6).toNonIndexed(), n = stud.attributes.position.count, sp = new Float32Array(n * 3 * studs.length), sn = new Float32Array(sp.length);
     studs.forEach(([x, y], i) => { for (let k = 0; k < n; k++) { const a = stud.attributes.position, o = (i * n + k) * 3; sp.set([x + a.getX(k) * .034, y + a.getY(k) * .034, curve(x) + .05 + a.getZ(k) * .024], o); sn.set([a.getX(k), a.getY(k), a.getZ(k)], o); } });
     const rivets = new THREE.BufferGeometry(); rivets.setAttribute('position', new THREE.BufferAttribute(sp, 3)); rivets.setAttribute('normal', new THREE.BufferAttribute(sn, 3));
-    const rivetMesh = new THREE.Mesh(rivets, steel); rivetMesh.renderOrder = 7; body.add(faceMesh, rimMesh, rivetMesh);
+    const rivetMesh = new THREE.Mesh(rivets, steel); rivetMesh.renderOrder = 7; body.add(faceMesh, rimMesh, rivetMesh); const meshes = [faceMesh, rimMesh, rivetMesh];
+    if (mine) { const arm = new THREE.Mesh(buildArm(THREE), mat(PART_V, PART_F, THREE.DoubleSide)); arm.renderOrder = 8; arm.frustumCulled = false; body.add(arm); meshes.push(arm); }
 
     let shown = '';
     return {
       group, body, u,
-      label(name, hp) { const key = name + '|' + Math.ceil(hp); if (key === shown) return; shown = key; drawPlate(canvas, name, hp); plate.needsUpdate = true; },
+      label(name, hp) { const key = name + '|' + Math.ceil(hp); if (key === shown) return; shown = key; mine ? drawTag(canvas, hp) : drawPlate(canvas, name, hp); plate.needsUpdate = true; },
       relabel() { shown = ''; },
-      free() { for (const m of [faceMesh, rimMesh, rivetMesh]) { m.geometry.dispose(); m.material.dispose(); } face.dispose(); plate.dispose(); },
+      free() { for (const m of meshes) { m.geometry.dispose(); m.material.dispose(); } face.dispose(); plate.dispose(); },
     };
   }
 
@@ -261,7 +364,7 @@
     const { scene, camera, video } = opt, fov = () => opt.fov || 62, say = n => { try { opt.on && opt.on(n); } catch (e) { console.warn(e); } };
     const colors = Object.assign({ you: 0xd2ff3c }, opt.colors);
     const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), hand = new ShieldHand(), frame = new Frame(), model = buildModel(THREE, colors, true);
-    scene.add(model.group);
+    scene.add(model.group); setTimeout(() => { art.front = art.front || paintFace(); }, 1500);   // ready before the first rival raises theirs
 
     let marker = null, running = false, hands = 1, wait = 0, every = .1, cost = 12, lastStamp = 0, held = false;
     const trackers = {}, bad = {};                             // trackers by processor, and why one cannot be used
@@ -311,7 +414,7 @@
       const lm = hand.lm, w = hand.world, vw = video.videoWidth, vh = video.videoHeight, s = Math.max(innerWidth / vw, innerHeight / vh);
       const depth = clamp(RULES.palm * innerHeight / (2 * Math.tan(fov() * Math.PI / 360) * hand.palm * s), .46, .85), halfH = Math.tan(fov() * Math.PI / 360) * depth, halfW = halfH * innerWidth / innerHeight;
       place((lm[0].x + lm[5].x + lm[9].x + lm[17].x) / 4, (lm[0].y + lm[5].y + lm[9].y + lm[17].y) / 4, depth, goal.p);
-      goal.p.x = clamp(goal.p.x, -halfW * .5, halfW * .5); goal.p.y = clamp(goal.p.y, -halfH * .5, halfH * .3);   // a close hand can be centred outside the screen
+      goal.p.x = clamp(goal.p.x, -halfW * .5, halfW * .5); goal.p.y = clamp(goal.p.y, -halfH * .5, halfH * .12);   // a close hand can be centred outside the screen
       // Tilt with the palm, but never far from upright and facing the player, so the name and health stay readable.
       const at = i => V(w[i].x, -w[i].y, -w[i].z), wrist = at(0), n = at(5).sub(wrist).cross(at(17).sub(wrist)).normalize(); if (n.z < 0) n.negate();
       n.multiplyScalar(.45).add(V(0, 0, 1)).normalize();
@@ -336,7 +439,7 @@
     function drawRival(dt) {
       const v = rival; if (!v) return; v.age += dt; v.open = clamp(v.open + (v.want && v.age < .4 ? dt / .2 : -dt / .25), 0, 1);
       const g = v.model.group, u = v.model.u; g.visible = v.open > 0 && !!video.videoWidth; if (!g.visible) return;
-      const depth = 3, x = v.box.x + v.box.w * .7, y = v.box.y + v.box.h * .4; place(x, y, depth, a); place(x, y + v.box.h * .2, depth, b); const size = Math.max(.05, a.distanceTo(b));   // two units tall: 40% of the person
+      const depth = 3, x = v.box.x + v.box.w * .7, y = v.box.y + v.box.h * .4; place(x, y, depth, a); place(x, y + v.box.h * .2, depth, b); const size = Math.max(.05, a.distanceTo(b) * 1.25);   // two units tall: half of the person
       if (v.fresh) { v.at.copy(a); v.size = size; v.fresh = false; } else { const k = 1 - Math.exp(-dt * 14); v.at.lerp(a, k); v.size += (size - v.size) * k; }
       g.position.copy(v.at); camera.localToWorld(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(v.size);
       u.t.value = clock; u.open.value = v.open; u.energy.value = v.energy; u.flash.value = Math.max(0, u.flash.value - dt * 5); v.model.label(v.name, v.hp);
@@ -383,7 +486,7 @@ if (running && marker && !everSeen && !held) {
         open = clamp(open + (up ? dt / .28 : -dt / .16), 0, 1);
 
         if (held && !hand.up) {   // no camera: a steady left-hand hold, bobbing a little, inside any screen shape
-          const half = Math.tan(fov() * Math.PI / 360) * .55; goal.p.set(-Math.min(.13, half * camera.aspect * .42), -.115 + Math.sin(clock * 1.7) * .004, -.55); goal.q.setFromAxisAngle(Y, .22);
+          const half = Math.tan(fov() * Math.PI / 360) * .55; goal.p.set(-Math.min(.13, half * camera.aspect * .42), -.145 + Math.sin(clock * 1.7) * .004, -.55); goal.q.setFromAxisAngle(Y, .16);
         }
         if (open === 0 || !pose.set) { pose.p.copy(goal.p); pose.q.copy(goal.q); pose.set = up; } else { pose.p.lerp(goal.p, 1 - Math.exp(-dt * 20)); pose.q.slerp(goal.q, 1 - Math.exp(-dt * 12)); }
 
