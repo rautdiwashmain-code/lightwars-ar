@@ -730,8 +730,11 @@
    * Player
    * ---------------------------------------------------------------------------------------- */
   const classic = !!root.LW_CLASSIC_MUSIC; // set before this file loads: menu, battle and boss each get their own track
-  const THEME = false; // the built-in song stays out of the game until diwash has heard and approved one
-  const synth = createSynth(classic, THEME);
+  /* The game's own song, a finished recording beside this file. It has half a second of its own end
+   * in front and of its own start behind, so the loop has no gap whatever padding a decoder adds. */
+  const SONG = { file: 'lightwars-song.mp3', from: 0.5, length: 32 * 4 * 60 / 88, level: 0.8 };
+  const here = root.document && root.document.currentScript && root.document.currentScript.src;
+  const synth = createSynth(classic);
   const Ctx = root.AudioContext || root.webkitAudioContext;
   const sounds = {};  // name -> AudioBuffer[] (takes)
   const songs = {};   // name -> AudioBuffer[] (layers)
@@ -806,7 +809,7 @@
   const wantedNow = () => {
     if (own || outside) return 'off';
     if (classic) return songWanted;
-    return THEME && begun && !(songWanted === 'off' && sessionType === 'play-and-record') ? 'theme' : 'off';
+    return begun && !(songWanted === 'off' && sessionType === 'play-and-record') ? 'theme' : 'off';
   };
 
   function applySession() {
@@ -838,7 +841,7 @@
     };
     const fallBack = () => { if (worker) { worker.terminate(); worker = null; onMain(); } };
     try {
-      url = URL.createObjectURL(new Blob(['const s=(' + createSynth + ')(' + classic + ',' + THEME + ');s.jobs.forEach((j,i)=>{const r=s.run(j);postMessage({i,r},r.layers.flat().map(c=>c.buffer))})'], { type: 'text/javascript' }));
+      url = URL.createObjectURL(new Blob(['const s=(' + createSynth + ')(' + classic + ');s.jobs.forEach((j,i)=>{const r=s.run(j);postMessage({i,r},r.layers.flat().map(c=>c.buffer))})'], { type: 'text/javascript' }));
       worker = new Worker(url);
       worker.onmessage = (e) => {
         next = e.data.i + 1;
@@ -848,6 +851,16 @@
       worker.onerror = (e) => { e.preventDefault(); fallBack(); };
     } catch (e) { worker = null; onMain(); }
   });
+
+  function loadSong(tries) {
+    if (classic || !Ctx || !here || !root.fetch) return;
+    const Off = root.OfflineAudioContext || root.webkitOfflineAudioContext;
+    root.fetch(here.replace(/[^/]*$/, '') + SONG.file + (here.match(/\?.*$/) || [''])[0])
+      .then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.arrayBuffer(); })
+      .then((bytes) => new Promise((ok, no) => new Off(2, 1, 44100).decodeAudioData(bytes, ok, no)))
+      .then((b) => { songs.theme = [b]; syncSong(); })
+      .catch((e) => { if (tries > 1) setTimeout(() => loadSong(tries - 1), 4000); else console.warn('LWAudio: the song did not load', e); });
+  }
 
   function loadVoice(name) { // decoding needs no tap; if it fails, the backing plays alone
     try {
@@ -1032,11 +1045,11 @@
     }
     if (want === 'off') return;
     const out = ctx.createGain(); out.connect(bus.duck);
-    out.gain.value = 0; out.gain.setTargetAtTime(1, t, want === 'menu' ? 0.5 : 0.08);
+    out.gain.value = 0; out.gain.setTargetAtTime(want === 'theme' ? SONG.level : 1, t, want === 'menu' ? 0.5 : 0.08);
     const layers = songs[want].map((b, i) => {
       const src = ctx.createBufferSource(), g = ctx.createGain();
-      src.buffer = b; src.loop = true; g.gain.value = layerGain(i);
-      src.connect(g); g.connect(out); src.start(t + 0.05); // one shared start time keeps layers locked
+      src.buffer = b; src.loop = true; if (want === 'theme') { src.loopStart = SONG.from; src.loopEnd = SONG.from + SONG.length; } g.gain.value = layerGain(i);
+      src.connect(g); g.connect(out); src.start(t + 0.05, src.loopStart); // one shared start time keeps layers locked
       return { src, g };
     });
     song = { name: want, out, layers };
@@ -1050,6 +1063,7 @@
     lucas_dead: { at: 0.3, mp3: VOICE_LUCAS },
   };
   Object.keys(VOICES).forEach(loadVoice);
+  loadSong(3);
 
   root.LWAudio = {
     unlock: onTap,
