@@ -1,11 +1,11 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js';
-import { Match, MODES, weaponIds } from './match.js';
-import { Radar, RADAR } from './radar.js';
-import { cleanBadge, badgeParts, BadgeInbox } from './badge.js';
-import { watchRush, chargeDetector } from './rush.js';
-import { Lines, LINE } from './modes.js';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=18';
+import { Match, MODES, weaponIds } from './match.js?v=18';
+import { Radar, RADAR } from './radar.js?v=18';
+import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=18';
+import { watchRush, chargeDetector } from './rush.js?v=18';
+import { Lines, LINE } from './modes.js?v=18';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=18';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
@@ -305,6 +305,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       if (msg.t === 'shot') {
         const reason = match.claim(id, msg);
         if (reason) tell(link, { t: 'refused', reason });
+        else if (msg.delay > 0) setTimeout(() => { if (room === r && match.land()) r.soon ??= setTimeout(r.sync, 100); }, Math.min(3000, msg.delay) + 5);
         r.soon ??= setTimeout(r.sync, 100); // events carry the news; the full state follows at most 10 times a second
       } else if (msg.t === 'colour') match.setColour(id, msg.colour);
       else if (msg.t === 'guard') match.setGuard(id, msg.up, msg.energy);
@@ -318,6 +319,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       }
       else if (msg.t === 'medstop') match.meds.stop(id);
       else if (msg.t === 'medtake') match.meds.take(id);
+      else if (msg.t === 'loot') match.loot?.take(id, Number(msg.i));
       else if (msg.t === 'med') {
         const reason = match.meds.start(id);
         if (reason) tell(link, { t: 'refused', reason });
@@ -448,6 +450,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     clearTimeout(r.burst?.timer);
     if (r.isHost) r.server.close();
     else if (r.link) { r.over = true; r.link.send({ t: 'bye' }); const l = r.link; setTimeout(() => l.close(), 100); }
+    emit('left');
   }
 
   /** Machine gun rounds travel in bundles, ten messages a second instead of fourteen or more. */
@@ -480,7 +483,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
   }
 
   /** Call when FIRE is pressed. Returns straight away what this phone saw; the host's verdict arrives as an event. */
-  function fire(weapon, { aimed = false } = {}) {
+  function fire(weapon, { aimed = false, delay } = {}) {
     if (!weaponIds.includes(weapon)) throw new Error('unknown weapon: ' + weapon);
     if (room?.state?.phase !== 'live' || !me()?.alive) return { id: null, reason: 'not_live' };
     shareGuard(); // before the shot, so the host never sees a lowered shield as still up
@@ -494,7 +497,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     if (room.state.twist?.foe) {
       const hit = hitFoe(weapon);
       if (hit && weapon === 'mg') sendRound('boss');
-      else if (hit) room.send({ t: 'shot', weapon, target: 'boss', aimed: !!aimed });
+      else if (hit) room.send({ t: 'shot', weapon, target: 'boss', aimed: !!aimed, delay });
       return { id: hit ? 'boss' : null, reason: hit ? 'match' : 'no_person', box: null };
     }
     let seen;
@@ -503,7 +506,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     const box = share(seen.box);
     if (seen.id) (room.boxes ??= new Map()).set(seen.id, box);
     if (seen.id && weapon === 'mg') sendRound(seen.id, spotAt(seen.box));
-    else if (seen.id) room.send({ t: 'shot', weapon, target: seen.id, aimed: !!aimed, spot: spotAt(seen.box), ...facing() });
+    else if (seen.id) room.send({ t: 'shot', weapon, target: seen.id, aimed: !!aimed, delay, spot: spotAt(seen.box), ...facing() });
     return { id: seen.id, reason: seen.reason, box };
   }
 
@@ -528,6 +531,8 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     useMed: () => room?.send({ t: 'med' }),
     stopMed: () => room?.send({ t: 'medstop' }),
     takeMed: () => room?.send({ t: 'medtake' }),
+    // Asks the host for a crate from state.loot. `looted` tells everyone who got it.
+    takeLoot: (i) => room?.send({ t: 'loot', i }),
     // Rounds mode. Refusals come back as `shotRefused`.
     ammoLeft,
     buy: (item) => room?.send({ t: 'buy', item }),

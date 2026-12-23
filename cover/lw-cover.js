@@ -33,7 +33,7 @@
  */
 (function (root) {
   'use strict';
-  const RULES = { walls: 4, mines: 2, hp: 200, life: 30, melt: 4, width: 1.3, height: 1.95, away: 1.2, nearest: 1, farthest: 4, rise: .8, standing: 3, leanFrom: 8, leanFull: 20, leanOut: .8, mineArm: 1.5, mineNear: 1.1, stepsAway: 10 };
+  const RULES = { walls: 0, mines: 2, hp: 200, life: 30, melt: 4, width: 1.3, height: 1.95, away: 1.2, nearest: 1, farthest: 4, rise: .8, standing: 3, leanFrom: 8, leanFull: 20, leanOut: .8, mineArm: 1.5, mineNear: 1.1, stepsAway: 10 };
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), half = away => Math.atan(RULES.width / 2 / away);
 
   /* ---------- Compass and steps ---------- */
@@ -179,7 +179,7 @@
     const { scene, camera } = opt, floor = opt.floor ?? -1.45, say = (n, d) => { try { opt.on && opt.on(n, d); } catch (e) { console.warn(e); } };
     const colors = Object.assign({ you: 0xd2ff3c, foe: 0xff4260, hull: opt.vis?.build ? 0xb4b5ab : 0xe6eae2, dark: 0x2a322f }, opt.colors), make = kit(THREE, colors, opt.vis?.build ? opt.vis : null), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
     const world = new THREE.Group(); scene.add(world);          // turned against the phone in friend matches
-    if (opt.vis?.build) make.wall(false).free();                // built while loading, so the first wall does not hitch
+    if (opt.vis?.build && RULES.walls) make.wall(false).free();                // built while loading, so the first wall does not hitch
     let walls = [], mines = [], shards = [], clock = 0, wallsLeft = RULES.walls, minesLeft = RULES.mines, them = null;
 
     const ghost = make.ghost(); world.add(ghost.g);

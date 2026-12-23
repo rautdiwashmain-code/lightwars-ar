@@ -16,7 +16,7 @@ Camera: ask for `facingMode: 'environment', width: { ideal: 1920 }, height: { id
 The crosshair must sit on the centre of the camera picture (`object-fit: cover`, centred).
 
 ## Calls
-`host(name, 'ffa' | 'teams')` gives the room code. `join(code, name)`, `leave()`, `fire(weapon, {aimed})`, `setColour(c)`, `setTeam('sun' | 'moon')`.
+`host(name, 'ffa' | 'teams')` gives the room code. `join(code, name)`, `leave()`, `fire(weapon, {aimed, delay})`, `setColour(c)`, `setTeam('sun' | 'moon')`.
 Host only: `start()`, `rematch()`, `kick(id)`. `pvp.state` has mode, phase (`lobby`, `countdown`, `live`, `ended`), msLeft, teams, players, me, isHost, code.
 `host` and `join` reject with an error whose `code` is one of the keys in `SAY` in lobby.js.
 
@@ -34,11 +34,14 @@ Host only: `start()`, `rematch()`, `kick(id)`. `pvp.state` has mode, phase (`lob
 | `eliminated`, `respawn`, `blinded` | `{id, by, mine, ...}`; `blinded` with `mine` is the 2 s whiteout |
 | `marked` | `{id, by, ms, byMe}`: an opponent was marked. Only the marker's own team hears it |
 | `rush` | `{id, mine}`: player `id` is charging, at most once per 12 s for the room. Play the war cry on it. Seen by the runner's own accelerometer (needs motion permission) or by an opponent's camera |
+| `left` | This phone is no longer in a room |
 | `shotRefused` | `{reason}`: `friendly`, `shield_up`, `target_out`, `shielded`, `too_fast` and so on |
 | `connection`, `error` | `{ok}`, `{code}` |
 
 Every `box` is `{x, y, w, h}` from 0 to 1 of the camera picture itself, before `object-fit: cover` crops it, or null.
-Players in the state carry `guardUp` and `guardEnergy` (0 to 1) for the hand shield. `fire()` is refused while it is up.
+Players in the state carry `guardUp` and `guardEnergy` (0 to 1) for the hand shield. `fire()` is refused while it is up. It soaks hits from shoulders to mid thigh (`v` 0.15 to 0.65, `u` within 0.2 of 0.03); head and leg hits get through, and hits without a spot are soaked.
+
+`fire('grenade' | 'flash', {delay})` takes the throw time in milliseconds, up to 3000. Target and heading are taken at the throw; the host lands the hit when the bomb goes off, and drops it if the target is out by then or the round is over. A thrower who is tagged out meanwhile still counts. Grenades still go over walls and wear them down.
 
 `fire('khukuri')` lands at roughly 1.4 to 2.6 m. Outside that it returns reason `too_close` or `too_far` and sends nothing.
 
@@ -76,8 +79,16 @@ PeerJS introduces the phones through its public server, then they talk directly.
 Third-party files in vendor/: MediaPipe Tasks Vision 1.5.0 and EfficientDet-Lite0 (Apache 2.0), PeerJS 1.5.5 (MIT).
 
 ## Cover walls and landmines
+
+Cover walls are switched off (`COVER.walls` is 0): the page has no Wall button and the host answers `no_walls`. Landmines are on. Everything about walls below applies only if they are switched back on.
 Rules are in cover.js and run on the host. Pass `getHeading: () => ({yaw, north})` to `create`: which way the phone points, in radians clockwise, and whether that is measured from north.
 Calls: `placeWall(away)` (metres off, 1 to 4, default 1.2), `dropWall()`, `joinWall(id)`, `layMine()`, `walkedAway()`, `lean(n, v)` (lean out past wall n, -1 left to 1 right). A refusal arrives as `shotRefused` (`no_heading`, `no_walls`, `no_mines`, `wall_there`, `too_far`, `no_wall_here`).
 Events: `wall`, `wallShared`, `wallHit` `{id, by, target, own, hp}`, `wallDown` `{why: broken|time|left|taken}`, `mine`, `mineBlast`, `minesBack`, and `cover` `{id, wall: {hp, off} | null}`: the player you look at is behind a wall.
 Players in the state gain `wallsLeft`, `minesLeft`, `walls`, `mines`.
 The host learns the turn between two phones when both see each other within 0.8 s. Until then it uses the compass, with a wider wall. With neither, the shot goes through.
+
+## Selfie badge (selfie.js)
+
+Optional and off until the player takes a photo in the room, for one match at a time. `selfiePanel(pvp, {pauseCamera, resumeCamera})` gives the lobby panel (`el`, `destroy()`); the page frees its camera first because a phone gives out one at a time. `badgePhotos(layer, pvp, {below})` shows the photos: `tick(camera, [[id, badgeSprite], ...])` each frame, `tagged(id)` on an elimination, `clear()`, `destroy()`. The photo is cropped to a square and nothing else is changed.
+
+Photos live in memory and go only to the phones in the room. They are dropped on every phone when the match ends, and when their owner removes them or leaves. They are page elements over the 3D picture, never drawn into it, so best-moment clips do not contain them. Keep it that way: do not pass a photo to `setBadge` on the fighter model.
