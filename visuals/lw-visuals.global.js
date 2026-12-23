@@ -25,6 +25,7 @@ function createVisuals(THREE, opts = {}) {
     scout: 0xffa52e, striker: 0xff4260, tank: 0xff7420, kamikaze: 0xff2446, sniper: 0xff4fb0, node: 0xff4260,
     warden: 0xa066ff, hydra: 0xff5a24, overlord: 0xff2f5e,
     pulse: 0xd2ff3c, scatter: 0x4dffa6, rail: 0x7d86ff, machinegun: 0xd2ff3c, sight: 0xd2ff3c,
+    khukuri: 0xd2ff3c, wood: 0x6b3a22, brass: 0xd9a441, blade: 0xb4beba, edge: 0xf4f8f4,
     rocket: 0xff8a2a, grenade: 0xd2ff3c, flashbang: 0xeaf6ff, pickup: 0x59d8ff,
   };
 
@@ -52,7 +53,7 @@ function createVisuals(THREE, opts = {}) {
     return t;
   }
   // Effects atlas, 4 x 5 cells: glow, ring, streak, smoke / flare, hex, dot, small spot / two splashes, two bursts / scorch, then ink outlines
-  const GLOW = 0, RING = 1, STREAK = 2, SMOKE = 3, FLARE = 4, HEX = 5, DOT = 6, SPOT = 7, SPLASH = 8, BURST = 10, SCORCH = 12, OUTLINE = 6;
+  const GLOW = 0, RING = 1, STREAK = 2, SMOKE = 3, FLARE = 4, HEX = 5, DOT = 6, SPOT = 7, SPLASH = 8, BURST = 10, SCORCH = 12, OUTLINE = 6, SLASH = 18;
   function atlasTexture() {
     const s = 160, W = s * 4, H = s * 5, d = new Uint8Array(W * H);
     const hash = (x, y) => { const q = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return q - Math.floor(q); };
@@ -70,6 +71,9 @@ function createVisuals(THREE, opts = {}) {
         if (h(i + 100) > 0.4) list.push([c * l, n * l, c * (l + 0.03), n * (l + 0.03), w * 0.42, w * 0.5]);
       }
       for (let i = 0; i < loose; i++) { const a = h(i + 120) * TAU, l = core * 1.3 + (reach - core * 1.3) * h(i + 160), z = 0.012 + 0.04 * Math.pow(h(i + 200), 2), k = 1 + z * 1.6; list.push([Math.cos(a) * l, Math.sin(a) * l, Math.cos(a) * l * k, Math.sin(a) * l * k, z, z * 0.6]); }
+      return melt(list);
+    };
+    const melt = (list) => {
       return (u, v) => {
         let m = -1;
         for (const [x, y, x2, y2, r0, r1] of list) {
@@ -81,6 +85,10 @@ function createVisuals(THREE, opts = {}) {
       };
     };
     const inks = [splat(3, 0.4, 5, 0.78, 6), splat(5, 0.42, 11, 0.86, 12), splat(12, 0.38, 12, 0.88, 14), splat(17, 0.36, 20, 0.9, 26), splat(29, 0.38, 18, 0.9, 30)];
+    // one long cut that bows, a thin second scratch, two runs of ink pulled down, drops flung along the cut
+    const cut = [[-0.94, -0.12, -0.35, 0, 0.003, 0.055], [-0.35, 0, 0.3, 0.03, 0.055, 0.088], [0.3, 0.03, 0.94, -0.05, 0.088, 0.003], [-0.5, 0.17, 0.1, 0.23, 0.004, 0.02], [0.1, 0.23, 0.62, 0.2, 0.02, 0.003], [0.1, -0.02, -0.06, -0.21, 0.04, 0.012], [0.38, -0.02, 0.29, -0.13, 0.034, 0.01]];
+    for (const [x, y, z] of [[-0.72, 0.03, 0.013], [-0.62, -0.2, 0.02], [-0.8, -0.24, 0.012], [-0.42, -0.17, 0.014], [0.74, 0.12, 0.014], [-0.1, -0.29, 0.016]]) cut.push([x, y, x + z * 2, y + z * 0.4, z, z * 0.5]);
+    const gash = melt(cut);
     const ink = (f, grow) => (u, v, r, i) => clamp01(((grow ? f.kept[i] : (f.kept ||= new Float32Array(s * s))[i] = f(u, v)) + grow) * 50 + 0.5);
     const cell = [
       (u, v, r) => { const f = Math.max(0, 1 - r); return f * f * (0.55 + 0.45 * f) + Math.max(0, 1 - r * 4) * 0.4; },
@@ -107,6 +115,7 @@ function createVisuals(THREE, opts = {}) {
 ...inks.map((f) => ink(f, 0)),
       (u, v, r) => { const a = Math.atan2(v, u), ray = 0.5 + 0.28 * noise(a * 5 + 20, 3) + 0.22 * noise(a * 13 + 60, 8); return clamp01((ray - r) * 3.2) * (0.7 + 0.3 * noise(u * 9 + 20, v * 9 + 20)); },
       ...inks.map((f) => ink(f, 0.035)), // the same shapes, fatter, for the outline
+      ink(gash, 0), ink(gash, 0.035),
     ];
     cell.forEach((fn, c) => {
       const ox = (c % 4) * s, oy = Math.floor(c / 4) * s;
@@ -291,6 +300,14 @@ function createVisuals(THREE, opts = {}) {
     putCol(i, 0, 0, c, s0, cover * s0); putCol(i, 3, 3, c, s0, cover * s0); putCol(i, 1, 2, c, s1, cover * s1);
   }
 
+  // Filled quad a b c d. sa..sd are the brightness at each corner.
+  function sheet(a, b, c, d, col, sa, sb, sc2, sd, cover) {
+    if (q >= MAXQ) return;
+    const i = q++, o = i * 12, uo = i * 8, um = (DOT % 4 + 0.5) / 4, vm = (Math.floor(DOT / 4) + 0.5) / 5;
+    a.toArray(qPos, o); b.toArray(qPos, o + 3); c.toArray(qPos, o + 6); d.toArray(qPos, o + 9);
+    for (let k = 0; k < 4; k++) { qUv[uo + k * 2] = um; qUv[uo + k * 2 + 1] = vm; }
+    putCol(i, 0, 0, col, sa, cover * sa); putCol(i, 1, 1, col, sb, cover * sb); putCol(i, 2, 2, col, sc2, cover * sc2); putCol(i, 3, 3, col, sd, cover * sd);
+  }
   const WHITE = [1, 1, 1], HOT = [1, 0.86, 0.6];
   const parts = Array.from({ length: MAXP }, () => ({ on: false, p: new V3(), v: new V3() }));
   let pNext = 0;
@@ -323,19 +340,21 @@ function createVisuals(THREE, opts = {}) {
     rocket: { cell: BURST, alt: 2, size: 0.52, n: 1, spread: 0, drops: 20, life: 1.7, edge: 0.34, edgeN: 4 },
     grenade: { cell: BURST, alt: 2, size: 0.4, n: 1, spread: 0, extra: 4, drops: 16, life: 1.6, edge: 0.29, edgeN: 4 },
     scatter: { cell: SPOT, alt: 1, size: 0.09, n: 5, spread: 0.2, drops: 7, life: 1.1, edge: 0.18, edgeN: 4 },
+    khukuri: { cell: SLASH, alt: 1, size: 0.34, n: 1, spread: 0, drops: 12, life: 1.4, edge: 0.4, edgeN: 1, rot: 0.75 }, // cut runs from upper right to lower left
     rail: { cell: SPLASH, alt: 2, size: 0.26, n: 1, spread: 0, drops: 14, life: 1.5, edge: 0.36, edgeN: 2 },
   };
+  MARKS.mg = MARKS.machinegun;
   const INK = [0.93, 0.06, 0.16], INK_DARK = [0.27, 0, 0.05], INK_LIGHT = [1, 0.62, 0.62], SOOT = [0.03, 0.03, 0.035];
   const marks = Array.from({ length: LOW ? 30 : 60 }, () => ({ on: false, p: new V3(), o: null }));
   let mNext = 0;
-  function addMark(pos, cell, size, life, scorch, on) {
+  function addMark(pos, cell, size, life, scorch, on, rot = rand(TAU)) {
     const k = marks[mNext]; mNext = (mNext + 1) % marks.length;
-    k.on = true; k.edge = false; k.p.copy(pos); k.o = on || null; k.cell = cell; k.size = size; k.life = life; k.age = 0; k.scorch = scorch; k.rot = rand(TAU);
+    k.on = true; k.edge = false; k.p.copy(pos); k.o = on || null; k.cell = cell; k.size = size; k.life = life; k.age = 0; k.scorch = scorch; k.rot = rot;
     if (k.o) { k.o.updateWorldMatrix(true, false); k.o.worldToLocal(k.p.lerp(t4.setFromMatrixPosition(k.o.matrixWorld), 0.35)); } // sits on the body and moves with it
   }
   function drawInk(p, size, a, cell, rot) { // dark outline, flat red, small highlight
-    sprite(p, size, INK_DARK, a, 1, cell + OUTLINE, rot); sprite(p, size, INK, a, 1, cell, rot);
-    t2.copy(p).addScaledVector(camR, -size * 0.12).addScaledVector(camU, size * 0.14); sprite(t2, size * 0.07, INK_LIGHT, a, 1, DOT);
+    sprite(p, size, INK_DARK, a, 1, cell === SLASH ? SLASH + 1 : cell + OUTLINE, rot); sprite(p, size, INK, a, 1, cell, rot);
+    if (cell !== SLASH) t2.copy(p).addScaledVector(camR, -size * 0.12).addScaledVector(camU, size * 0.14); if (cell !== SLASH) sprite(t2, size * 0.07, INK_LIGHT, a, 1, DOT);
   }
   function updateMarks(dt, edge) {
     if (!camera) return;
@@ -351,6 +370,10 @@ function createVisuals(THREE, opts = {}) {
       t3.copy(k.p); if (k.o) { if (!k.o.parent) { k.on = false; k.o = null; continue; } k.o.localToWorld(t3); }
       t4.subVectors(camP, t3); const d = t4.length() || 1; t3.addScaledVector(t4, Math.min(k.scorch ? 0.3 : 0.1, d * 0.3) / d);
       if (k.scorch) {
+        if (k.cell === SLASH) { // a cut in metal: black gash, white-hot inside, cooling
+          const h = Math.max(0, 1 - k.age / 0.8); sprite(t3, k.size * 1.5 * grow, SOOT, a, 1, SLASH + 1, k.rot); sprite(t3, k.size * 1.4 * grow, rgb(0xff6a1e), h, 0.8, SLASH, k.rot); sprite(t3, k.size * 1.15 * grow, HOT, h * h, 0.8, SLASH, k.rot);
+          continue;
+        }
         sprite(t3, k.size * grow, SOOT, a * 0.85, 1, SCORCH, k.rot);
         const hot = Math.max(0, 1 - k.age / 0.45); sprite(t3, k.size * 0.45, HOT, hot, 0.3, GLOW); sprite(t3, k.size * 0.8, rgb(0xff6a1e), hot * 0.8, 0.2, GLOW);
       } else drawInk(t3, k.size * grow, a, k.cell, k.rot);
@@ -453,7 +476,7 @@ function createVisuals(THREE, opts = {}) {
         const far = i >= w.n, sp = (far ? w.size * 0.95 : w.spread) * scale, a = rand(TAU), l = far ? sp : sp * Math.sqrt(rand());
         t3.copy(pos).addScaledVector(camR, Math.cos(a) * l).addScaledVector(camU, Math.sin(a) * l);
         const size = (far ? w.size * 0.24 : w.size) * scale * rand(0.85, 1.15) * (scorch ? 0.6 : 1);
-        addMark(t3, scorch ? SCORCH : far ? SPOT : w.cell + Math.floor(rand(w.alt)), size, w.life * (scorch ? 0.8 : 1), scorch, on);
+        addMark(t3, scorch && w.cell !== SLASH ? SCORCH : far ? SPOT : w.cell + Math.floor(rand(w.alt)), size, w.life * (scorch ? 0.8 : 1), scorch, on, w.rot === undefined ? undefined : w.rot + rand(-0.15, 0.15));
       }
       const big = Math.sqrt(w.size) * scale;
       for (let i = 0; i < w.drops * amount; i++) {
@@ -469,7 +492,7 @@ function createVisuals(THREE, opts = {}) {
       for (let i = 0; i < w.edgeN; i++) {
         const a = angle === undefined ? rand(TAU) : angle + rand(-0.5, 0.5), c = Math.cos(a), si = Math.sin(a), m = 1 / Math.max(Math.abs(c), Math.abs(si)), at = rand(0.8, 0.96);
         const k = marks[mNext]; mNext = (mNext + 1) % marks.length;
-        k.on = k.edge = true; k.o = null; k.scorch = false; k.p.set(c * m * at, si * m * at, 0); k.cell = w.cell + Math.floor(rand(w.alt)); k.size = w.edge * scale * rand(0.8, 1.2) * 1.3; k.life = w.life * 0.9; k.age = 0; k.rot = rand(TAU);
+        k.on = k.edge = true; k.o = null; k.scorch = false; k.p.set(c * m * at, si * m * at, 0); k.cell = w.cell + Math.floor(rand(w.alt)); k.size = w.edge * scale * rand(0.8, 1.2) * 1.3; k.life = w.life * 0.9; k.age = 0; k.rot = w.rot === undefined ? rand(TAU) : w.rot + rand(-0.2, 0.2);
       }
     },
     clearMarks() { for (const k of marks) { k.on = false; k.o = null; } },
@@ -627,6 +650,7 @@ function createVisuals(THREE, opts = {}) {
     setShield(b) { this.shield = !!b; }
     setSpin(v) { this.spin = clamp01(v); }
     setAim(b) { this.aiming = !!b; }
+    slash() { this.cut = 0; return this.duration || 0; }
     fire() { this.kick = 1; if (this.def.onFire) this.def.onFire(this); }
     breakWeak(w) {
       if (!w.alive) return; w.alive = false; this.flash = 1;
@@ -645,7 +669,7 @@ function createVisuals(THREE, opts = {}) {
       this.t += dt; this.flash *= Math.exp(-11 * dt); this.kick *= Math.exp(-(this.def.recover || 12) * dt);
       this.chargeNow = damp(this.chargeNow, this.charge, 10, dt); this.aim = damp(this.aim, this.aiming ? 1 : 0, 12, dt);
       { const w = this.flash * 3.2; this.hullMat.color.setRGB(room.r * 1.12 + w, room.g * 1.12 + w, room.b * 1.12 + w); }
-      const low = this.health < 0.35 && this.kind !== 'blaster';
+      const low = this.health < 0.35 && this.kind !== 'blaster' && this.kind !== 'melee';
       const flick = low ? (Math.sin(this.t * 31) + Math.sin(this.t * 47) > 0.3 ? 0.35 : 1) : 1;
       this.power = flick * (0.92 + 0.08 * Math.sin(this.t * 5)) + this.chargeNow * 0.9 + this.flash * 1.5;
       this.glowMat.color.setScalar(this.power);
@@ -1151,6 +1175,81 @@ function createVisuals(THREE, opts = {}) {
     d.tick = (m, dt) => { const k = m.kick * soft; m.rig.position.set(0, k * 0.012, k * 0.05); m.rig.rotation.set(k * 0.16, 0, 0); tick(m, dt); };
   }
 
+  /* ---------- melee ---------- */
+  // Khukuri. Outline is [height, spine, edge]: forward is the cutting side, so the blade leans into the cut.
+  // The bite near the handle is the kaudi, the notch every khukuri carries.
+  const KHUKURI = [
+    [0.062, -0.013, 0.014], [0.07, -0.0135, 0.0145], [0.0735, -0.014, 0.0145], [0.0755, -0.014, 0.0065], [0.079, -0.0145, 0.005], [0.0805, -0.0145, 0.0105], [0.0825, -0.0147, 0.0105], [0.084, -0.0148, 0.005], [0.0875, -0.015, 0.0065], [0.0895, -0.015, 0.0165],
+    [0.105, -0.0162, 0.0185], [0.125, -0.017, 0.023], [0.145, -0.0165, 0.0295], [0.165, -0.014, 0.038], [0.185, -0.009, 0.048], [0.205, -0.001, 0.0585], [0.225, 0.0095, 0.069], [0.245, 0.0225, 0.079], [0.265, 0.0375, 0.088], [0.285, 0.0545, 0.0955], [0.303, 0.0715, 0.1015], [0.32, 0.0895, 0.107], [0.333, 0.105, 0.112], [0.34, 0.1145, 0.115],
+  ];
+  // Band of the blade between two widths (0 spine, 1 edge) with half-thickness at each side.
+  function bladeBand(w0, w1, h0, h1, from = 0, to = KHUKURI.length - 1) {
+    const out = [], at = (i, w, x) => { const [u, a, b] = KHUKURI[i]; return [x, u, -(a + (b - a) * w)]; };
+    const quad = (a, b, c, d) => out.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (let i = from; i < to; i++) {
+      quad(at(i, w0, h0), at(i, w1, h1), at(i + 1, w1, h1), at(i + 1, w0, h0));
+      quad(at(i, w0, -h0), at(i + 1, w0, -h0), at(i + 1, w1, -h1), at(i, w1, -h1));
+      if (w0 === 0) quad(at(i, 0, h0), at(i + 1, 0, h0), at(i + 1, 0, -h0), at(i, 0, -h0));
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); return g;
+  }
+  const pose = (p, r) => ({ p: new V3(...p), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(...r, 'YXZ')) });
+  // Held upright, drawn back over the shoulder, swept across to the lower left, returned.
+  const HOLD = pose([0.02, -0.07, 0], [-0.3, 0.95, -0.62]), BACK = pose([0.07, 0.13, 0.05], [0.15, 0.75, -0.75]), MID = pose([-0.07, 0.06, -0.1], [-0.95, 0.55, 0.2]), DOWN = pose([-0.19, -0.1, -0.04], [-1.35, 0.75, 1.35]);
+  const SWING = 0.36, KEYS = [[0, HOLD], [0.07, BACK], [0.18, DOWN], [0.21, DOWN], [SWING, HOLD]];
+  const swA = new V3(), swB = new THREE.Quaternion();
+  function swingAt(t, p, qo) {
+    t = Math.min(SWING, Math.max(0, t)); let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
+    const [t0, a] = KEYS[i], [tb, b] = KEYS[i + 1]; let k = (t - t0) / (tb - t0); 
+    if (i === 1) { // the cut itself: one smooth curve bent toward MID
+      p.lerpVectors(a.p, MID.p, k).lerp(swA.lerpVectors(MID.p, b.p, k), k); qo.slerpQuaternions(a.q, MID.q, k).slerp(swB.slerpQuaternions(MID.q, b.q, k), k); return;
+    }
+    k = k * k * (3 - 2 * k);
+    p.lerpVectors(a.p, b.p, k); qo.slerpQuaternions(a.q, b.q, k);
+  }
+  const swP = new V3(), swQ = new THREE.Quaternion(), sw = Array.from({ length: 4 }, () => new V3());
+  const MELEE = {
+    khukuri: {
+      color: C.khukuri, radius: 0.24,
+      parts: () => ({
+        body: { geo: K((k) => {
+          k.add(bladeBand(0, 0.58, 0.0042, 0.0038), C.blade);
+          k.add(bladeBand(0.58, 0.9, 0.0038, 0.0012), C.steel);
+          k.add(bladeBand(0.9, 1, 0.0012, 0.0002), C.edge);
+          k.add(bladeBand(0.16, 0.22, 0.0046, 0.0046, 10, 20), C.dark); k.add(bladeBand(0.3, 0.34, 0.0045, 0.0045, 10, 19), C.dark); // grooves along the spine
+          const lathe = (pts, seg = 14) => turn(pts, seg).rotateX(Math.PI / 2), oval = { s: [0.74, 1, 1] };
+          k.add(lathe([[0, 0.05], [0.0185, 0.05], [0.0195, 0.056], [0.017, 0.066], [0, 0.066]]), C.brass, oval);
+          k.add(lathe([[0, -0.062], [0.0225, -0.062], [0.019, -0.045], [0.0155, -0.022], [0.0165, -0.008], [0.0165, 0.012], [0.0158, 0.03], [0.018, 0.05], [0, 0.05]], 16), C.wood, { ...oval, smooth: true });
+          for (const y of [-0.012, 0.004]) k.add(lathe([[0.012, y - 0.0022], [0.0178, y - 0.0022], [0.0186, y], [0.0178, y + 0.0022], [0.012, y + 0.0022]]), C.brass, oval); // ring pair in the grip
+          k.add(lathe([[0.012, -0.0075], [0.0195, -0.0075], [0.0195, -0.0005], [0.012, -0.0005]]), C.wood, oval);
+          k.add(lathe([[0, -0.07], [0.02, -0.069], [0.0245, -0.064], [0.0235, -0.0605], [0, -0.0605]]), C.brass, oval);
+          k.add(new THREE.OctahedronGeometry(0.007, 0), C.brass, { p: [0, -0.071, 0], s: [1, 0.6, 1.4] });
+        }) },
+        glow: { geo: K((k) => k.light(bladeBand(0.95, 1.04, 0.0016, 0.0008, 10), C.khukuri)) }, // the edge lights up only in a swing
+      }),
+      muzzles: [{ in: 'body', p: [0, 0.33, -0.108] }],
+      init(m) { m.cut = SWING; m.hitAt = 0.12; m.duration = SWING; },
+      tick(m, dt) {
+        m.cut = Math.min(SWING, m.cut + dt); const busy = m.cut < SWING;
+        swingAt(m.cut, m.rig.position, m.rig.quaternion);
+        if (!busy) { m.rig.position.y += Math.sin(m.t * 1.7) * 0.003; }
+        m.part.glow.visible = busy && m.cut > 0.05;
+        if (!m.part.glow.visible || !m.shown()) return;
+        // trail: the blade's own path over the last moments, worked out from the swing, so it is smooth at any frame rate
+        m.object3d.updateWorldMatrix(true, false); const n = 12, step = 0.0075;
+        for (let i = 0; i <= n; i++) {
+          const t = m.cut - i * step; if (t < 0.06) break;
+          swingAt(Math.min(t, 0.18), swP, swQ);
+          const a = sw[(i % 2) * 2], b = sw[(i % 2) * 2 + 1];
+          a.set(0, 0.17, -0.04).applyQuaternion(swQ).add(swP).applyMatrix4(m.object3d.matrixWorld); b.set(0, 0.338, -0.114).applyQuaternion(swQ).add(swP).applyMatrix4(m.object3d.matrixWorld);
+          if (!i) continue;
+          const pa = sw[((i - 1) % 2) * 2], pb = sw[((i - 1) % 2) * 2 + 1], f0 = 1 - (i - 1) / n, f1 = 1 - i / n, c = rgb(C.khukuri);
+          sheet(pa, pb, b, a, c, 0, f0 * 0.8, f1 * 0.8, 0, 0.75); ribbon(pb, b, 0.003, 0.003, WHITE, f0, f1, 0.8);
+        }
+      },
+    },
+  };
+
   /* ---------- projectiles ---------- */
   const PROJECTILES = {
     rocket: {
@@ -1188,11 +1287,11 @@ function createVisuals(THREE, opts = {}) {
   const maker = (kind, table) => (type, o) => { if (!table[type]) throw new Error(`Lightwars visuals: no ${kind} called "${type}". Try: ${Object.keys(table).join(', ')}`); return new Model(kind, type, table[type], o); };
 
   return {
-    version: 2, colors: C, fx, setRoomLight,
-    types: { drone: Object.keys(DRONES), boss: Object.keys(BOSSES), blaster: Object.keys(BLASTERS), projectile: Object.keys(PROJECTILES) },
-    drone: maker('drone', DRONES), boss: maker('boss', BOSSES), blaster: maker('blaster', BLASTERS), projectile: maker('projectile', PROJECTILES),
+    version: 3, colors: C, fx, setRoomLight,
+    types: { drone: Object.keys(DRONES), boss: Object.keys(BOSSES), blaster: Object.keys(BLASTERS), projectile: Object.keys(PROJECTILES), melee: Object.keys(MELEE) },
+    drone: maker('drone', DRONES), boss: maker('boss', BOSSES), blaster: maker('blaster', BLASTERS), projectile: maker('projectile', PROJECTILES), melee: maker('melee', MELEE),
     // Build every model now, so nothing hitches when it first appears mid-fight.
-    preload() { for (const [k, t] of [['drone', DRONES], ['boss', BOSSES], ['blaster', BLASTERS], ['projectile', PROJECTILES]]) for (const [n, d] of Object.entries(t)) if (!cache.has(k + n)) cache.set(k + n, d.parts()); },
+    preload() { for (const [k, t] of [['drone', DRONES], ['boss', BOSSES], ['blaster', BLASTERS], ['projectile', PROJECTILES], ['melee', MELEE]]) for (const [n, d] of Object.entries(t)) if (!cache.has(k + n)) cache.set(k + n, d.parts()); },
     update(dt) {
       dt = Math.min(dt, 0.05); q = 0; room.lerp(roomTo, 1 - Math.exp(-6 * dt)); debris.material.color.copy(room); updateFx(dt);
       for (const m of live) { if (!m.stepped) m.step(dt); m.stepped = false; }

@@ -355,6 +355,43 @@
         [880, 2130].forEach((f, i) => tone(o, { t: 0.11, d: 0.14, f, g: 0.3 / (i + 1), k: 6 }));
         tone(o, { t: 0.11, d: 0.08, f: 260, f2: 110, g: 0.7, drive: 2 });
       } },
+      // Khukuri: a heavy forward-curved blade, so the swing is lower and fuller than a sword's.
+      khukuri_draw: { d: 0.75, peak: 0.5, make(o) {
+        noise(o, { d: 0.05, f: 700, m: 'bp', q: 1.5, g: 0.8 }); // leaves the wooden sheath
+        noise(o, { t: 0.03, d: 0.3, f: 2200, f2: 6800, m: 'bp', q: 3.5, a: 0.12, hold: 0.2, k: 5, g: 1.1 });
+        [2310, 3745, 5480, 7120].forEach((f, i) => tone(o, { t: 0.24, d: 0.48 - i * 0.07, f, a: 0.012, g: 0.26 / (i * 0.7 + 1), k: 4.5 }));
+        room(o, 0.22, 0.8);
+      } },
+      khukuri_slash: { d: 0.36, peak: 0.6, takes: 3, make(o, v) {
+        const r = 1 + (v - 1) * 0.12;
+        noise(o, { d: 0.15, f: 600 * r, f2: 3600 * r, m: 'bp', q: 1.7, a: 0.1, k: 2, g: 1.3 });
+        noise(o, { t: 0.1, d: 0.22, f: 3600 * r, f2: 700 * r, m: 'bp', q: 1.7, a: 0.012, k: 4.5, g: 1.4 });
+        tone(o, { t: 0.09, d: 0.2, f: 3900 * r, f2: 3500 * r, a: 0.02, g: 0.07, k: 4 });
+      } },
+      khukuri_hit: { d: 0.6, peak: 0.8, takes: 2, make(o, v) {
+        const r = 1 + v * 0.07;
+        noise(o, { d: 0.05, f: 3800, m: 'bp', q: 0.8, g: 1.6, drive: 2 });
+        tone(o, { d: 0.13, f: 460 * r, f2: 120, sweep: 2, w: 'tri', g: 1, k: 4, drive: 2.4 });
+        [913, 1570, 2447, 3718, 5210].forEach((f, i) => tone(o, { d: 0.5 - i * 0.07, f: f * r, g: 0.34 / (i * 0.4 + 1), k: 5 }));
+        noise(o, { t: 0.02, d: 0.14, f: 5200, f2: 2600, m: 'bp', q: 3, g: 0.6 }); // edge scraping free
+        room(o, 0.2, 0.8);
+      } },
+      scatter_shot: { d: 0.85, peak: 0.9, takes: 2, make(o, v) {
+        const r = 1 - v * 0.06;
+        tone(o, { d: 0.3, f: 330 * r, f2: 52, sweep: 2.4, g: 1.1, k: 4, drive: 3 });
+        noise(o, { d: 0.45, f: 6500 * r, f2: 320, sweep: 1.6, g: 1.4, k: 5, drive: 2.6 });
+        for (let i = 0; i < 7; i++) tone(o, { t: i * 0.007, d: 0.13, f: (1500 + rand() * 1400) * r, f2: 260, sweep: 2.2, w: 'saw', lp: 6000, lp2: 900, g: 0.24 });
+        room(o, 0.32, 1.2);
+      } },
+      rail_shot: { d: 1.3, peak: 0.86, make(o) {
+        noise(o, { d: 0.04, f: 6500, m: 'hp', g: 1.5, drive: 2.5 });
+        tone(o, { d: 0.12, f: 5200, f2: 180, sweep: 2.8, w: 'saw', lp: 12000, lp2: 1500, g: 1.1, k: 4, drive: 2 });
+        tone(o, { d: 0.22, f: 260, f2: 55, g: 0.9, k: 4, drive: 2.5 });
+        tone(o, { t: 0.03, d: 1.1, f: 1420, f2: 510, w: 'saw', lp: 5200, lp2: 700, q: 2.5, vib: 0.02, vr: 43, a: 0.01, g: 0.26, k: 4 });
+        tone(o, { t: 0.03, d: 1.0, f: 2130, f2: 780, fm: 0.5, fr: 0.13, g: 0.2, k: 4 });
+        for (let i = 0; i < 12; i++) noise(o, { t: 0.05 + rand() * rand() * 0.7, d: 0.012, f: 3500 + rand() * 4000, m: 'bp', q: 3, g: 0.6 }); // stray arcs
+        room(o, 0.3, 1.4);
+      } },
       // War drums and a long curved-horn swell. The cry is a separate voice laid on top: the
       // leader enters at 0.12 s and the crowd answers at 1.73 s, both on a big drum hit.
       rush: { d: 5.2, peak: 0.85, make(o) {
@@ -558,7 +595,7 @@
   const RUSH_COOLDOWN = 12;  // seconds between war cries
   const RUSH_VOICE_AT = 0.12; // seconds into the drums
   const MIN_GAP = 0.03;      // seconds between two starts of the same sound
-  const DUCK = { explosion: 0.45, grenade_explode: 0.45, boss_die: 0.3, boss_spawn: 0.4, flash_bang: 0.2, rocket_launch: 0.7, rush: 0.3, win: 0.15, lose: 0.15 };
+  const DUCK = { explosion: 0.45, grenade_explode: 0.45, boss_die: 0.3, boss_spawn: 0.4, flash_bang: 0.2, rocket_launch: 0.7, rush: 0.3, scatter_shot: 0.65, rail_shot: 0.65, win: 0.15, lose: 0.15 };
 
   let rushVoice = null;
   let ctx = null, bus = null, muted = false, unlocked = false, sessionType = 'playback';

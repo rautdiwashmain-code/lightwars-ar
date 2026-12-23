@@ -6,7 +6,8 @@ A light-blaster game that puts drones in your room through your phone camera. Yo
 
 - Turn your phone to look and aim. Hold **FIRE**, hold **AIM** to zoom.
 - Rockets, grenades and flash bangs sit between the two buttons.
-- Tap a slot to switch guns: blaster, machine gun, and a third slot for a gun you find as loot. The laser dot marks where the next shot lands.
+- Tap a slot to switch guns: blaster, machine gun, a third slot for a gun you find or earn, and the khukuri, which reaches 3 metres. The laser dot marks where the next shot lands.
+- Eight drone kills without being hit unlock the rail gun. In friend battles, three tags in a row or taking the lead does it.
 - Loot crates appear in random directions. Hold the circle on one, or shoot it, to take it.
 - While the shield is up you cannot shoot. Lower it to fire.
 - A quick side-step dodges. Every fourth wave is a boss: break its four nodes, then hit the core.
