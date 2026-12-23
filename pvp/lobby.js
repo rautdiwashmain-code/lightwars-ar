@@ -1,6 +1,6 @@
 // Ready-made lobby screen: name, host or join by code, colours, teams, start, results.
 // mountLobby(element, pvp, {onPlay, onClose}) returns an unmount function. All player text is set as text, never HTML.
-import { COLOURS, MODES } from './pvp.js?v=15';
+import { COLOURS, MODES } from './pvp.js?v=16';
 
 const SAY = {
   room_not_found: 'No room with that code. Check it with the host.', room_full: 'That room is full.',
