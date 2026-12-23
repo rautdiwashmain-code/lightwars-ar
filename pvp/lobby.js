@@ -1,6 +1,6 @@
 // Ready-made lobby screen: name, host or join by code, colours, teams, start, results.
 // mountLobby(element, pvp, {onPlay, onClose}) returns an unmount function. All player text is set as text, never HTML.
-import { COLOURS, MODES } from './pvp.js?v=13';
+import { COLOURS, MODES } from './pvp.js?v=14';
 
 const SAY = {
   room_not_found: 'No room with that code. Check it with the host.', room_full: 'That room is full.',
@@ -21,7 +21,7 @@ const CSS = `
 .lwl .code{font:800 88px/1 'Saira Extra Condensed',Impact,sans-serif;letter-spacing:.08em;color:var(--lime)}
 .lwl ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.lwl li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.lwl li b{flex:1;overflow-wrap:anywhere}
 .lwl .dot{width:28px;height:28px;border-radius:50%;flex:none}.lwl .sw{flex:none;width:48px;padding:0;border-radius:50%}.lwl .wrap{display:flex;flex-wrap:wrap;gap:10px}.lwl .sw:disabled{opacity:.2}
-.lwl .err{color:#ff8ea0;min-height:1.45em}.lwl .out{opacity:.5}`;
+.lwl .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lwl .rank{color:var(--lime);white-space:nowrap}.lwl .err{color:#ff8ea0;min-height:1.45em}.lwl .out{opacity:.5}`;
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -55,9 +55,10 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra } = {}
     codeIn.onkeydown = (e) => { if (e.key === 'Enter') joinIt(); };
     return [
       el('h2', { textContent: 'Play with friends' }), el('label', {}, 'Your name', nameIn),
-      el('div', { className: 'row' }, ...Object.entries(MODES).map(([id, m]) => el('button', {
+      el('div', { className: 'modes' }, ...Object.entries(MODES).map(([id, m]) => el('button', {
         textContent: m.name, 'aria-pressed': String(mode === id), onclick: () => { mode = id; draw(); },
       }))),
+      MODES[mode].about && el('p', { textContent: MODES[mode].about }),
       el('button', { className: 'go', textContent: 'Host a room', onclick: () => attempt(() => pvp.host(name, mode)) }),
       el('label', {}, 'Or enter a friend’s room code', el('div', { className: 'row' }, codeIn, el('button', { textContent: 'Join', onclick: joinIt }))),
       mode === 'rounds' && el('p', { textContent: 'Two teams of 1 to 3. First to 4 rounds. Buy guns and ammo before each round, and once you are out you wait for the next one.' }),
@@ -70,12 +71,13 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra } = {}
       s.players.length > 2 ? el('span', { className: 'dot', style: `background:${COLOURS[p.colour].css}` }) : null,
       el('b', { textContent: p.name + (p.id === s.me ? ' (you)' : '') + (p.online ? '' : ', disconnected') }),
       s.teams ? el('span', { textContent: TEAM[p.team] }) : null,
-      s.phase === 'ended' ? el('span', { textContent: `${p.tags} ${p.tags === 1 ? 'tag' : 'tags'}` }) : null,
+      pvp.rankName?.(p.rank) && s.phase !== 'ended' ? el('span', { className: 'rank', textContent: pvp.rankName(p.rank) }) : null,
+      s.phase === 'ended' ? el('span', { textContent: s.mode === 'boss' ? `${p.dealt} damage` : `${p.tags} ${p.tags === 1 ? 'tag' : 'tags'}` }) : null,
       s.phase === 'lobby' && s.isHost && p.id !== s.me ? el('button', { textContent: 'Remove', onclick: () => pvp.kick(p.id) }) : null);
   }
 
   function lobby(s) {
-    const mine = s.players.find((p) => p.id === s.me), many = s.players.length > 2;
+    const mine = s.players.find((p) => p.id === s.me), many = s.players.length > 2 && s.mode !== 'boss';
     return [
       el('h2', { textContent: MODES[s.mode].name }),
       el('div', {}, el('p', { textContent: 'Room code' }), el('p', { className: 'code', textContent: s.code })),
@@ -95,11 +97,14 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra } = {}
   }
 
   function results(s) {
-    const w = s.result.winners, title = w.length > 1 ? 'Draw' : s.teams ? `${TEAM[w[0]]} team wins` : w[0] === s.me ? 'You win' : `${s.players.find((p) => p.id === w[0])?.name ?? 'Nobody'} wins`;
+    const w = s.result.winners, named = (id) => s.players.find((p) => p.id === id)?.name ?? 'Nobody';
+    const twist = { boss_down: 'Boss down', boss_won: 'The boss wins', boss_time: 'The boss got away', all_turned: 'Everyone turned', survived: w.length === 1 ? `${named(w[0])} survived` : 'The survivors win' }[s.result.reason];
+    const title = twist ? twist : w.length > 1 ? 'Draw' : s.teams ? `${TEAM[w[0]]} team wins` : w[0] === s.me ? 'You win' : `${s.players.find((p) => p.id === w[0])?.name ?? 'Nobody'} wins`;
     return [
       el('h2', { textContent: title }), s.teams && el('p', { textContent: `Sun ${s.teams.sun}, Moon ${s.teams.moon}${s.round ? ' in rounds' : ''}` }),
-      el('ul', {}, ...[...s.players].sort((a, b) => b.tags - a.tags).map((p) => person(p, s))),
+      el('ul', {}, ...[...s.players].sort((a, b) => (b.dealt ?? b.step ?? 0) - (a.dealt ?? a.step ?? 0) || b.tags - a.tags).map((p) => person(p, s))),
       extra,
+      pvp.resultCard,
       s.isHost ? el('button', { className: 'go', textContent: 'Play again', onclick: () => pvp.rematch() }) : el('p', { textContent: 'The host can start another match.' }),
       err, el('button', { textContent: 'Leave room', onclick: async () => { await pvp.leave(); draw(); } }),
     ];
@@ -111,7 +116,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra } = {}
     if (live !== playing) { playing = live; box.hidden = !!live; box.style.display = live ? 'none' : ''; if (live) onPlay(s); }
     if (live) { shown = ''; return; }
     // Redraw only on a real change, so taps and typing are not interrupted.
-    const key = s ? JSON.stringify([s.phase, s.players.map((p) => [p.id, p.name, p.colour, p.team, p.online]), s.blocker]) : 'front' + mode;
+    const key = s ? JSON.stringify([s.phase, s.players.map((p) => [p.id, p.name, p.colour, p.team, p.online, p.rank]), s.blocker]) : 'front' + mode;
     if (key === shown) return;
     shown = key;
     box.replaceChildren(...(!s ? front() : s.phase === 'ended' ? results(s) : lobby(s)).filter(Boolean));

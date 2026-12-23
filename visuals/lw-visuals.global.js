@@ -10,6 +10,7 @@
  * Metres, Y up, every model faces -Z with its origin at the centre.
  * No lights, textures or model files are needed. See README.md for the full API.
  */
+const HERE = document.currentScript?.src || location.href; // where this file is, to find human.bin beside it
 function createVisuals(THREE, opts = {}) {
   const { scene, camera, quality = 'high' } = opts;
   const LOW = quality === 'low';
@@ -721,9 +722,16 @@ function createVisuals(THREE, opts = {}) {
       return { set(pos, height = 1.75, alpha = 1) { s.p.copy(pos); s.size = height; s.a = clamp01(alpha); }, dispose() { stains.delete(s); } };
     },
     // A fighter drops where a player was tagged: hit, knees, falls, breaks into light. feet is the ground under them, height theirs in metres.
-    // Runs by itself for 3.1 s. Returns { move(feet, height), stop(), done }.
-    fallen(feet, { height = 1.75, color = C.striker, flip = Math.random() < 0.5 } = {}) {
-      const m = new Model('fighter', 'fighter', FIGHTERS.fighter, { color, flip }), h = { move(p, t = height) { m.object3d.position.copy(p); m.object3d.scale.setScalar(t / 1.75); }, stop() { if (!m.over) { m.over = true; m.object3d.removeFromParent(); m.dispose(); } }, get done() { return !!m.over; } };
+    // Runs by itself for 3.1 s. With stay: true the body lies there until leave() (breaks into light) or stop() (gone at once).
+    // look is that player's fighter, badge { name, image } floats above. Returns { move(feet, height), leave(), stop(), done, model }.
+    fallen(feet, { height = 1.75, color = C.striker, flip = Math.random() < 0.5, look, badge, stay = false, clip } = {}) {
+      if (human) {
+        const m = new Human({ look, color, flip, clip: clip ?? Math.floor(rand(human.clips.length)) }), o = m.object3d, h = { model: m, move(p, t = height) { o.position.copy(p); o.scale.setScalar(t / 1.8); }, leave() { m.leave(); }, stop() { o.removeFromParent(); m.dispose(); }, get done() { return !live.has(m); } };
+        for (const k of marks) if (!k.edge && !k.o) k.on = false;
+        h.move(feet); if (camera) { camera.getWorldPosition(t3); o.rotation.y = Math.atan2(o.position.x - t3.x, o.position.z - t3.z); }
+        if (badge) m.setBadge(badge); m.fresh = true; m.stay = stay; m.fall(); scene.add(o); return h;
+      }
+      const m = new Model('fighter', 'fighter', FIGHTERS.fighter, { color, flip }), h = { move(p, t = height) { m.object3d.position.copy(p); m.object3d.scale.setScalar(t / 1.75); }, stop() { if (!m.over) { m.over = true; m.object3d.removeFromParent(); m.dispose(); } }, get done() { return !!m.over; }, leave() { h.stop(); } };
       for (const k of marks) if (!k.edge && !k.o) k.on = false; // the marks belong to the person, not the figure
       h.move(feet); if (camera) { camera.getWorldPosition(t3); m.object3d.rotation.y = Math.atan2(m.object3d.position.x - t3.x, m.object3d.position.z - t3.z); }
       scene.add(m.object3d); t4.copy(feet); t4.y += height * 0.6;
@@ -1742,6 +1750,143 @@ function createVisuals(THREE, opts = {}) {
     { ...LYING, t: END + 1, gun: [0.52, 0.03, -0.42, 3.14, 1.2, 1.5] },
   ];
 
+  /* ---------- human fighter: a made-up person in human.bin, set up by each player ---------- */
+  // Origin at the feet, 1.8 m tall, faces -Z. Body from the Microsoft Rocketbox Avatar Library (MIT licence), falls from a physics simulation.
+  const LOOKS = {
+    skin: { fair: 0xe9bd9c, light: 0xd9a27c, tan: 0xbd8459, brown: 0x946548, deep: 0x6f432b, dark: 0x472a1d },
+    hair: ['curtain', 'short', 'ponytail', 'shaved'],
+    hairColor: { black: 0x17130f, brown: 0x3b2415, chestnut: 0x64381e, blond: 0xb08a50, red: 0x86381a, grey: 0x8c8a86 },
+    beard: { none: 0, stubble: 0.52, short: 0.78, full: 0.92 },
+    shirt: { navy: 0x141b30, black: 0x1c1d20, white: 0xb9b8b2, red: 0x9c2723, green: 0x2f5a3a, blue: 0x2b5fa8, yellow: 0xd0a02c, grey: 0x74777a },
+  };
+  const LOOK = { skin: 'brown', hair: 'curtain', hairColor: 'black', beard: 'stubble', shirt: 'navy' };
+  let human = null, humanLoad = null;
+  async function readHuman(url) {
+    const r = await fetch(url); if (!r.ok) throw new Error(`human.bin: ${r.status}`);
+    const buf = await r.arrayBuffer(), view = new DataView(buf); if (view.getUint32(0) !== 0x4c57484d) throw new Error('human.bin is not a fighter file');
+    const n = view.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))), at = (k, T) => new T(buf, 8 + n + H.arrays[k][0], H.arrays[k][1] / T.BYTES_PER_ELEMENT);
+    const picture = async (k, srgb) => {
+      const link = URL.createObjectURL(new Blob([at(k, Uint8Array)], { type: 'image/webp' })), im = new Image(); im.src = link;
+      try { await im.decode(); } finally { URL.revokeObjectURL(link); }
+      const t = new THREE.Texture(im); t.flipY = false; t.anisotropy = LOW ? 1 : 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+    };
+    const [map, bumps, mask] = await Promise.all([picture('color', true), picture('normalMap'), picture('mask')]);
+    const p = at('position', Uint16Array), P = new Uint16Array(H.verts * 4), occ = new Uint8Array(H.verts * 4);
+    for (let i = 0; i < H.verts; i++) { P.set(p.subarray(i * 4, i * 4 + 3), i * 4); occ[i * 4] = p[i * 4 + 3] >> 8; }
+    const attrs = { position: new THREE.BufferAttribute(P, 4, true), occ: new THREE.BufferAttribute(occ, 4, true), normal: new THREE.BufferAttribute(at('normal', Int8Array), 4, true), uv: new THREE.BufferAttribute(at('uv', Uint16Array), 2, true), skinIndex: new THREE.BufferAttribute(at('skinIndex', Uint8Array), 4), skinWeight: new THREE.BufferAttribute(at('skinWeight', Uint8Array), 4, true) };
+    // one shape per hair style, sharing every corner
+    const index = at('index', Uint16Array), geo = {};
+    for (const style of LOOKS.hair) {
+      const g = new THREE.BufferGeometry(), use = ['body', 'lashes', ...(style === 'shaved' ? [] : ['wisps']), ...(style === 'curtain' ? ['curtain'] : style === 'ponytail' ? ['tail'] : [])].map((k) => index.subarray(H.groups[k][0], H.groups[k][0] + H.groups[k][1]));
+      const all = new Uint16Array(use.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of use) { all.set(x, o); o += x.length; }
+      for (const k in attrs) g.setAttribute(k, attrs[k]); g.setIndex(new THREE.BufferAttribute(all, 1)); geo[style] = g;
+    }
+    return { H, geo, map, bumps, mask, clips: H.clips.map((frames, i) => ({ frames, q: at('q' + i, Int16Array), h: at('h' + i, Float32Array), g: at('g' + i, Float32Array) })) };
+  }
+  const humanVert = `
+    #include <skinning_pars_vertex>
+    uniform vec3 lo, size; attribute vec4 occ; varying vec2 vUv; varying vec3 vN, vP, vRest; varying float vO;
+    void main() {
+      vUv = uv; vO = occ.x; vRest = lo + position * size;
+      #include <skinbase_vertex>
+      mat4 m = skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW; m = bindMatrixInverse * m * bindMatrix;
+      vN = mat3(modelMatrix) * (mat3(m) * normal); vec4 w = modelMatrix * (m * vec4(vRest, 1.0)); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+    }`;
+  const humanFrag = `
+    uniform sampler2D map, bumps, mask, detail; uniform vec3 tint, lamp, skinBody, skinHead, hairColor, shirt, fadeColor; uniform float beard, shaved, fade, flash;
+    varying vec2 vUv; varying vec3 vN, vP, vRest; varying float vO;
+    void main() {
+      vec4 t = texture2D(map, vUv); vec2 at = vUv / vec2(1.0, 0.8); bool loose = vUv.y > 0.8, cards = loose && vUv.x > 0.25; if (loose && t.a < (cards ? 0.42 : 0.3)) discard;
+      vec3 k = loose ? vec3(0.0, 0.0, 1.0) : texture2D(mask, at).rgb; float isHead = step(0.5, vUv.x), g = dot(t.rgb, vec3(0.33));
+      vec3 skin = t.rgb * mix(skinBody, skinHead, isHead), c = mix(t.rgb, skin, k.r); float cloth = k.g * (1.0 - isHead), hair = k.b;
+      c = mix(c, shirt * (0.35 + g * 2.3), cloth);
+      float grain = texture2D(detail, vRest.xy * 34.0 + vRest.z * 21.0).r, stub = k.g * isHead * beard * step(0.001, beard);
+      vec3 strand = hairColor * (0.3 + (cards ? 4.2 : loose ? 1.2 : 2.6) * g); if (!loose) c = mix(c, mix(strand, skinHead * vec3(0.5, 0.27, 0.16) * (0.3 + 0.26 * grain), shaved), hair);
+      else c = cards ? strand : mix(t.rgb, hairColor, 0.5);
+      c = mix(c, mix(c, hairColor * (0.55 + 0.9 * grain) + c * 0.1, 0.86), stub * smoothstep(0.92 - beard, 1.28 - beard, grain * 0.75 + 0.25 * beard + 0.12));
+      vec3 n = normalize(vN), V = normalize(cameraPosition - vP); if (loose && dot(n, V) < 0.0) n = -n;
+      #ifdef BUMP
+        if (!loose) {
+          vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 ux = dFdx(vUv), uy = dFdy(vUv); vec3 a = cross(dy, n), b = cross(n, dx), T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float s = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
+          vec3 m = texture2D(bumps, at).xyz * 2.0 - 1.0; n = normalize(T * s * m.x - B * s * m.y * HAND + n * max(m.z, 0.25));
+        }
+      #endif
+      float ao = mix(0.32, 1.0, vO), l = dot(n, lamp), skinny = k.r * (1.0 - stub), wrap = 0.18 + 0.2 * skinny;
+      vec3 key = vec3(1.0, 0.96, 0.9) * mix(vec3(max(0.0, (l + wrap) / (1.0 + wrap))), vec3(max(0.0, (l + 0.42) / 1.42), max(0.0, (l + 0.2) / 1.2), max(0.0, (l + 0.14) / 1.14)), skinny);
+      vec3 sky = mix(vec3(0.3, 0.27, 0.24), vec3(0.72, 0.76, 0.82), n.y * 0.5 + 0.5), E = sky * ao + key * 1.05 * mix(0.55, 1.0, vO);
+      vec3 h = normalize(lamp + V); float nh = max(dot(n, h), 0.0), nv = max(dot(n, V), 0.0), rim = pow(1.0 - nv, 4.0);
+      float shine = skinny * (0.10 * pow(nh, 22.0) + 0.05 * pow(nh, 70.0)) * step(0.0, l + 0.2) + cloth * rim * 0.05 + hair * (1.0 - shaved) * 0.16 * pow(max(0.0, 1.0 - abs(dot(normalize(vec3(0.0, 1.0, 0.0) - n * n.y + 1e-4), h))), 5.0) * g * 1.8;
+      vec3 col = c * E + shine * key + rim * 0.05 * sky * ao;
+      col = col * tint + flash * vec3(0.8);
+      if (fade > 0.0) { float q = texture2D(detail, vRest.xy * 2.1 + vRest.z).b * 0.6 + texture2D(detail, vRest.zy * 9.0).r * 0.4, e = q - fade * 1.15 + 0.08; if (e < 0.0) discard; col += fadeColor * 2.4 * smoothstep(0.07, 0.0, e); }
+      gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
+    }`;
+  const pickLook = (table, v, or) => (typeof v === 'number' ? v : table[v] ?? table[or]);
+  class Human {
+    constructor({ look, color = C.striker, flip = false, clip = 0, armed = true } = {}) {
+      const { H, geo, map, bumps, mask } = human; this.kind = 'human'; this.type = 'human'; this.radius = 0.9; this.color = color; this.clip = human.clips[clip % human.clips.length]; this.time = 0; this.playing = false; this.breath = rand(9); this.flash = 0; this.gone = 0; this.come = 0; this.leaving = -1; this.puff = 0;
+      this.object3d = new THREE.Group(); this.object3d.name = 'lw-human'; this.rig = new THREE.Group(); this.rig.scale.x = flip ? -1 : 1; this.object3d.add(this.rig);
+      this.bones = H.bones.map((n, i) => { const b = new THREE.Bone(), p = H.parent[i], r = H.rest[i]; b.name = n; b.position.set(...(p < 0 ? r : r.map((x, k) => x - H.rest[p][k]))); return b; }); this.bones.forEach((b, i) => { if (H.parent[i] >= 0) this.bones[H.parent[i]].add(b); });
+      this.bone = Object.fromEntries(this.bones.map((b) => [b.name, b])); this.lid = this.bone.lidL.position.clone();
+      this.mat = new THREE.ShaderMaterial({ uniforms: { map: { value: map }, bumps: { value: bumps }, mask: { value: mask }, detail: shared.detail, lamp: shared.lamp, lo: { value: new V3(...H.lo) }, size: { value: new V3(...H.size) }, tint: { value: new THREE.Color(1, 1, 1) }, skinBody: { value: new V3() }, skinHead: { value: new V3() }, hairColor: { value: new THREE.Color() }, shirt: { value: new THREE.Color() }, beard: { value: 0 }, shaved: { value: 0 }, fade: { value: 0 }, flash: { value: 0 }, fadeColor: { value: new THREE.Color(color) } }, vertexShader: humanVert, fragmentShader: humanFrag, side: THREE.DoubleSide, defines: { HAND: flip ? '-1.0' : '1.0', ...(LOW ? {} : { BUMP: '' }) } });
+      this.mesh = new THREE.SkinnedMesh(geo.short, this.mat); this.mesh.frustumCulled = false; this.rig.add(this.bones[0], this.mesh);
+      this.skeleton = new THREE.Skeleton(this.bones, H.rest.map((r) => new THREE.Matrix4().makeTranslation(-r[0], -r[1], -r[2]))); this.mesh.bind(this.skeleton, new THREE.Matrix4());
+      if (armed) { this.gun = new Model('blaster', 'pulse', BLASTERS.pulse); this.rig.add(this.gun.object3d); }
+      this.setLook(look); this.pose(0); live.add(this);
+    }
+    // { skin, hair, hairColor, beard, shirt }: names from vis.looks, or colours as numbers. Leave out what should not change.
+    setLook(o = {}) {
+      const L = (this.look = { ...LOOK, ...this.look, ...o }), u = this.mat.uniforms, c = new THREE.Color();
+      c.setHex(pickLook(LOOKS.skin, L.skin, LOOK.skin)); u.skinBody.value.set(c.r / 0.62, c.g / 0.342, c.b / 0.211); u.skinHead.value.set(c.r / 0.554, c.g / 0.289, c.b / 0.162);
+      u.hairColor.value.setHex(pickLook(LOOKS.hairColor, L.hairColor, LOOK.hairColor)); u.shirt.value.setHex(pickLook(LOOKS.shirt, L.shirt, LOOK.shirt)); u.beard.value = pickLook(LOOKS.beard, L.beard, LOOK.beard);
+      const style = LOOKS.hair.includes(L.hair) ? L.hair : LOOK.hair; u.shaved.value = style === 'shaved' ? 1 : 0; this.mesh.geometry = human.geo[style];
+    }
+    fall() { this.time = 0; this.playing = true; }
+    leave() { if (this.leaving < 0) this.leaving = 0; }
+    pose(t) {
+      const { frames, q: Q, h, g } = this.clip, f = Math.min(frames - 1.001, Math.max(0, t * 30)), i = Math.floor(f), k = f - i, n = this.bones.length;
+      for (let b = 0; b < n; b++) { const a = (i * n + b) * 4, c = a + n * 4; q0.set(Q[a + 1], Q[a + 2], Q[a + 3], Q[a]).normalize(); q1.set(Q[c + 1], Q[c + 2], Q[c + 3], Q[c]).normalize(); this.bones[b].quaternion.slerpQuaternions(q0, q1, k); }
+      const mix = (A, s, j) => A[i * s + j] * (1 - k) + A[(i + 1) * s + j] * k; this.bones[0].position.set(mix(h, 3, 0), mix(h, 3, 1), mix(h, 3, 2));
+      if (this.gun) { const o = this.gun.object3d; o.position.set(mix(g, 7, 0), mix(g, 7, 1), mix(g, 7, 2)); q0.set(g[i * 7 + 4], g[i * 7 + 5], g[i * 7 + 6], g[i * 7 + 3]); q1.set(g[i * 7 + 11], g[i * 7 + 12], g[i * 7 + 13], g[i * 7 + 10]); o.quaternion.slerpQuaternions(q0, q1, k); }
+      const shut = this.playing ? clamp01((t - 0.85) / 0.35) : Math.max(0, 1 - Math.abs((this.breath % 3.7) - 0.1) / 0.08); for (const s of ['lidL', 'lidR']) { const b = this.bone[s]; b.position.y = this.lid.y - 0.0018 - 0.0095 * shut; b.position.z = this.lid.z - 0.0015 * shut; }
+      this.bone.jaw.rotation.x = this.playing ? 0.1 * clamp01((t - 0.2) / 0.5) : 0;
+    }
+    step(dt) {
+      this.breath += dt; this.flash *= Math.exp(-11 * dt); this.come = Math.min(1, this.come + dt / 0.16); if (this.playing) this.time += dt; this.pose(this.time);
+      if (!this.playing) { const b = Math.sin(this.breath * 1.7); q0.setFromAxisAngle(t3.set(1, 0, 0), b * 0.012); this.bone.chest.quaternion.multiply(q0); this.bone.head.quaternion.multiply(q0.invert()); }
+      if (this.leaving >= 0) { this.leaving += dt; this.gone = clamp01(this.leaving / 0.95); }
+      const u = this.mat.uniforms, f = Math.max(this.gone * 1.02, this.fresh ? 1 - this.come : 0); u.fade.value = f; u.flash.value = this.flash; u.tint.value.copy(room); if (this.gun) this.gun.object3d.visible = f < 0.55;
+      if (this.gone > 0 && this.shown()) { this.object3d.updateWorldMatrix(true, true); for (this.puff += dt * (LOW ? 90 : 210) * Math.sin(this.gone * Math.PI); this.puff > 1; this.puff--) {
+        const b = this.bones[Math.floor(rand(this.bones.length))], s = this.object3d.scale.x; b.getWorldPosition(t3); t3.x += rand(-0.09, 0.09) * s; t3.y += rand(0, 0.08) * s; t3.z += rand(-0.09, 0.09) * s;
+        dirV.set(rand(-0.12, 0.12), rand(0.25, 0.9), rand(-0.12, 0.12)).multiplyScalar(s); emit(t3, dirV, { life: rand(0.5, 1.1), s0: rand(0.006, 0.016) * s, s1: 0.001, c: rand() < 0.3 ? WHITE : rgb(this.color), cell: rand() < 0.5 ? DOT : GLOW, b: 1.1, drag: 0.6 });
+      } }
+      if (this.badge) { this.over(this.badge.position); const w = 1 - this.gone; this.badge.material.opacity = w * (this.playing ? clamp01((this.time - 1) / 0.35) : 1); }
+      if (this.playing && !this.stay && this.time > FADE && this.fresh) this.leave();
+      if (this.gone >= 1) { this.object3d.removeFromParent(); this.dispose(); }
+    }
+    // Where a name or picture belongs: above the head while standing, above the middle of the body once down. In this model's own space.
+    over(out = new V3()) { const h = this.bones[0].position, down = this.playing ? clamp01((this.time - 0.5) / 0.7) : 0, x = h.x * this.rig.scale.x; return out.set(x * (1 + 0.6 * down), 2.12 - 1.32 * down * down * (3 - 2 * down), h.z * 0.6); }
+    // A round picture with a name under it. image is an <img>, <canvas> or ImageBitmap and is drawn as it is. Without one, a plain outline of a person.
+    setBadge(o) {
+      if (this.badge) { this.badge.removeFromParent(); this.badge.material.map.dispose(); this.badge.material.dispose(); this.badge = null; } if (!o) return;
+      const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 320; c.height = 384; x.save(); x.beginPath(); x.arc(160, 148, 128, 0, TAU); x.fillStyle = '#39443f'; x.fill(); x.clip();
+      if (o.image) { const w = o.image.naturalWidth || o.image.width, h = o.image.naturalHeight || o.image.height, s = 256 / Math.min(w, h); x.drawImage(o.image, 160 - w * s / 2, 148 - h * s / 2, w * s, h * s); }
+      else { x.fillStyle = '#93a19a'; x.beginPath(); x.arc(160, 122, 48, 0, TAU); x.fill(); x.beginPath(); x.ellipse(160, 268, 92, 82, 0, 0, TAU); x.fill(); }
+      x.restore(); x.lineWidth = 10; x.strokeStyle = '#f4f6f2'; x.beginPath(); x.arc(160, 148, 128, 0, TAU); x.stroke();
+      const name = [...String(o.name || 'Player')].slice(0, 14).join(''); let s = 50; do x.font = `700 ${s}px system-ui, sans-serif`; while (x.measureText(name).width > 270 && --s > 20); const w = x.measureText(name).width + 44;
+      x.fillStyle = 'rgba(12,16,15,.86)'; x.beginPath(); x.roundRect(160 - w / 2, 300, w, 72, 36); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 160, 338);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); this.badge.scale.set(0.35, 0.42, 1); this.badge.renderOrder = 12; this.object3d.add(this.badge); this.over(this.badge.position);
+    }
+    shadow() {
+      this.object3d.updateWorldMatrix(true, true); this.object3d.getWorldPosition(t4); const s = this.object3d.scale.x, y = t4.y, a = 1 - this.gone;
+      for (const n of ['hips', 'chest', 'head', 'shinL', 'shinR', 'footL', 'footR', 'foreL', 'foreR']) { const o = this.bone[n].getWorldPosition(t3), up = Math.max(0, o.y - y) / s, r = (n === 'hips' || n === 'chest' ? 0.3 : 0.17) * s * (1 + up * 0.5); shade(o.x, y + 0.012, o.z, r, r, 0.42 * a / (1 + up * 3.2)); }
+    }
+    shown() { return Model.prototype.shown.call(this); }
+    dispose() { if (!live.delete(this)) return; this.over_ = true; this.setBadge(null); this.gun?.dispose(); this.mat.dispose(); this.skeleton.dispose(); }
+  }
+  const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
+
   // The same finish for other people's shapes. pieces: [{ geometry, color, kind, rough, metal, position, rotation, scale, light }].
   // kind is 'paint', 'metal', 'polymer', 'wood' or 'polished'. Leave kind out and a colour from vis.colors brings its own.
   const KINDS = { paint: [PAINT, 0.5, 0], metal: [METAL, 0.36, 1], polymer: [POLYMER, 0.65, 0], wood: [WOOD, 0.42, 0], polished: [POLISHED, 0.16, 1] };
@@ -1758,7 +1903,12 @@ function createVisuals(THREE, opts = {}) {
   const maker = (kind, table) => (type, o) => { if (!table[type]) throw new Error(`Lightwars visuals: no ${kind} called "${type}". Try: ${Object.keys(table).join(', ')}`); return new Model(kind, type, table[type], o); };
 
   return {
-    version: 6, colors: C, fx, setRoomLight, setRoomImage,
+    version: 7, colors: C, fx, setRoomLight, setRoomImage,
+    // The human fighter. Load once, early (about 500 kB). Resolves true when it is ready; until then fx.fallen uses the armoured figure.
+    loadHuman(url = new URL('human.bin', HERE).href) { return (humanLoad ||= readHuman(url).then((h) => { human = h; return true; }).catch((e) => { console.warn('Lightwars visuals: no human fighter.', e); humanLoad = null; return false; })); },
+    // A standing fighter for a set-up screen: { object3d, setLook(look), setBadge({ name, image }), fall(), leave(), dispose() }. null until loadHuman() is done.
+    human(o) { return human ? new Human(o) : null; },
+    looks: LOOKS,
     // Height of the real floor, for soft shadows under drones and bosses. null turns them off.
     setFloor(y) { floorY = Number.isFinite(y) ? y : null; },
     types: { drone: Object.keys(DRONES), boss: Object.keys(BOSSES), blaster: Object.keys(BLASTERS), projectile: Object.keys(PROJECTILES), melee: Object.keys(MELEE), prop: Object.keys(PROPS) },
@@ -1768,6 +1918,7 @@ function createVisuals(THREE, opts = {}) {
     update(dt) {
       dt = Math.min(dt, 0.05); q = 0; room.lerp(roomTo, 1 - Math.exp(-6 * dt)); debris.material.color.copy(room);
       for (const m of live) { // shadows first, so everything else draws over them
+        if (m.kind === 'human') { if (m.shown()) m.shadow(); continue; }
         const fallen = m.kind === 'fighter'; if (!fallen && (floorY === null || (m.kind !== 'drone' && m.kind !== 'boss'))) continue; if (!m.shown()) continue;
         m.object3d.getWorldPosition(t3); const s = m.object3d.scale.x;
         if (fallen) { const h = m.part.hips.position, low = clamp01((0.93 - h.y) / 0.76), u = m.hullMat.uniforms.fade.value; shade(t3.x + h.x * s * 1.6, t3.y + 0.012, t3.z, (0.42 + low * 0.55) * s, 0.34 * s, 0.6 * (1 - u)); continue; }
@@ -1780,6 +1931,7 @@ function createVisuals(THREE, opts = {}) {
     dispose() {
       for (const m of [...live]) { m.object3d.removeFromParent(); m.dispose(); }
       for (const s of cache.values()) { s.vol?.tex.dispose(); for (const p of Object.values(s.parts)) { p.geo.hull?.dispose(); p.geo.glow?.dispose(); } }
+      if (human) { for (const g of Object.values(human.geo)) g.dispose(); human.map.dispose(); human.bumps.dispose(); human.mask.dispose(); human = null; }
       cache.clear(); trails.length = 0; sights.length = 0; qMesh.removeFromParent(); debris.removeFromParent(); qGeo.dispose(); qMat.dispose(); chunkGeo.dispose(); debris.material.dispose(); debris.dispose(); atlas.dispose(); detail.dispose(); roomTex.dispose(); noVol.dispose(); stains.clear();
     },
   };

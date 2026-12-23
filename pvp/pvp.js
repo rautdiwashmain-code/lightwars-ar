@@ -1,9 +1,11 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=13';
-import { Match, MODES, weaponIds } from './match.js?v=13';
-import { Radar, RADAR } from './radar.js?v=13';
-import { watchRush, chargeDetector } from './rush.js?v=13';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=13';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=14';
+import { Match, MODES, weaponIds } from './match.js?v=14';
+import { Radar, RADAR } from './radar.js?v=14';
+import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=14';
+import { watchRush, chargeDetector } from './rush.js?v=14';
+import { Lines, LINE } from './modes.js?v=14';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=14';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
@@ -13,13 +15,14 @@ const CALLS = { lucas: 'lucas_dead' };
 const SNAP = 0.2; // a mark jumps to an opponent this close to the crosshair, as a share of the picture's short side
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function create({ video, getWeapon, getShield = () => globalThis.LWShield, getHeading = () => null, getZoom = () => 1, network, detector, assetBase = ASSETS, rules } = {}) {
+export function create({ video, getWeapon, getShield = () => globalThis.LWShield, getHeading = () => null, hitFoe = () => false, hasLine = () => false, getZoom = () => 1, network, detector, assetBase = ASSETS, rules } = {}) {
   const net = network || peerNetwork({ assetBase });
   const eyes = detector || new HitDetector(video, { assetBase });
   eyes.ownHand = () => getShield()?.state?.box;
   const zoom = () => { const z = Number(getZoom()); return z > 0 ? z : 1; }; // of the camera itself: people look this much bigger
   const listeners = {};
   let room = null; // {code, isHost, meId, state, match, link...}
+  let myLook = null;
   let loading, aimTimer, wake, stopRush;
 
   const emit = (type, data = {}) => (listeners[type] || []).slice().forEach((f) => {
@@ -55,7 +58,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
         const k = r.tracks?.get(data.id);
         data.box = k && performance.now() - k.at < 900 ? share(k.goal) : byMe ? r.boxes?.get(data.id) ?? null : null;
         const name = r.state?.players.find((p) => p.id === data.id)?.name.trim().toLowerCase();
-        if (Object.hasOwn(CALLS, name)) globalThis.LWAudio?.play?.(CALLS[name]);
+        if (Object.hasOwn(CALLS, name) && !hasLine(data.id)) globalThis.LWAudio?.play?.(CALLS[name]);
       }
       // On the shooter's phone, say where the target was in the picture, so effects can land on them.
       if (type === 'damaged' && byMe) data.box = r.boxes?.get(data.id) ?? null;
@@ -65,12 +68,42 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       (r.behind ??= new Map()).set(msg.id, !!msg.wall);
       emit('cover', { id: msg.id, wall: msg.wall });
     }
+    else if (msg.t === 'badge') {
+      const image = (r.inbox ??= new BadgeInbox()).take(msg.id, msg);
+      if (image !== undefined && r.state?.phase !== 'ended') showBadge(r, msg.id, image);
+    }
     else if (msg.t === 'voice') emit('voice', { from: msg.from, data: msg.data });
     else if (msg.t === 'map') emit('map', msg.dots);
+    else if (msg.t === 'line') emit('line', { id: msg.id, i: msg.i, n: msg.n, d: msg.d });
     else if (msg.t === 'refused') emit('shotRefused', { reason: msg.reason });
   }
 
+  function showBadge(r, id, image) {
+    const badges = (r.badges ??= new Map());
+    if (!image && !badges.has(id)) return;
+    if (image) badges.set(id, image); else badges.delete(id);
+    emit('badge', { id, image });
+  }
+  /** Pictures live no longer than the match they were shared for. */
+  function dropBadges(r) {
+    r.pictures?.clear();
+    r.inbox = null;
+    for (const id of [...(r.badges?.keys() || [])]) showBadge(r, id, null);
+  }
+  /**
+   * Share a small picture for this match, or null to take it back. Only call it once the player has said yes.
+   * Returns false when there is no room, the match is over, or it is not a jpeg, png or webp data address of at most 60,000 characters.
+   */
+  function setBadge(image) {
+    if (!room?.meId || room.state?.phase === 'ended' || (image && !cleanBadge(image))) return false;
+    room.mine = image || null;
+    sendBadge();
+    return true;
+  }
+  function sendBadge() { for (const part of badgeParts(room.mine)) room.send({ t: 'badge', ...part }); }
+
   async function phaseChanged(phase) {
+    if (phase === 'ended') { room.mine = null; dropBadges(room); }
     clearTimeout(aimTimer);
     stopRush?.();
     stopRush = phase === 'live' ? watchRush(() => { if (room) { room.ranAt = performance.now(); room.send({ t: 'rush' }); } }) : null;
@@ -92,7 +125,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     const t0 = performance.now();
     let pause = 60;
     shareGuard();
-    if (me()?.alive && !getShield()?.busy) {
+    if (me()?.alive && !getShield()?.busy && !room.state.twist?.foe) { // nobody to recognise when all of you fight one boss
       try { look(); } catch { pause = 500; }
       // Leave the phone at least as much time to draw as the look took.
       pause = Math.max(pause, performance.now() - t0);
@@ -229,18 +262,25 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
   // ---- host ----
   async function host(name, mode = 'ffa') {
     await leave();
-    const r = { isHost: true, seats: new Map() };
+    const r = { isHost: true, seats: new Map(), lines: new Lines() };
     const tell = (link, msg) => { if (link === 'me') queueMicrotask(() => news(r, msg)); else link.send(msg); };
     const everyone = (msg) => { for (const link of r.seats.keys()) tell(link, msg); };
     const match = r.match = new Match({ mode, getWeapon, rules, emit: (event) => everyone({ t: 'event', event }) });
     r.radar = new Radar(match); // who sees whom on the mini-map
     r.sync = () => { clearTimeout(r.soon); r.soon = null; const state = match.view(); for (const [link, id] of r.seats) tell(link, { t: 'state', state, you: id }); };
+    // Pictures pass through here in memory, to the phones in this room only.
+    r.pictures = new Map();
+    const passOn = (id, image, links = r.seats.keys()) => { for (const link of [...links]) for (const part of badgeParts(image)) tell(link, { t: 'badge', id, ...part }); };
+    const forget = (id) => { if (r.pictures.delete(id)) passOn(id, null); };
+    const incoming = new BadgeInbox();
     const sit = (link, key, who) => {
       const { player, error } = match.join(key, who);
       if (error) { link.send({ t: 'sorry', reason: error }); return; }
       for (const [old, id] of r.seats) if (id === player.id && old !== link) { r.seats.delete(old); old.close?.(); }
       r.seats.set(link, player.id);
+      for (const part of r.lines.parts()) tell(link, { t: 'line', ...part });
       r.sync();
+      for (const [id, image] of r.pictures) passOn(id, image, [link]);
     };
     r.handle = (link, msg) => {
       if (!msg || typeof msg !== 'object') return;
@@ -251,6 +291,12 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       if (msg.t === 'pos') return void r.radar.place(id, msg);
       if (msg.t === 'nopos') return void r.radar.forget(id);
       if (msg.t === 'loud') return void r.radar.loud(id);
+      if (msg.t === 'badge') {
+        const image = incoming.take(id, msg);
+        if (image === undefined || match.phase === 'ended') return;
+        if (image) { r.pictures.set(id, image); passOn(id, image); } else forget(id);
+        return;
+      }
       if (msg.t === 'voice') { // only introduces two phones; the sound itself never passes through here
         for (const [other, seat] of r.seats) if (seat === msg.to && seat !== id) tell(other, { t: 'voice', from: id, data: msg.data });
         return;
@@ -263,6 +309,13 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       } else if (msg.t === 'colour') match.setColour(id, msg.colour);
       else if (msg.t === 'guard') match.setGuard(id, msg.up, msg.energy);
       else if (msg.t === 'heal') match.heal(id, msg.amount);
+      else if (msg.t === 'face') match.twist?.face?.(id, msg);
+      else if (msg.t === 'rank') p.rank = Number.isInteger(msg.rank) && msg.rank >= 0 && msg.rank < 9 ? msg.rank : null;
+      else if (msg.t === 'line') {
+        const part = match.phase === 'lobby' ? r.lines.take(id, msg) : null;
+        if (part) for (const [other, seat] of r.seats) if (seat !== id) tell(other, { t: 'line', ...part });
+        return;
+      }
       else if (msg.t === 'medstop') match.meds.stop(id);
       else if (msg.t === 'medtake') match.meds.take(id);
       else if (msg.t === 'med') {
@@ -289,13 +342,14 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
         if (reason) tell(link, { t: 'refused', reason });
       } else if (msg.t === 'walked') match.cover.leave(id);
       else if (msg.t === 'team') match.setTeam(id, msg.team);
-      else if (msg.t === 'bye') { r.seats.delete(link); match.leave(id); }
+      else if (msg.t === 'look') match.setLook(id, msg.look);
+      else if (msg.t === 'bye') { r.seats.delete(link); match.leave(id); forget(id); }
       if (!['ping', 'guard', 'rush', 'shot', 'see', 'spent', 'mark'].includes(msg.t)) r.sync();
     };
     const hooks = {
       open() {},
       message: r.handle,
-      close(link) { const id = r.seats.get(link); if (r.seats.delete(link)) { match.leave(id); r.sync(); } },
+      close(link) { const id = r.seats.get(link); if (r.seats.delete(link)) { match.leave(id); forget(id); r.sync(); } },
     };
     for (let tries = 0; ; tries++) {
       r.code = makeCode();
@@ -304,6 +358,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     room = r;
     r.send = (msg) => r.handle('me', msg);
     sit('me', 'host', name);
+    if (myLook) match.setLook(r.seats.get('me'), myLook);
     let beat = 0;
     r.timer = setInterval(() => {
       const mine = match.players.get(r.seats.get('me'));
@@ -350,6 +405,8 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
         r.link = link;
         r.heard = Date.now();
         link.send({ t: 'hello', key: r.key, name });
+        if (myLook) link.send({ t: 'look', look: myLook });
+        if (r.mine) for (const part of badgeParts(r.mine)) link.send({ t: 'badge', ...part }); // after a dropout
       }, (e) => { clearTimeout(slow); no(e); });
     });
     const dropped = async (reason) => { await leave(); emit('error', { code: reason }); };
@@ -383,6 +440,8 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     stopRush = null;
     wake?.release?.().catch(() => {});
     if (!r) return;
+    r.mine = null;
+    dropBadges(r);
     clearInterval(r.timer);
     clearTimeout(r.soon);
     clearTimeout(r.burst?.timer);
@@ -431,6 +490,12 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     if (me().healMs) room.send({ t: 'medstop' }); // a miss never reaches the host by itself
     const now = performance.now(); // a shot, hit or miss, gives this player's place away on the mini-map
     if (weapon !== 'khukuri' && now - (room.loudAt ?? -1e9) > RADAR.loudEveryMs) { room.loudAt = now; room.send({ t: 'loud' }); }
+    if (room.state.twist?.foe) {
+      const hit = hitFoe(weapon);
+      if (hit && weapon === 'mg') sendRound('boss');
+      else if (hit) room.send({ t: 'shot', weapon, target: 'boss', aimed: !!aimed });
+      return { id: hit ? 'boss' : null, reason: hit ? 'match' : 'no_person', box: null };
+    }
     let seen;
     const recent = room.aim && performance.now() - room.aim.at < (weapon === 'mg' ? 450 : 180);
     try { seen = weapon === 'khukuri' ? eyes.slash(others()) : REACH[weapon] || !recent ? look(REACH[weapon]) : room.aim.seen; } catch { return { id: null, reason: 'no_detector' }; }
@@ -464,14 +529,29 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     // Mini-map: this phone's position, or null to stop sharing it. The `map` event brings the dots this player may see.
     video,
     place: (p) => room?.send(p ? { t: 'pos', x: p.x, y: p.y, acc: p.acc, frame: p.frame } : { t: 'nopos' }),
+    // Which way this phone faces, so the boss can stand in one place for everybody.
+    face: () => room?.send({ t: 'face', ...facing() }),
+    setRank: (rank) => room?.send({ t: 'rank', rank }),
+    /** Share this player's recorded line with the room: base64 text, or '' to take it back. */
+    shareLine: (data) => {
+      const n = Math.ceil(data.length / LINE.chars);
+      if (n > LINE.parts) return false;
+      if (!n) room?.send({ t: 'line', i: 0, n: 0, d: '' });
+      for (let i = 0; i < n; i++) room?.send({ t: 'line', i, n, d: data.slice(i * LINE.chars, (i + 1) * LINE.chars) });
+      return true;
+    },
     start: hostOnly(() => room.match.start()),
     rematch: hostOnly(() => room.match.backToLobby()),
     kick: hostOnly((id) => {
       if (id === room.meId) return;
       for (const [link, seat] of room.seats) if (seat === id) { link.send({ t: 'sorry', reason: 'removed' }); room.seats.delete(link); }
       room.match.remove(id);
+      room.lines.forget(id);
     }),
     setColour: (colour) => room?.send({ t: 'colour', colour }),
+    /** {skin, hair, hairColor, beard, shirt}, one word each. Remembered for later rooms; players carry it as `look`. */
+    setLook: (look) => { myLook = look; room?.send({ t: 'look', look }); },
+    setBadge, badge: (id) => room?.badges?.get(id) ?? null,
     setTeam: (team) => room?.send({ t: 'team', team }),
     get state() { return room?.state ? { ...room.state, code: room.code, isHost: room.isHost, me: room.meId, aim: room.aim ? { id: room.aim.id, box: room.aim.box, at: room.aim.at } : null } : null; },
   };
