@@ -5,8 +5,11 @@
  *
  *   LWAudio.unlock()                          call inside a click/touchend handler (Start button)
  *   LWAudio.play(name, {pan, volume, rate})   one-shot. pan -1 (left) .. 1 (right)
+ *   LWAudio.shot(gun, {...})                  that gun's shot, or the plain blaster for an unknown gun
+ *   LWAudio.reload(gun, {...})                that gun's reload, or the plain one
  *   const h = LWAudio.loop(name, {...})       looping sound. h.set({pan, volume, rate}); h.stop()
- *   LWAudio.music('menu'|'battle'|'boss'|'off')
+ *   LWAudio.music('menu'|'battle'|'boss'|'off')   the scene. One built-in song plays through all of them;
+ *                                             'off' silences it only while a voice line is recorded.
  *   LWAudio.intensity(0..1)                   brings in the drive and lead layers of battle/boss music
  *   LWAudio.setVolume({master, sfx, music})   each 0..1
  *   LWAudio.setMuted(true|false)
@@ -15,8 +18,8 @@
  *                                             the next tap, plays on through every music() change and
  *                                             loops back to `start` (seconds). song(null) removes it.
  *                                             Screen and storage for this are in lw-mysong.js.
- *   LWAudio.songControl({pause, seek, start}) for that screen: hold it, jump to a second, move the
- *                                             start point
+ *   LWAudio.songControl({pause, seek, start, rate}) for that screen: hold it, jump to a second,
+ *                                             move the start point, or play slightly faster or slower
  *   LWAudio.otherApp(true|false)              no music from the game, and on iPhone let a music app
  *                                             that is already playing carry on underneath
  *   LWAudio.session(type)                     iOS audio session, default 'playback' (plays with the
@@ -42,7 +45,7 @@
   /* ------------------------------------------------------------------------------------------
    * Synthesis. Self-contained: this function's source is also what runs inside the worker.
    * ---------------------------------------------------------------------------------------- */
-  function createSynth() {
+  function createSynth(classic) {
     const TAU = Math.PI * 2;
     const SFX_RATE = 44100;
     const MUSIC_RATE = 32000;
@@ -168,6 +171,18 @@
       }
     };
     const chord = (o, t, d, notes, extra) => notes.forEach((f) => tone(o, Object.assign({ t, d, f, w: 'saw', lp: 3200, lp2: 700, g: 0.3, k: 3, a: 0.008 }, extra)));
+
+    // Reload: old magazine out, new one in, then slide or bolt back and forward. r = pitch, pull = bolt weight
+    const magazine = (o, d, r, pull) => {
+      const click = (t, f, g) => { noise(o, { t, d: 0.03, f: f * r, m: 'bp', q: 2, g }); tone(o, { t, d: 0.06, f: f * r * 0.5, w: 'square', lp: 2400, g: g * 0.2 }); };
+      click(d * 0.08, 2100, 0.8);
+      noise(o, { t: d * 0.1, d: 0.16, f: 1900 * r, f2: 900 * r, m: 'bp', q: 2, a: 0.02, g: 0.5, k: 4 });
+      noise(o, { t: d * 0.42, d: 0.12, f: 900 * r, f2: 1700 * r, m: 'bp', q: 2, a: 0.03, g: 0.5, k: 4 });
+      click(d * 0.48, 1500, 1.2); tone(o, { t: d * 0.48, d: 0.09, f: 230 * r, f2: 110, g: 0.8, drive: 2 });
+      noise(o, { t: d * 0.72, d: 0.11, f: 1500 * r, f2: 2700 * r, m: 'bp', q: 2, a: 0.02, g: 0.6 + pull * 0.1, k: 4 });
+      click(d * 0.77, 2400, 0.9);
+      click(d * 0.85, 1800, 1.3); tone(o, { t: d * 0.85, d: 0.1, f: 300 * r, f2: 120, g: 0.6 + pull * 0.2, drive: 2.2 });
+    };
 
     const SFX = {
       // Your weapon: bright crack, falling beam, short body.
@@ -403,6 +418,45 @@
         for (let i = 0; i < 12; i++) noise(o, { t: 0.05 + rand() * rand() * 0.7, d: 0.012, f: 3500 + rand() * 4000, m: 'bp', q: 3, g: 0.6 }); // stray arcs
         room(o, 0.3, 1.4);
       } },
+      // Four rifles and pistols. Each is short enough to stay clear at its own rate of fire.
+      deagle_shot: { d: 0.62, peak: 0.92, takes: 2, make(o, v) { // one huge pistol boom
+        const r = 1 - v * 0.05;
+        noise(o, { d: 0.02, f: 5200, m: 'hp', g: 1.2, drive: 2.5 });
+        tone(o, { d: 0.26, f: 300 * r, f2: 46, sweep: 2.6, g: 1.3, k: 3.6, drive: 3.4 });
+        noise(o, { d: 0.32, f: 4200 * r, f2: 260, sweep: 1.7, g: 1.4, k: 5, drive: 2.8 });
+        noise(o, { d: 0.14, f: 720 * r, m: 'bp', q: 1.1, g: 1.4, k: 4, drive: 2 });
+        tone(o, { t: 0.12, d: 0.09, f: 1480, w: 'square', lp: 3800, g: 0.12, k: 5 }); // slide
+        room(o, 0.3, 1.25);
+      } },
+      ar15_shot: { d: 0.2, peak: 0.74, takes: 3, make(o, v) { // light, sharp crack
+        const r = 1 + (v - 1) * 0.05;
+        noise(o, { d: 0.022, f: 6200, m: 'hp', g: 1.5, drive: 2.2 });
+        noise(o, { d: 0.09, f: 7800 * r, f2: 1300, sweep: 1.8, g: 1.2, k: 5, drive: 2.2 });
+        noise(o, { d: 0.07, f: 2300 * r, m: 'bp', q: 1.3, g: 1.1, k: 4.5 });
+        tone(o, { d: 0.07, f: 420 * r, f2: 120, sweep: 2.4, g: 0.7, k: 4, drive: 2.4 });
+        tone(o, { t: 0.055, d: 0.07, f: 3150 * r, g: 0.11, k: 5 }); // buffer spring
+      } },
+      ak47_shot: { d: 0.26, peak: 0.82, takes: 3, make(o, v) { // deep and rough, with the wooden stock
+        const r = 1 + (v - 1) * 0.06;
+        noise(o, { d: 0.018, f: 3800, m: 'hp', g: 1, drive: 2 });
+        tone(o, { d: 0.14, f: 270 * r, f2: 58, sweep: 2.2, g: 1.2, k: 3.8, drive: 3.6 });
+        noise(o, { d: 0.14, f: 3000 * r, f2: 340, g: 1.3, k: 4.6, drive: 3 });
+        noise(o, { d: 0.08, f: 820 * r, m: 'bp', q: 1.2, g: 1.3, k: 4 });
+        tone(o, { t: 0.05, d: 0.06, f: 610 * r, f2: 480, w: 'tri', g: 0.55, k: 5 }); // wood
+        noise(o, { t: 0.075, d: 0.022, f: 1900, m: 'bp', q: 2.5, g: 0.7 }); // bolt rattle
+      } },
+      scar_shot: { d: 0.27, peak: 0.84, takes: 3, make(o, v) { // heavy, tight thump
+        const r = 1 + (v - 1) * 0.045;
+        noise(o, { d: 0.016, f: 5000, m: 'hp', g: 1.1, drive: 2 });
+        tone(o, { d: 0.17, f: 360 * r, f2: 62, sweep: 3, g: 1.4, k: 4.4, drive: 3 });
+        noise(o, { d: 0.12, f: 4600 * r, f2: 420, sweep: 1.5, g: 1.1, k: 5.4, drive: 2.4 });
+        noise(o, { d: 0.09, f: 1250 * r, m: 'bp', q: 1.5, g: 1.2, k: 4.4 });
+        tone(o, { t: 0.07, d: 0.05, f: 2250 * r, w: 'square', lp: 5000, g: 0.1, k: 5 });
+      } },
+      deagle_reload: { d: 2, peak: 0.55, make(o) { magazine(o, 2, 0.9, 1); } },
+      ar15_reload: { d: 2.2, peak: 0.5, make(o) { magazine(o, 2.2, 1.25, 0); } },
+      ak47_reload: { d: 2.5, peak: 0.55, make(o) { magazine(o, 2.5, 0.75, 2); } },
+      scar_reload: { d: 2.4, peak: 0.55, make(o) { magazine(o, 2.4, 0.95, 2); } },
       // Doom hits under the announcer: one to open, one on the word "dead".
       lucas_dead: { d: 3.4, peak: 0.8, make(o) {
         [[0, 0.8], [1.6, 1.1]].forEach(([t, g]) => {
@@ -509,6 +563,72 @@
     }
 
     const MUSIC = {
+      /* The game's own song: 88 BPM Nepali street hip-hop in D minor, original melody, no samples.
+       * Drums and 808 / madal (hand drum) and plucked lute / sarangi (fiddle), bansuri (flute), crowd. */
+      theme() {
+        const T = track(88, 16), beat = T.mono(), band = T.stereo(), lead = T.stereo(), st = T.step;
+        const both = (f) => [0, 1].forEach(f);
+        // 808: long, saturated, so the line is still heard on a phone speaker
+        const sub = (at, n, steps, to) => {
+          const f = 440 * Math.pow(2, (n - 69) / 12), f2 = to ? 440 * Math.pow(2, (to - 69) / 12) : f;
+          tone(beat[0], { t: at * st, d: steps * st, f, f2, sweep: 0.4, g: 0.46, k: 2.2, hold: steps * st * 0.45, drive: 4, wrap: true });
+          tone(beat[0], { t: at * st, d: steps * st, f: f * 2, f2: f2 * 2, sweep: 0.4, w: 'saw', lp: 900, lp2: 260, q: 1.6, g: 0.34, k: 3, wrap: true });
+        };
+        const clap = (at, g) => [0, 0.011, 0.024].forEach((late, i) => noise(beat[0], { t: at * st + late, d: i === 2 ? 0.17 : 0.02, f: 1500, m: 'bp', q: 0.9, g: g * 0.8, k: 5, wrap: true }));
+        // Madal: a deep skin that bends upward and a dry ringing one
+        const dhin = (at, g) => { tone(band[0], { t: at * st, d: 0.26, f: 128, f2: 176, g: g * 0.9, k: 4.5, drive: 2.2, wrap: true }); tone(band[1], { t: at * st, d: 0.26, f: 126, f2: 174, g: g * 0.6, k: 4.5, drive: 2.2, wrap: true }); };
+        const ta = (at, g) => { tone(band[1], { t: at * st, d: 0.11, f: 418, f2: 396, fm: 0.35, fr: 1.52, g: g * 0.55, k: 5, wrap: true }); noise(band[1], { t: at * st, d: 0.018, f: 2600, m: 'bp', g: g * 0.5, wrap: true }); tone(band[0], { t: at * st, d: 0.08, f: 420, g: g * 0.2, wrap: true }); };
+        const pluck = (at, n, steps, g) => {
+          T.wide(band, at, n, steps, { w: 'saw', lp: 5200, lp2: 500, q: 1.8, g: g * 0.34, k: 6 });
+          T.wide(band, at + 0.12, n + 12, steps * 0.7, { w: 'tri', g: g * 0.12, k: 7 });
+        };
+        // Bowed: slides into each note, nasal, with a slow wide vibrato
+        const bow = (at, n, steps, from) => {
+          const f = 440 * Math.pow(2, (n - 69) / 12), f0 = 440 * Math.pow(2, ((from || n - 1) - 69) / 12), len = steps * st;
+          both((c) => {
+            const cents = c ? 1.003 : 0.997;
+            tone(lead[c], { t: at * st, d: 0.075, f: f0 * cents, f2: f * cents, w: 'saw', lp: 2300, q: 2.2, a: 0.02, k: 0.3, g: 0.3, wrap: true });
+            tone(lead[c], { t: at * st + 0.065, d: len, f: f * cents, w: 'saw', lp: 3400, lp2: 2000, q: 2.2, a: 0.012, hold: len * 0.7, k: 4, vib: 0.011, vr: 5.6, g: 0.3, wrap: true });
+          });
+        };
+        const flute = (at, n, steps) => {
+          T.wide(lead, at, n, steps, { w: 'sine', a: 0.04, hold: steps * st * 0.65, k: 4, vib: 0.007, vr: 5, g: 0.3 });
+          T.wide(lead, at, n + 12, steps, { w: 'sine', a: 0.05, hold: steps * st * 0.5, k: 5, g: 0.06 });
+          noise(lead[0], { t: at * st, d: steps * st * 0.8, f: 440 * Math.pow(2, (n - 57) / 12), m: 'bp', q: 5, a: 0.03, g: 0.16, k: 2, wrap: true });
+        };
+        // A crowd shouting "hey": many rough voices through two vowel bands
+        const hey = (at, g) => { for (let i = 0; i < 9; i++) {
+          const f = 150 + rand() * 120, c = i % 2, late = rand() * 0.03;
+          tone(lead[c], { t: at * st + late, d: 0.27, f: f * 1.12, f2: f * 0.86, w: 'saw', lp: 1900, lp2: 900, q: 3.2, a: 0.018, hold: 0.09, k: 4, g: g * 0.13, wrap: true });
+        } both((c) => noise(lead[c], { t: at * st, d: 0.2, f: 1750, m: 'bp', q: 1.6, a: 0.015, k: 4, g: g * 0.4, wrap: true })); };
+
+        const roots = [38, 38, 34, 36, 38, 38, 41, 33]; // D D Bb C | D D F A
+        for (let bar = 0; bar < 16; bar++) {
+          const s = bar * 16, r = roots[bar % 8], second = bar >= 8, stop = bar === 7 || bar === 15;
+          (stop ? [0, 3, 6] : bar % 2 ? [0, 3, 7, 10] : [0, 6, 10]).forEach((q) => T.kick(beat[0], s + q, q ? 0.95 : 1.15));
+          if (stop) { sub(s, r, 7); } else { sub(s, r, 5.6); sub(s + 6, r, 3.6); sub(s + 10, bar % 4 === 3 ? r + 2 : r, 5.6, bar % 2 ? r + 12 : 0); }
+          [4, 12].forEach((q) => { if (stop && q === 12) return; T.snare(beat[0], s + q, 1.1); clap(s + q, 0.9); });
+          if (!stop) {
+            for (let q = 0; q < 16; q += 2) T.hat(beat[0], s + q, q % 4 ? 0.62 : 0.42, q === 14 && bar % 4 === 1);
+            if (bar % 2) [13, 13.33, 13.66].forEach((q) => T.hat(beat[0], s + q, 0.4)); else [7, 15].forEach((q) => T.hat(beat[0], s + q, 0.34));
+            if (bar % 4 === 2) for (let q = 0; q < 4; q++) T.hat(beat[0], s + 10 + q / 2, 0.24 + q * 0.09);
+          }
+          if (stop) { [8, 9, 10, 11, 12, 12.5, 13, 13.5, 14, 14.5, 15, 15.5].forEach((q, i) => (i % 3 === 0 ? dhin : ta)(s + q, 0.75 + i * 0.03)); }
+          else { [0, 6, 8, 11].forEach((q) => dhin(s + q, q % 8 ? 0.6 : 0.8)); [2, 3, 5, 7, 10, 13, 14, 15].forEach((q) => ta(s + q, q % 4 === 3 ? 0.8 : 0.5)); }
+          // the hook: a stubborn low lute riff that answers itself
+          const riff = bar % 2 ? [[0, 62, 3], [3, 65, 3], [6, 63, 2], [8, 62, 4], [12, 57, 2], [14, 60, 2]] : [[0, 62, 3], [3, 62, 3], [6, 65, 2], [8, 67, 2], [10, 65, 4], [14, 60, 2]];
+          (stop ? riff.slice(0, 3) : riff).forEach(([q, n, l]) => { pluck(s + q, n - 12, l + 0.6, 1); if (second) pluck(s + q, n, l, 0.55); });
+          if (!stop) hey(s + (bar % 2 ? 14 : 6), bar % 2 ? 1 : 0.7);
+          if (stop) [4, 6].forEach((q) => hey(s + q, 1));
+        }
+        [[0, 74, 5], [6, 77, 3, 74], [10, 75, 2], [12, 74, 7], [20, 72, 3], [24, 69, 7], [32, 70, 5], [38, 74, 3, 70], [42, 72, 6], [48, 72, 4], [52, 75, 3], [56, 74, 7],
+          [64, 74, 5], [70, 77, 3, 74], [74, 79, 6, 77], [82, 77, 3], [86, 75, 2], [88, 74, 7], [96, 77, 5], [102, 75, 3], [106, 72, 5], [112, 69, 6]].forEach(([q, n, l, from]) => bow(q, n, l, from));
+        [[0, 86, 6], [6, 84, 2], [8, 81, 7], [18, 82, 2], [20, 84, 3], [24, 86, 7], [34, 89, 4], [38, 87, 2], [40, 86, 7], [50, 84, 3], [54, 82, 2], [56, 81, 7],
+          [64, 86, 4], [68, 89, 3], [72, 91, 7], [82, 89, 3], [86, 87, 2], [88, 86, 7], [98, 84, 3], [102, 87, 2], [104, 86, 6], [112, 81, 6]].forEach(([q, n, l]) => flute(128 + q, n, l));
+        [[8, 62, 7], [24, 57, 7], [40, 60, 7], [56, 62, 7], [72, 67, 7], [88, 62, 7], [104, 60, 6]].forEach(([q, n, l]) => bow(128 + q, n, l)); // fiddle answers the flute
+        T.echo(lead, 3, 0.24);
+        return [level(beat, 0.7), level(band, 0.42), level(lead, 0.4)];
+      },
       // 84 BPM, E minor: wide pads and a slow signal in the dark.
       menu() {
         const T = track(84, 8), a = T.stereo();
@@ -588,7 +708,9 @@
     // One job per sound take or music track, most urgent first.
     const jobs = [];
     names.forEach((name) => { for (let v = 0; v < (SFX[name].takes || 1); v++) jobs.push({ kind: 'sfx', name, take: v }); });
-    ['menu', 'battle', 'boss'].forEach((name) => jobs.push({ kind: 'music', name }));
+    // Only the song in use is rendered. The older per-mode tracks stay available to the soundboard.
+    if (classic) ['menu', 'battle', 'boss'].forEach((name) => jobs.push({ kind: 'music', name }));
+    else jobs.splice(FIRST.length + 2, 0, { kind: 'music', name: 'theme' });
 
     function run(job) {
       seed = 7919 * (job.take || 0) + 17;
@@ -607,16 +729,18 @@
   /* ------------------------------------------------------------------------------------------
    * Player
    * ---------------------------------------------------------------------------------------- */
-  const synth = createSynth();
+  const classic = !!root.LW_CLASSIC_MUSIC; // set before this file loads: menu, battle and boss each get their own track
+  const synth = createSynth(classic);
   const Ctx = root.AudioContext || root.webkitAudioContext;
   const sounds = {};  // name -> AudioBuffer[] (takes)
   const songs = {};   // name -> AudioBuffer[] (layers)
   const volume = { master: 1, sfx: 1, music: 0.5 };
+  const SCENES = ['menu', 'battle', 'boss'];
   const MAX_VOICES = 24;
   const COOLDOWN = { rush: 12, lucas_dead: 4 }; // seconds, shared by all callers
   const LONG_DUCK = { win: 2.6, lose: 2.6, rush: 3.6, lucas_dead: 2.4 };
   const MIN_GAP = 0.03;      // seconds between two starts of the same sound
-  const DUCK = { explosion: 0.45, grenade_explode: 0.45, boss_die: 0.3, boss_spawn: 0.4, flash_bang: 0.2, rocket_launch: 0.7, rush: 0.3, lucas_dead: 0.25, scatter_shot: 0.65, rail_shot: 0.65, win: 0.15, lose: 0.15 };
+  const DUCK = { deagle_shot: 0.75, explosion: 0.45, grenade_explode: 0.45, boss_die: 0.3, boss_spawn: 0.4, flash_bang: 0.2, rocket_launch: 0.7, rush: 0.3, lucas_dead: 0.25, scatter_shot: 0.65, rail_shot: 0.65, win: 0.15, lose: 0.15 };
 
   const voiceBuffers = {};
   let ctx = null, bus = null, muted = false, unlocked = false, sessionType = 'playback';
@@ -644,12 +768,22 @@
     p.el.pause(); p.el.removeAttribute('src'); p.el.load();
     try { p.gain.disconnect(); } catch (e) { /* context already closed */ }
   }
+  /* Phones let an <audio> element play later, without a tap, only if it was once played inside one.
+   * So every tap leaves a ready element behind, for a song that arrives from a friend. */
+  let spare = null;
+  const SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQgAAAAAAAAAAAAAAA==';
+  function prime() {
+    if (spare || outside) return;
+    const el = spare = new root.Audio(SILENCE);
+    el.play().catch(() => { if (spare === el) spare = null; });
+  }
   function syncOwn() {
     if (!own || outside) return dropPlayer();
     if (!ctx || !visible()) return;
     if (!player) {
-      const el = new root.Audio(), gain = ctx.createGain(), duck = ctx.createGain(), song = own, from = own.at;
+      const el = spare || new root.Audio(), gain = ctx.createGain(), duck = ctx.createGain(), song = own, from = own.at;
       gain.gain.value = 0; duck.connect(gain); gain.connect(ctx.destination);
+      spare = null;
       const mine = player = { el, gain, duck, seeking: from > 0 };
       const jump = (t) => { try { el.currentTime = t; } catch (e) { /* not loaded yet */ } };
       const audible = () => { mine.seeking = false; if (player === mine) gain.gain.setTargetAtTime(ownLevel(), ctx.currentTime, 0.05); };
@@ -665,7 +799,14 @@
     else if (player.el.paused) player.el.play().catch(() => {});
     if (!player.seeking) player.gain.gain.setTargetAtTime(ownLevel(), ctx.currentTime, 0.04);
   }
-  const wantedNow = () => (own || outside ? 'off' : songWanted);
+  /* One song from the first tap to the last screen. music('off') stops it only while the microphone
+   * is recording a voice line; the game over screen keeps it. */
+  let begun = false;
+  const wantedNow = () => {
+    if (own || outside) return 'off';
+    if (classic) return songWanted;
+    return begun && !(songWanted === 'off' && sessionType === 'play-and-record') ? 'theme' : 'off';
+  };
 
   function applySession() {
     // 'ambient' is the one type that mixes with music from other apps
@@ -696,7 +837,7 @@
     };
     const fallBack = () => { if (worker) { worker.terminate(); worker = null; onMain(); } };
     try {
-      url = URL.createObjectURL(new Blob(['const s=(' + createSynth + ')();s.jobs.forEach((j,i)=>{const r=s.run(j);postMessage({i,r},r.layers.flat().map(c=>c.buffer))})'], { type: 'text/javascript' }));
+      url = URL.createObjectURL(new Blob(['const s=(' + createSynth + ')(' + classic + ');s.jobs.forEach((j,i)=>{const r=s.run(j);postMessage({i,r},r.layers.flat().map(c=>c.buffer))})'], { type: 'text/javascript' }));
       worker = new Worker(url);
       worker.onmessage = (e) => {
         next = e.data.i + 1;
@@ -781,7 +922,7 @@
     }, 250);
   }
 
-  function onTap() { lastTap = performance.now(); wake(true); checkClock(true); }
+  function onTap() { lastTap = performance.now(); wake(true); prime(); checkClock(true); }
   if (root.document) {
     ['touchend', 'click', 'keydown'].forEach((e) => root.document.addEventListener(e, onTap, { capture: true, passive: true }));
     root.document.addEventListener('visibilitychange', () => {
@@ -874,7 +1015,8 @@
   }
 
   // Layer mix: pulse always on, drive from 0.2, lead from 0.6.
-  const layerGain = (i) => (i === 0 ? 1 : i === 1 ? Math.min(1, Math.max(0, (energy - 0.15) / 0.35)) : Math.min(1, Math.max(0, (energy - 0.55) / 0.3)));
+  // In the one-song mix every part is always there; a hard fight only pushes the band and lead up.
+  const layerGain = (i) => (!classic ? (i === 0 ? 1 : 0.7 + 0.3 * energy) : i === 0 ? 1 : i === 1 ? Math.min(1, Math.max(0, (energy - 0.15) / 0.35)) : Math.min(1, Math.max(0, (energy - 0.55) / 0.3)));
 
   function syncSong() {
     const want = wantedNow();
@@ -912,9 +1054,12 @@
     unlock: onTap,
     play,
     loop,
+    shot: (gun, o) => play(synth.sfxNames.includes(gun + '_shot') ? gun + '_shot' : 'fire', o),
+    reload: (gun, o) => play(synth.sfxNames.includes(gun + '_reload') ? gun + '_reload' : 'reload', o),
     music(name) {
       const n = name || 'off';
-      if (n !== 'off' && !synth.musicNames.includes(n)) { console.warn('LWAudio: unknown music "' + n + '"'); return; }
+      if (n !== 'off' && !SCENES.includes(n)) { console.warn('LWAudio: unknown music "' + n + '"'); return; }
+      if (n !== 'off') begun = true;
       songWanted = n; syncSong(); syncOwn();
     },
     intensity(x) {
@@ -932,11 +1077,11 @@
       if (player && !player.seeking) player.gain.gain.setTargetAtTime(ownLevel(), t, 0.02);
     },
     setMuted(m) { muted = !!m; this.setVolume({}); },
-    session(type) { sessionType = type; applySession(); if (player) syncOwn(); },
+    session(type) { sessionType = type; applySession(); if (ctx) syncSong(); if (player) syncOwn(); },
     song(url, o) {
       dropPlayer();
       const start = num(o && o.start, 0, 0, 86400);
-      own = url ? { url, start, at: start, paused: false } : null;
+      own = url ? { url, start, at: num(o && o.at, start, 0, 86400), paused: false } : null;
       if (ctx) syncSong();
       syncOwn();
     },
@@ -944,6 +1089,7 @@
       if (!own) return;
       if (o.start !== undefined) own.start = num(o.start, own.start, 0, 86400);
       if (o.pause !== undefined) own.paused = !!o.pause;
+      if (o.rate !== undefined && player) player.el.playbackRate = num(o.rate, 1, 0.9, 1.1);
       if (o.seek !== undefined) {
         own.at = num(o.seek, 0, 0, 86400);
         if (player && player.el.readyState > 0) player.el.currentTime = own.at;
@@ -953,8 +1099,8 @@
     },
     otherApp(on) { outside = !!on; applySession(); if (ctx) syncSong(); syncOwn(); },
     ready,
-    names: { play: synth.sfxNames, loop: synth.loopNames, music: synth.musicNames },
-    get state() { return { unlocked, context: ctx ? ctx.state : 'none', muted, volume: Object.assign({}, volume), music: player ? 'own' : song ? song.name : 'off', ownAt: player ? player.el.currentTime : null, ownPlaying: !!player && !player.el.paused, ownLength: player ? player.el.duration || 0 : 0, intensity: energy }; },
+    names: { play: synth.sfxNames, loop: synth.loopNames, music: SCENES },
+    get state() { return { unlocked, context: ctx ? ctx.state : 'none', muted, volume: Object.assign({}, volume), music: player ? 'own' : song ? song.name : 'off', ownAt: player ? player.el.currentTime : null, ownPlaying: !!player && !player.el.paused, ownSeeking: !!player && player.el.seeking, ownLength: player ? player.el.duration || 0 : 0, intensity: energy }; },
     // For meters and tests: an analyser on the final output, or null before the first tap.
     tap() { if (!ctx) return null; const a = ctx.createAnalyser(); bus.limiter.connect(a); return a; },
   };

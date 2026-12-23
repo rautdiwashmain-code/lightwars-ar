@@ -2,10 +2,13 @@
  * Music chooser: the player's own song, the game's music, or whatever their music app is playing.
  *
  * The song file is read from the phone and kept in this browser's own storage (IndexedDB). It is
- * never uploaded and never part of a saved clip (clips have no sound).
+ * never uploaded to any site and never part of a saved clip (clips have no sound).
  *
  *   const music = LWMySong.create({ buttons: [el, ...], note: text => {} })
  *   music.open()
+ *   music.current          this phone's song while it is the choice: { id, blob, start }, else null
+ *   music.guest({ blob, start } | null)   a song lent by the host of a room (lw-songshare.js). It plays
+ *                          instead of the game's music, is never saved, and the player can turn it off
  *
  * Each button opens the screen and shows the current choice. Load after lightwars-audio.js.
  */
@@ -13,7 +16,7 @@
   'use strict';
   const doc = root.document, KEY = 'lw-music', START = 'lw-song-start', MAX = 80e6;
   const TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg' };
-  const LABEL = { mine: 'my song', game: 'game music', app: 'my music app' };
+  const LABEL = { mine: 'my song', game: 'game music', app: 'my music app', friend: 'friend’s song' };
   const get = (k) => { try { return root.localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { root.localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
   const clock = (s) => { s = Math.max(0, s || 0); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
@@ -50,21 +53,25 @@
     const audio = root.LWAudio, buttons = (opts && opts.buttons) || [];
     if (!audio || !audio.song) return null;
     let song = null;   // { name, url }
-    let choice = LABEL[get(KEY)] ? get(KEY) : 'game';
+    let choice = ['mine', 'app'].includes(get(KEY)) ? get(KEY) : 'game';
+    let lent = null, lentOff = false; // { url, start } from the room's host
     let start = Math.max(0, parseFloat(get(START)) || 0);
     let trouble = '', busy = false, wasPlaying = false, dragging = false, timer = 0, dirty = false;
 
     audio.setMuted(get('lw-mute') === '1'); // the first tap must respect it too
 
     function apply() {
-      audio.otherApp(choice === 'app');
-      audio.song(choice === 'mine' && song ? song.url : null, { start });
+      const now = playing();
+      audio.otherApp(now === 'app');
+      if (now === 'friend') { audio.song(lent.url, { start: lent.start, at: lent.at }); lent.at = undefined; } else audio.song(now === 'mine' ? song.url : null, { start });
       label();
     }
-    function label() { const t = 'Music: ' + LABEL[choice === 'mine' && !song && !busy ? 'game' : choice]; buttons.forEach((b) => { b.textContent = t; b.hidden = false; }); }
+    const playing = () => (choice === 'game' && lent && !lentOff ? 'friend' : choice === 'mine' && !song ? 'game' : choice);
+    function label() { const t = 'Music: ' + LABEL[busy ? 'mine' : playing()]; buttons.forEach((b) => { b.textContent = t; b.hidden = false; }); }
     function use(rec) {
       if (song) root.URL.revokeObjectURL(song.url);
-      song = { name: rec.name, url: root.URL.createObjectURL(new root.Blob([rec.data], { type: rec.type })) };
+      const blob = new root.Blob([rec.data], { type: rec.type });
+      song = { name: rec.name, blob, url: root.URL.createObjectURL(blob) };
     }
 
     const loaded = db('readonly', (s) => s.get('mine')).then((rec) => { if (rec && !dirty) { use(rec); if (choice === 'mine') apply(); } }, () => {}).then(label);
@@ -128,7 +135,8 @@
     const option = (id, title, text) => el('button', {
       className: 'pick', onclick: () => {
         if (id === 'mine' && !song) return file.click();
-        choice = id; set(KEY, id); trouble = ''; apply(); draw();
+        if (id === 'friend') { choice = 'game'; lentOff = false; } else { choice = id; lentOff = id === 'game'; }
+        set(KEY, choice); trouble = ''; apply(); draw();
       },
     }, title, el('small', { textContent: text }));
 
@@ -153,11 +161,13 @@
         );
         if (get('lw-mute') === '1') editor.prepend(el('p', { textContent: 'Sound is off. Turn it on from the pause screen to hear this.' }));
       }
+      const ids = ['mine', 'game', 'app'].concat(lent ? 'friend' : []);
       const picks = el('section', {},
-        option('mine', song ? 'My song' : busy ? 'Opening your song' : 'My song: choose a file', 'Plays through the whole game, from the part you choose. A song file or a video both work. It stays on this phone.'),
-        option('game', 'Game music', 'Changes with the fight.'),
-        option('app', 'My music app', 'Start a song in Spotify or Apple Music, then come back here. Turn off silent mode to hear the game too.'));
-      [...picks.children].forEach((b, i) => b.setAttribute('aria-pressed', choice === ['mine', 'game', 'app'][i] && (i || !!song)));
+        option('mine', song ? 'My song' : busy ? 'Opening your song' : 'My song: choose a file', 'Plays through the whole game, from the part you choose. A song file or a video both work. Friends in a room you host hear it too, straight from this phone.'),
+        option('game', 'Game music', 'The Lightwars song. It plays by itself.'),
+        option('app', 'My music app', 'Start a song in Spotify or Apple Music, then come back here. Turn off silent mode to hear the game too.'),
+        lent && option('friend', 'Friend’s song', 'Comes from the host’s phone while you are in the room. Nothing is saved here.'));
+      [...picks.children].forEach((b, i) => b.setAttribute('aria-pressed', playing() === ids[i]));
       box.replaceChildren(el('h2', { textContent: 'Music' }), picks, ...(trouble ? [el('p', { role: 'alert', textContent: trouble })] : []), ...(bar ? [editor] : []), el('button', { className: bar ? 'line' : 'big', id: 'lwm-done', textContent: 'Done', onclick: close }));
       label(); tick();
     }
@@ -166,7 +176,25 @@
 
     buttons.forEach((b) => b.addEventListener('click', open));
     apply();
-    return { open, close, choose, loaded, get choice() { return choice; }, get start() { return start; }, get song() { return song && song.name; } };
+    let shared = null; // one object per song and start point, so a room can tell when it changes
+    function guest(g) {
+      if (lent) root.URL.revokeObjectURL(lent.url);
+      lent = g ? { url: root.URL.createObjectURL(g.blob), start: g.start, at: g.at } : null;
+      if (!g) lentOff = false;
+      if (choice === 'game') apply();
+      if (!page.hidden) draw();
+    }
+    return {
+      open, close, choose, loaded, guest,
+      get playing() { return playing(); },
+      get wantsGuest() { return choice === 'game'; },
+      get current() {
+        if (playing() !== 'mine') return null;
+        if (!shared || shared.blob !== song.blob || shared.start !== start) shared = { id: Math.random().toString(36).slice(2), blob: song.blob, start };
+        return shared;
+      }, 
+      get choice() { return choice; }, get start() { return start; }, get song() { return song && song.name; },
+    };
   }
 
   root.LWMySong = { create };
