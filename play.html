@@ -342,17 +342,17 @@ body:not(.lwc-edit) #hud.bagged #slots button:not(.lwc-pin){visibility:hidden}
   <button id="again" class="big">Play again</button><button id="camera3" class="line" hidden>Play again with camera</button><button id="home" class="line">Quit to title</button></div></section>
 
 <!-- Optional parts: the game falls back to simple built-in sounds and shapes if a file is missing -->
-<script src="audio/lightwars-audio.js?v=32"></script>
-<script src="shield/lw-shield.js?v=32"></script>
-<script src="map/lw-map.js?v=32"></script>
-<script src="voice/lw-voice.js?v=32"></script>
-<script src="controls/lw-controls.js?v=32"></script>
-<script src="cover/lw-cover.js?v=32"></script>
-<script src="visuals/lw-visuals.global.js?v=32"></script>
-<script src="visuals/lw-bombs.js?v=32"></script>
+<script src="audio/lightwars-audio.js?v=33"></script>
+<script src="shield/lw-shield.js?v=33"></script>
+<script src="map/lw-map.js?v=33"></script>
+<script src="voice/lw-voice.js?v=33"></script>
+<script src="controls/lw-controls.js?v=33"></script>
+<script src="cover/lw-cover.js?v=33"></script>
+<script src="visuals/lw-visuals.global.js?v=33"></script>
+<script src="visuals/lw-bombs.js?v=33"></script>
 <script type="module">
-import { MED, walkDetector } from './pvp/med.js?v=32';
-import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=32';
+import { MED, walkDetector } from './pvp/med.js?v=33';
+import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=33';
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
   colors: { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f, night: 0x0b110f, power: 0x59d8ff },
@@ -1199,12 +1199,12 @@ async function openPvp(first) {
   const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; }; vis?.loadHuman?.();
   try {
     if (!await openCam(1920, 1080)) { fail('Playing with friends needs the camera.'); return camHelp(() => openPvp(first)); }
-    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=32'), import('./pvp/lobby.js?v=32'), import('./pvp/shop.js?v=32')]);
-    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=32')).mountMarks($('marks'), pvp, $('cam'));
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=33'), import('./pvp/lobby.js?v=33'), import('./pvp/shop.js?v=33')]);
+    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=33')).mountMarks($('marks'), pvp, $('cam'));
     voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     map = window.LWMap?.create({ pvp, canvas: $('map'), heading: () => look.seen && window.LWCover ? window.LWCover.heading(look.q) : null, zoom: () => scope.hw, note: t => S.mode === 'pvp' && note(t), onChange: on => $('place').textContent = 'Share my location: ' + (on ? 'on' : 'off') }) ?? null; $('place').textContent = 'Share my location: off';
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
-    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=32'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, gun: p => gunPic(p.look?.gun), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
+    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=33'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, gun: p => gunPic(p.look?.gun), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { home.forEach(b => b.disabled = false); if ($('tell').textContent === 'Opening the camera') $('tell').textContent = said; }
 }
@@ -1435,7 +1435,7 @@ function gunPic(id) {
   if (!shots[id]) try {
     if (!vis) throw 0; const W = 720, H = 360, m = item ? vis.projectile('grenade') : CONFIG.guns[id].melee ? vis.melee(CONFIG.guns[id].model) : vis.blaster(CONFIG.guns[id].model), o = m.object3d, sc = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }); o.traverse(n => { if (/hand|glove|arm/i.test(n.name)) n.visible = false; });
     sc.environment = scene.environment; sc.add(o, new THREE.HemisphereLight(0xdfe8ff, 0x3a4560, 2.2)); const sun = new THREE.DirectionalLight(0xffffff, 3); sun.position.set(3, 4, -1); sc.add(sun);
-    o.updateMatrixWorld(true); const box = new THREE.Box3(); o.traverseVisible(n => { if (n.isMesh && !(n.material.transparent && n.material.opacity < .5)) box.expandByObject(n); }); const c = box.getCenter(new V3()), z = box.getSize(new V3()), h = Math.max(z.y, z.z / 2) * .54;
+    o.updateMatrixWorld(true); const box = new THREE.Box3(); o.traverseVisible(n => { if (!n.isMesh || (n.material.transparent && n.material.opacity < .5)) return; const a = n.geometry.attributes.position, v = new V3(); for (let i = 0; i < a.count; i++) if (v.fromBufferAttribute(a, i).applyMatrix4(n.matrixWorld).length() < 1.5) box.expandByPoint(v); }); /* a sight's dot can sit metres ahead of the gun */ const c = box.getCenter(new V3()), z = box.getSize(new V3()), h = Math.max(z.y, z.z / 2) * .54;
     const cam = new THREE.OrthographicCamera(-h * 2, h * 2, h, -h, .01, 50); cam.position.set(c.x + 10, c.y + 1.2, c.z); cam.lookAt(c); const px = new Uint8Array(W * H * 4), old = renderer.getClearAlpha();
     renderer.setRenderTarget(rt); renderer.setClearAlpha(0); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); renderer.setRenderTarget(null); renderer.setClearAlpha(old); rt.dispose(); m.dispose?.();
     const k = document.createElement('canvas'); k.width = W; k.height = H; const x = k.getContext('2d'), im = x.createImageData(W, H), lin = Uint8Array.from({ length: 256 }, (_, v) => Math.round(255 * (v / 255) ** (1 / 2.2)));
@@ -1522,7 +1522,7 @@ addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { S.firing =
 addEventListener('keydown', e => { if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) k === 'rocket' ? launch(k) : pinOut(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') ex('shield') && shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') pinOut('grenade'); if (k === '3') pinOut('flash'); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === '2') throwOut('grenade'); if (e.key === '3') throwOut('flash'); if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
-try { extras = (await import('./extras/lw-extras.js?v=32')).create({ ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
+try { extras = (await import('./extras/lw-extras.js?v=33')).create({ ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
 catch (e) { console.warn('Extras not used', e); }
 toTitle();
 applied = ''; showExtras(); shell?.changed(); if (location.hash === '#test') window.lw = { ex, own, setBackdrop, flip, openArmory, openSetup, gunPic, bombs, get extras() { return extras }, dropSupplies, wide, camOn, camOff, pace, keepPace, renderer, drawStains, cover, useMine, useMed, startReload, setLoadout, addAmmo, left, scope, steady, markHit, bearing, hurt, unlock, LOOT, placeLoot, take, look2: look, get gun() { return gun }, get stream() { return stream }, set stream(v) { stream = v }, view, fitView, laser, room, roomLight, swapGun, useGun, pickSlot, slots, lootGun, firstHit, barrel, get pvp() { return pvp }, shield, S, lampLevel, readLamp, step, look, camera, CONFIG, spawn, spawnBoss, nextWave, newGame, launch, dodge, drop, kill, scene, fx, render: () => renderer.render(scene, camera) }; else renderer.setAnimationLoop(frame);
