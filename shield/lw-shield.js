@@ -38,11 +38,12 @@
     refill: 9,           // strength per second...
     refillWait: 1.2,     // ...this long after the last hit
     brokenFor: 4,        // seconds until it comes back, at half strength
-    cover: .74,          // radians around the shield's centre that count as covered
+    cover: .9,           // radians around the shield's centre that count as covered
     reach: .8,           // metres from the eye at which bolts are stopped
     nearHand: .065,      // smallest palm, as a share of the picture's long side. Smaller = someone else's hand
     palm: .095,          // metres, wrist to knuckles
-    radius: .168,        // metres, for one unit of the model: about 28 cm wide and 35 cm tall
+    radius: .22,         // metres, for one unit of the model. Held this close it hides the player's view of their lower half
+    body: { top: .15, bottom: .65, side: .03 },   // what it covers on a rival, in body heights from the head down: shoulders to mid thigh. The friend match host blocks the same part
     tooSlow: 80,         // milliseconds per look at which tracking gives up and the button takes over
   };
 
@@ -197,12 +198,12 @@
     grime(g, .72); return c;
   }
 
-  // Where the arm lies on the inside, in the shield's units: elbow, wrist, the middle of the fist, and the arm's angle
-  const ARM = { t: .47, fist: [.2, .03] }, along = (d, up = 0) => [ARM.fist[0] + Math.cos(ARM.t) * d - Math.sin(ARM.t) * up, ARM.fist[1] + Math.sin(ARM.t) * d + Math.cos(ARM.t) * up];
+  // Where the arm lies on the inside, in the shield's units: its angle, the middle of the fist, and its size
+  const ARM = { t: .47, size: .74, fist: [.2, .1] }, along = (d, up = 0) => [ARM.fist[0] + Math.cos(ARM.t) * d - Math.sin(ARM.t) * up, ARM.fist[1] + Math.sin(ARM.t) * d + Math.cos(ARM.t) * up];
   // The inside: bare oak, a stitched leather pad for the arm, and the shadows the arm and straps throw. Drawn once.
   function paintInside() {
     const c = canvasFor(), g = c.getContext('2d'), r = rng(23); paintBoards(g, r, 6, .86);
-    const k = PIC.w / (PIC.x1 - PIC.x0); g.save(); g.translate(px(ARM.fist[0]), py(ARM.fist[1])); g.rotate(-ARM.t);
+    const k = PIC.w / (PIC.x1 - PIC.x0) * ARM.size; g.save(); g.translate(px(ARM.fist[0]), py(ARM.fist[1])); g.rotate(-ARM.t);
     const box = (x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
     const X = -.86 * k, Y = -.36 * k, W = 1.2 * k, H = .72 * k;
     g.save(); g.shadowColor = '#000c'; g.shadowBlur = 22; g.shadowOffsetX = -5; g.shadowOffsetY = 9; g.fillStyle = '#53301a'; box(X, Y, W, H, 46); g.fill(); g.restore();
@@ -303,8 +304,9 @@
 
     // oak battens across the boards
     for (const y of [.37, -.6]) { const w = halfWidth(y) - .07, p = []; for (let i = 0; i <= 8; i++) { const x = (i / 4 - 1) * w; p.push(V(x, y, bend(x) + .025)); } tube(p, V(0, 1, 0), round(.055, .034, .03), 0x7a4c28, 2, 20, .45); for (const x of [-.8, -.4, 0, .4, .8]) tube([V(x * w, y, bend(x * w) + .045), V(x * w, y, bend(x * w) + .075)], V(1, 0, 0), t => [.02 - t * .006, .02 - t * .006], BRASS, 3, 2); }
+    const arm = pos.length;
     // forearm, from the elbow outside the shield to the wrist
-    tube([A(-1.75, -.12, .92), A(-1.2, -.05, .52), A(-.75, 0, .25), A(-.5, 0, .17)], across, t => [.265 - .06 * t, .235 - .06 * t], CLOTH, 1, 40);
+    tube([A(-2.7, -.25, 1.55), A(-1.75, -.12, .92), A(-1.2, -.05, .52), A(-.75, 0, .25), A(-.5, 0, .17)], across, t => [.29 - .085 * t, .26 - .085 * t], CLOTH, 1, 56);
     // glove: flared cuff, back of the hand, grip, four fingers closed around it, thumb over them
     tube([A(-.62, 0, .21), A(-.45, 0, .16), A(-.28, 0, .145)], across, t => [.232 - .062 * Math.sqrt(t), .205 - .062 * Math.sqrt(t)], GLOVE, 0, 12); tube([A(-.635, 0, .215), A(-.605, 0, .205)], across, flat(.243, .215), DARK, 0, 3);
     tube([A(-.34, 0, .14), A(-.18, 0, .13), A(-.02, .0, .1), A(.1, 0, .07)], across, t => [.155 + .075 * Math.sin(t * 2.2), .135 - .04 * t], GLOVE, 0, 14);
@@ -316,6 +318,7 @@
       const x = along(d)[0], floor = bend(clamp(x, -.8, .8)); tube([A(d, -h - .1, floor + .01), A(d, -h, floor + .05), A(d, -h * .86, z * .62), A(d, 0, z + .02), A(d, h * .86, z * .62), A(d, h, floor + .05), A(d, h + .1, floor + .01)], lengthways, flat(w, .017), STRAP, 0, 40, .4);
       const c = u => A(d + u[0] * w * 1.35, .02 + u[1] * .075, z + .045), ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; ring.forEach((u, i) => tube([c(u), c(ring[(i + 1) % 4])], V(0, 0, 1), flat(.014, .014), BRASS, 3, 2)); tube([A(d, -.06, z + .05), A(d, .1, z + .062)], lengthways, flat(.011, .011), BRASS, 3, 2);
     }
+    for (let i = arm; i < pos.length; i += 3) { pos[i] = ARM.fist[0] + (pos[i] - ARM.fist[0]) * ARM.size; pos[i + 1] = ARM.fist[1] + (pos[i + 1] - ARM.fist[1]) * ARM.size; pos[i + 2] = (pos[i + 2] + .12) * ARM.size - .12; }
     const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', pos], ['tint', tint], ['mark', mark]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); g.setIndex(index); g.computeVertexNormals(); return g;
   }
 
@@ -414,7 +417,7 @@
       const lm = hand.lm, w = hand.world, vw = video.videoWidth, vh = video.videoHeight, s = Math.max(innerWidth / vw, innerHeight / vh);
       const depth = clamp(RULES.palm * innerHeight / (2 * Math.tan(fov() * Math.PI / 360) * hand.palm * s), .46, .85), halfH = Math.tan(fov() * Math.PI / 360) * depth, halfW = halfH * innerWidth / innerHeight;
       place((lm[0].x + lm[5].x + lm[9].x + lm[17].x) / 4, (lm[0].y + lm[5].y + lm[9].y + lm[17].y) / 4, depth, goal.p);
-      goal.p.x = clamp(goal.p.x, -halfW * .5, halfW * .5); goal.p.y = clamp(goal.p.y, -halfH * .5, halfH * .12);   // a close hand can be centred outside the screen
+      goal.p.x = clamp(goal.p.x, -halfW * .5, halfW * .5); goal.p.y = clamp(goal.p.y, -halfH * .75, halfH * .16 - TOP * RULES.radius);   // a close hand can be centred outside the screen
       // Tilt with the palm, but never far from upright and facing the player, so the name and health stay readable.
       const at = i => V(w[i].x, -w[i].y, -w[i].z), wrist = at(0), n = at(5).sub(wrist).cross(at(17).sub(wrist)).normalize(); if (n.z < 0) n.negate();
       n.multiplyScalar(.45).add(V(0, 0, 1)).normalize();
@@ -439,7 +442,9 @@
     function drawRival(dt) {
       const v = rival; if (!v) return; v.age += dt; v.open = clamp(v.open + (v.want && v.age < .4 ? dt / .2 : -dt / .25), 0, 1);
       const g = v.model.group, u = v.model.u; g.visible = v.open > 0 && !!video.videoWidth; if (!g.visible) return;
-      const depth = 3, x = v.box.x + v.box.w * .7, y = v.box.y + v.box.h * .4; place(x, y, depth, a); place(x, y + v.box.h * .2, depth, b); const size = Math.max(.05, a.distanceTo(b) * 1.25);   // two units tall: half of the person
+      // A body cut off by the bottom of the picture is taller than its box: same estimate as the friend match uses
+      const B = RULES.body, cut = v.box.y + v.box.h >= .99, tall = cut ? Math.max(v.box.h, v.box.w * 2.6 * video.videoWidth / video.videoHeight) : v.box.h, unit = (B.bottom - B.top) / (TOP - TIP);
+      const depth = 3, x = v.box.x + v.box.w / 2 + B.side * tall * video.videoHeight / video.videoWidth, y = v.box.y + tall * (B.top + TOP * unit); place(x, y, depth, a); place(x, y + tall * unit, depth, b); const size = Math.max(.05, a.distanceTo(b));
       if (v.fresh) { v.at.copy(a); v.size = size; v.fresh = false; } else { const k = 1 - Math.exp(-dt * 14); v.at.lerp(a, k); v.size += (size - v.size) * k; }
       g.position.copy(v.at); camera.localToWorld(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(v.size);
       u.t.value = clock; u.open.value = v.open; u.energy.value = v.energy; u.flash.value = Math.max(0, u.flash.value - dt * 5); v.model.label(v.name, v.hp);
@@ -486,7 +491,7 @@ if (running && marker && !everSeen && !held) {
         open = clamp(open + (up ? dt / .28 : -dt / .16), 0, 1);
 
         if (held && !hand.up) {   // no camera: a steady left-hand hold, bobbing a little, inside any screen shape
-          const half = Math.tan(fov() * Math.PI / 360) * .55; goal.p.set(-Math.min(.13, half * camera.aspect * .42), -.145 + Math.sin(clock * 1.7) * .004, -.55); goal.q.setFromAxisAngle(Y, .16);
+          const half = Math.tan(fov() * Math.PI / 360) * .55; goal.p.set(-Math.min(.16, half * camera.aspect * .3), .01 - TOP * RULES.radius + Math.sin(clock * 1.7) * .004, -.55); goal.q.setFromAxisAngle(Y, .16);
         }
         if (open === 0 || !pose.set) { pose.p.copy(goal.p); pose.q.copy(goal.q); pose.set = up; } else { pose.p.lerp(goal.p, 1 - Math.exp(-dt * 20)); pose.q.slerp(goal.q, 1 - Math.exp(-dt * 12)); }
 
