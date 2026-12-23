@@ -9,6 +9,8 @@ Phone-versus-phone laser tag for the Lightwars page. Plain ES modules, no build 
     mountLobby(div, pvp, { onPlay, onClose });      // hides itself while a match runs
     pvp.fire('pulse', { aimed });                   // on FIRE, after the ammo check
 
+Weapon ids, also in `pvp.weaponIds`: `pulse`, `mg`, `scatter`, `rail`, `rocket`, `grenade`, `flash`. The hand shield is read from `window.LWShield`, or pass `getShield: () => ({state, busy, setHands})`.
+
 Import both only when the player opens PvP: the detector files are about 18 MB. Call `pvp.prepare()` when the lobby opens.
 Camera: ask for `facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }`. Resolution sets the range.
 The crosshair must sit on the centre of the camera picture (`object-fit: cover`, centred).
@@ -22,13 +24,19 @@ Host only: `start()`, `rematch()`, `kick(id)`. `pvp.state` has mode, phase (`lob
 | Event | Data |
 |---|---|
 | `state`, `lobby` | the whole state, at least once a second |
-| `aim` | `{id, person}`: who is under the crosshair, for colouring the sight |
+| `aim` | `{id, person, box}`: who is under the crosshair, on every look while someone is there and once when they leave. Also `pvp.state.aim` |
 | `matchStart`, `matchEnd` | end: `{reason, winners}`, more than one winner is a draw |
-| `damaged` | `{id, by, weapon, raw, blocked, damage, health, mine, byMe}`. When `mine`, call `LWShield.absorb(raw)` if `blocked` |
-| `hitConfirmed` | same data, only for hits this phone made |
+| `damaged` | `{id, by, weapon, hits, raw, blocked, damage, health, mine, byMe}`. When `mine`, call `LWShield.absorb(raw)` if `blocked` |
+| | On the shooter's phone `damaged` and `hitConfirmed` also carry `box`, where the target was |
+| `hitConfirmed` | same data (`hits` is above 1 for bundled `mg` rounds), only for hits this phone made |
+| `healed` | `{id, amount, health, mine}` after `pvp.heal(35)`. One per 15 s, and one can be saved up; refused at full health |
 | `eliminated`, `respawn`, `blinded` | `{id, by, mine, ...}`; `blinded` with `mine` is the 2 s whiteout |
-| `shotRefused` | `{reason}`: `friendly`, `target_out`, `shielded`, `too_fast` and so on |
+| `rush` | `{id, mine}`: player `id` is charging, at most once per 12 s for the room. Play the war cry on it. Seen by the runner's own accelerometer (needs motion permission) or by an opponent's camera |
+| `shotRefused` | `{reason}`: `friendly`, `shield_up`, `target_out`, `shielded`, `too_fast` and so on |
 | `connection`, `error` | `{ok}`, `{code}` |
+
+Every `box` is `{x, y, w, h}` from 0 to 1 of the camera picture itself, before `object-fit: cover` crops it, or null.
+Players in the state carry `guardUp` and `guardEnergy` (0 to 1) for the hand shield. `fire()` is refused while it is up.
 
 ## How a hit is decided
 A person detector looks at the picture around the crosshair. With two players, any person counts as the opponent, so
@@ -39,3 +47,10 @@ cyan, blue, pink) and the phone matches the colour. The host's phone checks ever
 PeerJS introduces the phones through its public server, then they talk directly. If the host leaves, the match ends.
 
 Third-party files in vendor/: MediaPipe Tasks Vision 1.5.0 and EfficientDet-Lite0 (Apache 2.0), PeerJS 1.5.5 (MIT).
+
+## Cover walls and landmines
+Rules are in cover.js and run on the host. Pass `getHeading: () => ({yaw, north})` to `create`: which way the phone points, in radians clockwise, and whether that is measured from north.
+Calls: `placeWall()`, `dropWall()`, `joinWall(id)`, `layMine()`, `walkedAway()`. A refusal arrives as `shotRefused` (`no_heading`, `no_walls`, `no_mines`, `wall_there`, `too_far`, `no_wall_here`).
+Events: `wall`, `wallShared`, `wallHit` `{id, by, target, own, hp}`, `wallDown` `{why: broken|time|left|taken}`, `mine`, `mineBlast`, `minesBack`, and `cover` `{id, wall: {hp, off} | null}`: the player you look at is behind a wall.
+Players in the state gain `wallsLeft`, `minesLeft`, `walls`, `mines`.
+The host learns the turn between two phones when both see each other within 0.8 s. Until then it uses the compass, with a wider wall. With neither, the shot goes through.
