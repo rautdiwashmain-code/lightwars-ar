@@ -237,16 +237,6 @@
     g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `800 ${h * .9 | 0}px ${font}`; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#000c'; g.fillStyle = '#fff'; const t = 'HP ' + Math.max(0, Math.ceil(hp * 5)); g.strokeText(t, W / 2, y + h * .55); g.fillText(t, W / 2, y + h * .55);
   }
 
-  // The small plate inside, for the player: only their health
-  function drawTag(c, hp) {
-    const g = c.getContext('2d'), W = c.width, H = c.height, k = clamp(hp / 100, 0, 1), font = '"Saira Extra Condensed","Arial Narrow",Impact,sans-serif';
-    const s = g.createLinearGradient(0, 0, W, H); s.addColorStop(0, '#6d5a35'); s.addColorStop(.45, '#a88c54'); s.addColorStop(1, '#57452a'); g.fillStyle = s; g.fillRect(0, 0, W, H);
-    g.strokeStyle = '#2b1f0e'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10); g.strokeStyle = '#e2c98a'; g.lineWidth = 3; g.strokeRect(12, 12, W - 24, H - 24);
-    for (const x of [38, W - 38]) { g.fillStyle = '#2b1f0e'; g.beginPath(); g.arc(x, H / 2 + 3, 16, 0, 7); g.fill(); g.fillStyle = '#e9d6a2'; g.beginPath(); g.arc(x, H / 2, 13, 0, 7); g.fill(); }
-    const x = 72, y = 40, w = W - 144, h = H - 80; g.fillStyle = '#0a0805'; g.fillRect(x, y, w, h); g.fillStyle = hp <= 30 ? '#e01f3d' : '#2f9e44'; g.fillRect(x + 6, y + 6, (w - 12) * k, h - 12);
-    g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `800 ${h * .9 | 0}px ${font}`; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#000c'; g.fillStyle = '#fff'; const t = 'HP ' + Math.max(0, Math.ceil(hp)); g.strokeText(t, W / 2, y + h * .55); g.fillText(t, W / 2, y + h * .55);
-  }
-
   const LIGHT = `vec3 light(vec3 m, float gloss){ float d = .5 + .5 * max(0., dot(m, normalize(vec3(.3, .8, .55)))) + .12 * max(0., dot(m, normalize(vec3(-.7, -.1, .5)))); float s = pow(max(0., dot(m, normalize(vec3(.2, .55, .8)))), 30.) * gloss; return vec3(d, s, 0.); }`;
   // Everything thins out close to the crosshair, so a raised shield never quite hides what is coming.
   const PEEK = `uniform vec3 sight; float peek(){ return sight.z <= 0. ? 1. : mix(.42, 1., smoothstep(sight.z * .7, sight.z * 1.3, distance(gl_FragCoord.xy, sight.xy))); }`;
@@ -365,7 +355,7 @@
     let shown = '';
     return {
       group, body, u,
-      label(name, hp) { const key = name + '|' + Math.ceil(hp); if (key === shown) return; shown = key; mine ? drawTag(canvas, hp) : drawPlate(canvas, name, hp); plate.needsUpdate = true; },
+      label(name, hp) { const key = name + '|' + Math.ceil(hp * 5); if (key === shown) return; shown = key; mine ? drawTag(canvas, hp) : drawPlate(canvas, name, hp); plate.needsUpdate = true; },
       relabel() { shown = ''; },
       free() { for (const m of meshes) { m.geometry.dispose(); m.material.dispose(); } face.dispose(); plate.dispose(); },
     };
