@@ -1,6 +1,6 @@
 // Ready-made lobby screen: name, host or join by code, colours, teams, start, results.
 // mountLobby(element, pvp, {onPlay, onClose}) returns an unmount function. All player text is set as text, never HTML.
-import { COLOURS, MODES } from './pvp.js?v=26';
+import { COLOURS, MODES } from './pvp.js?v=27';
 
 const SAY = {
   room_not_found: 'No room with that code. Check it with the host.', room_full: 'That room is full.',
@@ -12,7 +12,7 @@ const SAY = {
 };
 const TEAM = { sun: 'Sun', moon: 'Moon' };
 const CSS = `
-.lwl{--ink:#f1f4fa;--lime:#9cbcff;--bg:#15213a;--panel:#1f3052;--line:#ffffff2b;--cut:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);color:var(--ink);background:var(--bg);font:16px/1.45 Saira,system-ui,sans-serif;box-sizing:border-box;min-height:100%;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px;overflow-y:auto}
+.lwl{--ink:#f1f4fa;--lime:#9cbcff;--bg:#15213a;--panel:#1f3052;--line:#ffffff2b;--cut:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);color:var(--ink);background:var(--bg);font:16px/1.45 Saira,system-ui,sans-serif;box-sizing:border-box;min-height:100%;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
 .lwl *{box-sizing:border-box;min-width:0}.lwl h2{font:800 40px/1 'Saira Extra Condensed',Impact,sans-serif;margin:0;letter-spacing:.02em}
 .lwl p{margin:0}.lwl button,.lwl input{font:inherit;min-height:48px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:inherit;padding:0 16px}
 .lwl button{cursor:pointer;touch-action:manipulation}.lwl button:focus-visible,.lwl input:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -23,7 +23,7 @@ const CSS = `
 .lwl .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}.lwl .card{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:10px 12px 12px;background:var(--panel);border:0;border-bottom:4px solid var(--c,#9cbcff);min-height:148px}.lwl .card svg{width:100%;height:62px;color:#fff;margin:auto 0}.lwl .card b{flex:none;font-size:18px;line-height:1.2}.lwl .card small{font-size:13px;color:#c3cde0}.lwl .card .host{align-self:flex-start;font-size:12px;font-weight:700;letter-spacing:.08em;background:#fff;color:#15213a;padding:1px 7px}.lwl .card button{min-height:44px;margin-top:4px;background:var(--bg)}.lwl .card.free{border:1.5px dashed var(--line);background:none;justify-content:center;text-align:center;color:#c3cde0}
 .lwl .podium{display:flex;align-items:flex-end;justify-content:center;gap:6px;max-width:440px;width:100%;margin:6px auto 0}.lwl .podium>div{flex:1;text-align:center;display:grid;gap:6px;justify-items:center}.lwl .podium svg{width:min(100%,104px);height:44px}.lwl .podium b{overflow-wrap:anywhere;line-height:1.15}.lwl .podium .me{font-size:12px;font-weight:700;letter-spacing:.08em;background:#fff;color:#15213a;padding:1px 7px}.lwl .podium i{font:800 54px/1 'Saira Extra Condensed',Impact,sans-serif;display:block;width:100%;background:var(--panel);padding-top:10px;height:var(--h)}.lwl .podium .first i{background:#2c5df0}
 .lwl .dot{width:28px;height:28px;border-radius:50%;flex:none}.lwl .sw{flex:none;width:48px;padding:0;border-radius:50%}.lwl .wrap{display:flex;flex-wrap:wrap;gap:10px}.lwl .sw:disabled{opacity:.2}
-.lwl .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lwl .rank{color:var(--lime);white-space:nowrap}.lwl .err{color:#ff9dac;min-height:1.45em}.lwl .out{opacity:.5}`;
+.lwl .start{position:sticky;bottom:0;z-index:1;flex:none}.lwl .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lwl .rank{color:var(--lime);white-space:nowrap}.lwl .err{color:#ff9dac;min-height:1.45em}.lwl .out{opacity:.5}`;
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -118,7 +118,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
         disabled: s.players.some((p) => p.colour === c && p.id !== s.me), onclick: () => pvp.setColour(c),
       }))),
       el('p', { textContent: 'Play in a clear, open space. Watch where you are walking, and keep other people out of the arena.' }),
-      s.isHost ? el('button', { className: 'go', disabled: !!s.blocker, textContent: s.blocker ? SAY[s.blocker] : 'Start match', onclick: () => pvp.start() })
+      s.isHost ? el('button', { className: 'go start', disabled: !!s.blocker, textContent: s.blocker ? SAY[s.blocker] : 'Start match', onclick: () => pvp.start() })
         : el('p', { textContent: 'The host starts the match.' }),
       err, el('button', { textContent: 'Leave room', onclick: async () => { await pvp.leave(); draw(); } }),
     ];

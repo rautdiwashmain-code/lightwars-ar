@@ -184,11 +184,12 @@ html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lo
 #mine{position:absolute!important;left:96px;bottom:8px}#mark{position:absolute!important;left:96px;bottom:66px}
 #reload{right:calc(var(--r) + 51px);bottom:calc(var(--b) + 102px)}#slots{left:auto;right:calc(var(--r) + 134px);bottom:calc(var(--b) + 62px);display:flex;gap:5px}#slots button{width:50px;flex:none;height:38px;display:grid}#slots svg{width:42px}
 #rmed{left:calc(var(--l) + 32px)!important;top:calc(var(--t) + 84px)!important;bottom:auto!important}#camera,#mic{right:calc(var(--r) + 34px)!important;top:calc(var(--t) + 86px)!important}#talk{right:calc(var(--r) + 96px);top:calc(var(--t) + 114px)}
-#map{top:var(--t)!important;left:auto;right:calc(var(--r) + 88px);bottom:auto;width:80px;height:90px}#dodge{height:36px}#msg{left:22%;right:22%;top:calc(var(--t) + 60px);text-align:center;padding:0}#msg b{font-size:36px}#hint{top:auto!important;bottom:calc(var(--b) + 156px);padding:0 24%}#buff{top:auto;bottom:calc(var(--b) + 136px)}#tagcard{top:40%;width:min(46vw,400px)}}
+#map{top:var(--t)!important;left:auto;right:calc(var(--r) + 88px);bottom:auto;width:80px;height:90px}#dodge{height:36px}#msg{left:22%;right:22%;top:calc(var(--t) + 60px);text-align:center;padding:0}#msg b{font-size:36px}#hint{top:auto!important;bottom:calc(var(--b) + 106px);padding:0 24%}#buff{top:auto;bottom:calc(var(--b) + 136px)}#tagcard{top:40%;width:min(46vw,400px)}}
 @media(max-height:350px){:root{--rb:44px}#fire{width:84px;height:84px}#aim{width:76px;height:76px}#reload{bottom:calc(var(--b) + 92px)}}
 @media(max-height:350px){#alive{font-size:11px;gap:8px;transform:translateX(-24px)}}
 @media(max-width:350px){#wave{font-size:12px;padding:7px 10px;max-width:34vw}}
 @media(max-height:480px){#boss{left:30%!important;right:34%!important}#lwx-aim{top:auto!important;bottom:calc(var(--b) + 112px)!important}}
+@media(max-height:480px){#dodge{position:fixed!important;left:calc(var(--l) + 126px);bottom:calc(var(--b) + 68px);width:auto!important;padding:0 14px}}
 </style>
 </head>
 <body>
@@ -260,19 +261,19 @@ html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lo
   <button id="again" class="big">Play again</button><button id="camera3" class="line" hidden>Play again with camera</button><button id="home" class="line">Quit to title</button></div></section>
 
 <!-- Optional parts: the game falls back to simple built-in sounds and shapes if a file is missing -->
-<script src="audio/lightwars-audio.js?v=26"></script>
-<script src="audio/lw-mysong.js?v=26"></script>
-<script src="audio/lw-songshare.js?v=26"></script>
-<script src="shield/lw-shield.js?v=26"></script>
-<script src="map/lw-map.js?v=26"></script>
-<script src="voice/lw-voice.js?v=26"></script>
-<script src="controls/lw-controls.js?v=26"></script>
-<script src="cover/lw-cover.js?v=26"></script>
-<script src="visuals/lw-visuals.global.js?v=26"></script>
-<script src="visuals/lw-bombs.js?v=26"></script>
+<script src="audio/lightwars-audio.js?v=27"></script>
+<script src="audio/lw-mysong.js?v=27"></script>
+<script src="audio/lw-songshare.js?v=27"></script>
+<script src="shield/lw-shield.js?v=27"></script>
+<script src="map/lw-map.js?v=27"></script>
+<script src="voice/lw-voice.js?v=27"></script>
+<script src="controls/lw-controls.js?v=27"></script>
+<script src="cover/lw-cover.js?v=27"></script>
+<script src="visuals/lw-visuals.global.js?v=27"></script>
+<script src="visuals/lw-bombs.js?v=27"></script>
 <script type="module">
-import { MED, walkDetector } from './pvp/med.js?v=26';
-import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=26';
+import { MED, walkDetector } from './pvp/med.js?v=27';
+import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=27';
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
   colors: { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f, night: 0x0b110f, power: 0x59d8ff },
@@ -284,6 +285,10 @@ const CONFIG = {
     // found or earned: gone once the last round is fired
     scatter: { name: 'Scatter gun', model: 'scatter', damage: 40, rate: 1.4, mag: 4, reserve: 8, most: 8, crate: 4, reload: 2.5, loot: true, aimDamage: 1, aimRate: 1, kick: 0, width: .03, assist: .05, falloff: 6 },
     rail: { name: 'Rail gun', model: 'rail', damage: 60, rate: .8, mag: 3, reserve: 3, most: 3, crate: 1, reload: 3, loot: true, aimDamage: 1, aimRate: 1, zoom: [4, 8], kick: 0, width: .045 },
+    deagle: { name: 'Desert Eagle', model: 'deagle', real: true, damage: 34, rate: 2.2, mag: 7, reserve: 14, most: 21, crate: 7, reload: 2, loot: true, aimDamage: 1, aimRate: 1, zoom: [1.5, 2], kick: .02, width: .02 },
+    ar15: { name: 'AR-15', model: 'ar15', real: true, damage: 11, rate: 9, mag: 30, reserve: 60, most: 90, crate: 30, reload: 2.2, loot: true, aimDamage: 1, aimRate: 1, zoom: [2, 4], kick: .012, width: .012 },
+    ak47: { name: 'AK-47', model: 'ak47', real: true, damage: 15, rate: 7, mag: 30, reserve: 60, most: 90, crate: 30, reload: 2.5, loot: true, aimDamage: 1, aimRate: 1, zoom: [1.5, 2], kick: .024, width: .014 },
+    scar: { name: 'SCAR', model: 'scar', real: true, damage: 19, rate: 6, mag: 20, reserve: 40, most: 60, crate: 20, reload: 2.4, loot: true, aimDamage: 1, aimRate: 1, zoom: [2, 6], kick: .016, width: .015 },
     // melee: reach in metres, one slash per tap or while held
     khukuri: { name: 'Khukuri', model: 'khukuri', melee: true, damage: 50, rate: 1.6, reach: 3, cone: .8 },
   },
@@ -337,7 +342,7 @@ addEventListener('resize', resize); resize();
 
 /* The finished models and effects, when their file is loaded */
 let vis = null; try { vis = window.LWVisuals?.createVisuals(THREE, { scene, camera, quality: (navigator.hardwareConcurrency || 4) < 4 ? 'low' : 'high' }) ?? null; vis?.preload(); } catch (e) { console.warn('Visuals not used', e); vis = null; }
-const gunRig = new THREE.Group(); let gun = null; scene.add(camera); camera.add(gunRig); gunRig.visible = false; const guns = {};
+const gunRig = new THREE.Group(); let gun = null; const gunHold = new THREE.Group(); scene.add(camera); camera.add(gunHold); gunHold.add(gunRig); vis?.loadHands?.(); gunRig.visible = false; const guns = {};
 if (vis) for (const id in CONFIG.guns) { if (CONFIG.guns[id].melee) { const m = vis.melee?.(CONFIG.guns[id].model); if (m) { guns[id] = m; m.object3d.visible = false; gunRig.add(m.object3d); } continue; } const has = vis.types?.blaster.includes(CONFIG.guns[id].model); guns[id] = vis.blaster(has ? CONFIG.guns[id].model : id === 'mg' ? 'scatter' : 'pulse'); guns[id].object3d.visible = false; gunRig.add(guns[id].object3d); }
 /* Four slots: blaster, machine gun, a gun found as loot, and the khukuri. Tap a slot to switch. */
 const slots = ['pulse', 'mg', null, 'khukuri'], canUse = id => id && (!CONFIG.guns[id].melee || !vis || guns[id]) && (S.mode !== 'pvp' || (pvp?.weaponIds || ['pulse']).includes(id));
@@ -345,11 +350,11 @@ const slots = ['pulse', 'mg', null, 'khukuri'], canUse = id => id && (!CONFIG.gu
 const has = id => S.ammo?.[id], loaded = id => CONFIG.guns[id].melee || has(id)?.mag > 0, left = id => (has(id)?.mag || 0) + (has(id)?.reserve || 0);
 const fillGun = id => { const G = CONFIG.guns[id]; S.ammo[id] = { mag: G.mag, reserve: G.reserve }; };
 /* The shop mode can hand out exactly what was bought: setLoadout({ pulse: { mag, reserve }, ... }). Guns left out are not available. */
-function setLoadout(kit) { S.ammo = {}; for (const id in kit) S.ammo[id] = { ...kit[id] }; slots[0] = kit.pulse ? 'pulse' : null; slots[1] = kit.mg ? 'mg' : null; slots[2] = ['rail', 'scatter'].find(id => kit[id]) || null; S.reload = 0; useGun(slots.find(x => x)); }
+function setLoadout(kit) { S.ammo = {}; for (const id in kit) S.ammo[id] = { ...kit[id] }; slots[0] = kit.pulse ? 'pulse' : null; slots[1] = kit.mg ? 'mg' : null; slots[2] = ['rail', 'scar', 'ak47', 'ar15', 'deagle', 'scatter'].find(id => kit[id]) || null; S.reload = 0; useGun(slots.find(x => x)); }
 function addAmmo() { for (const id of slots) { const G = CONFIG.guns[id], a = has(id); if (a) a.reserve = Math.min(G.most, a.reserve + G.crate); } }
 function startReload(asked) {
   const G = CONFIG.guns[S.gun], a = has(S.gun); if (S.reload > 0 || !a || a.mag >= G.mag) return; if (!a.reserve) { if (asked || !a.mag) { snd.no(); tell('Out of ammo. Find a crate, switch guns or use the khukuri', true); } return; }
-  S.reload = 1; snd.fx('reload', null, () => snd.play('square', 420, 200, .1, .15)); tell(stream ? 'Reloading. Point at a lamp or a bright wall to go faster' : 'Reloading. Aim at a lit pillar to go faster');
+  S.reload = 1; snd.fx(G.real ? S.gun + '_reload' : 'reload', null, () => snd.play('square', 420, 200, .1, .15)); tell(stream ? 'Reloading. Point at a lamp or a bright wall to go faster' : 'Reloading. Aim at a lit pillar to go faster');
 }
 function tickReload(dt) {
   if (!(S.reload > 0)) return; S.reload -= dt * (1 + S.lamp * CONFIG.player.lampReload) / CONFIG.guns[S.gun].reload; if (S.reload > 0) return;
@@ -361,7 +366,7 @@ function pickSlot(i) {
   S.slash = 0; useGun(id); if (S.aiming) scope.open(); S.cool = Math.max(S.cool, .3); gunRig.position.y -= .2; gunRig.rotation.set(-.7, 0, .35); buzz(15); snd.fx(id === 'khukuri' ? 'khukuri_draw' : 'weapon_swap', null, () => snd.play('square', 300, 160, .08, .15)); note(CONFIG.guns[id].name);
 }
 const swapGun = () => { let i = slots.indexOf(S.gun); do i = (i + 1) % 4; while (!canUse(slots[i])); pickSlot(i); };
-function lootGun(id) { slots[2] = id; fillGun(id); if (S.gun === 'scatter' || S.gun === 'rail') useGun(id); else pickSlot(2); }
+function lootGun(id) { slots[2] = id; fillGun(id); if (CONFIG.guns[S.gun].loot) useGun(id); else pickSlot(2); }
 /* Earned, so it goes into the slot without pulling the gun out of your hands. */
 function unlock(why) {
   if (extras?.locked()) return;
@@ -371,6 +376,7 @@ function unlock(why) {
 }
 function resetGuns() { S.streak = 0; S.led = false; S.ammo = {}; fillGun('pulse'); fillGun('mg'); slots[0] = 'pulse'; slots[1] = 'mg'; slots[2] = null; S.lastGun = 'pulse'; useGun('pulse'); }
 const GUN_ART = {
+  deagle: 'M35.6 25.5L35.1 25.2L35.2 24.2L33.7 17.4L32.0 17.9L26.8 17.4L25.6 16.2L25.2 13.0L17.2 13.0L14.1 11.3L13.5 8.6L11.2 8.4L11.0 5.3L11.2 4.2L12.0 3.8L12.0 2.5L12.6 2.5L13.6 3.8L14.1 3.8L14.1 3.4L14.6 3.4L14.7 3.8L15.2 3.4L15.7 3.4L15.7 3.8L16.2 3.8L16.2 3.4L16.8 3.8L17.2 3.8L17.3 3.4L17.7 3.4L17.8 3.8L18.3 3.4L18.8 3.4L18.9 3.8L19.4 3.4L19.9 3.8L20.3 3.8L20.4 3.4L20.8 3.4L20.9 3.8L21.4 3.4L21.9 3.4L22.0 3.8L22.5 3.4L22.9 3.4L23.0 3.8L23.4 3.8L23.5 3.4L24.0 3.8L24.5 3.4L25.0 3.4L25.1 3.8L26.0 3.4L26.1 3.8L28.4 4.0L28.7 7.4L29.0 4.2L44.8 4.5L45.0 5.1L43.9 6.1L43.5 6.0L43.3 8.6L44.9 10.4L43.2 11.7L39.0 12.6L38.9 16.5L40.9 23.3L41.6 23.4L41.6 24.4zM43.0 4.1L42.2 4.0L42.2 2.7L43.1 2.8zM32.4 17.0L33.1 15.8L32.5 12.9L31.0 13.0L30.7 14.6L29.6 16.2L29.1 16.0L29.8 14.2L29.6 13.0L26.3 13.0L26.4 15.4L27.1 16.4z', ar15: 'M41.8 7.9L27.5 7.6L31.7 7.6L31.4 4.9L34.8 4.9L34.9 7.1L34.5 7.6L41.7 7.4zM27.0 10.5L12.1 10.4L12.0 9.6L2.1 9.8L2.0 8.7L12.0 8.6L12.2 7.4L26.4 7.4L27.1 7.9zM29.1 23.1L25.6 21.9L26.8 19.6L27.5 16.5L27.3 8.1L53.7 8.2L54.0 16.0L51.7 15.6L50.0 12.9L47.6 10.8L45.8 10.5L45.4 10.1L42.5 10.2L42.4 9.7L42.4 11.7L39.8 12.6L39.7 14.7L40.8 18.9L41.3 19.0L40.9 19.6L37.6 20.2L36.7 15.5L35.8 15.8L32.5 15.3L31.9 14.5L31.9 12.5L31.5 12.5L30.2 19.9zM35.9 15.2L36.3 14.6L36.0 12.8L35.2 12.7L34.3 14.8L34.0 14.6L34.3 12.7L32.4 12.9L32.8 14.9z', ak47: 'M23.4 22.6L21.2 19.7L23.2 17.9L24.6 15.4L25.3 11.7L26.0 11.6L25.7 9.0L25.4 10.7L16.9 10.4L16.6 10.7L16.4 9.5L2.2 9.6L2.0 8.4L5.6 8.5L6.2 5.4L6.8 5.5L7.4 8.5L13.5 8.5L13.7 7.1L14.7 6.8L23.3 6.8L23.6 7.8L24.5 6.7L27.5 6.5L27.6 5.7L27.7 7.2L27.1 7.3L27.3 8.9L27.8 8.9L27.9 7.3L39.9 7.3L40.3 9.1L45.8 9.2L54.0 10.2L53.2 16.4L42.5 12.1L40.2 11.4L37.9 11.8L37.8 14.1L39.4 18.9L35.9 19.5L35.5 19.3L34.8 14.9L30.5 14.7L30.0 13.9L30.0 11.8L29.2 11.8L28.9 13.0L28.8 12.2L28.3 15.7L27.1 18.5L25.4 20.8zM17.0 8.7L23.5 8.4L23.5 8.1L15.6 8.1L15.7 8.5L16.8 8.4zM16.3 10.0L4.8 9.8L16.3 9.7zM34.0 14.6L34.4 13.8L34.1 12.1L33.2 12.1L32.3 14.1L32.3 12.1L30.4 12.3L31.0 14.3z', scar: 'M29.4 22.6L25.5 21.6L26.6 16.5L25.7 11.8L14.7 12.1L13.9 11.7L13.9 11.2L2.2 11.3L2.0 9.9L12.1 10.0L12.2 9.7L10.7 9.7L10.6 9.1L12.2 9.1L12.2 9.6L12.6 8.9L13.7 8.9L13.9 9.9L14.1 8.4L14.4 8.6L29.0 8.4L29.2 8.6L29.1 7.8L29.8 7.7L29.9 5.4L32.5 5.4L32.7 7.7L34.2 7.7L34.5 8.6L41.2 8.4L41.2 8.9L42.4 9.3L43.4 9.2L43.9 8.4L49.7 8.3L50.7 9.3L52.4 9.5L53.0 10.4L53.1 9.8L53.6 9.9L54.0 16.0L53.4 18.0L52.9 18.0L53.0 17.4L49.4 17.4L47.8 14.8L45.8 13.1L41.3 12.0L41.0 13.3L39.2 13.8L39.0 15.3L40.3 20.3L40.7 20.4L40.8 20.9L37.0 21.6L36.1 16.9L35.2 17.2L31.8 16.7L31.3 16.2L31.0 13.9L30.7 15.6L30.3 16.0zM35.3 16.6L35.7 16.0L35.4 14.1L34.5 14.2L33.8 16.1L33.4 16.1L33.7 14.1L31.6 14.4L32.1 16.2z',
   pulse: 'M3 9h30l3 2h12v4H36l-2 3H20l-3 8H9l3-9H3z', mg: 'M2 8h8V5h16v3h6v-2h20v3H34v2h18v3H34v2h-6l2 8h-9l-2-7h-3l-2 5H6l2-6H2z',
   khukuri: 'M2 11l4-4 13 2 1-3 3 1-1 3c10 1 17 3 24 0 4-2 6-4 9-7-1 9-8 17-18 18-8 0-10-6-16-9l-2 3-3-1 1-3z',
   scatter: 'M2 9l10-2h38v4H34v2h14v3H20l-3 3h-5l-4 7H2l3-9z', rail: 'M2 10h8l2-4h12v3h30v2H26v2h28v2H24l-3 4h-4l-2 7H8l2-8H2z',
@@ -499,7 +505,7 @@ const snd = {
   // LWAudio's version when it is loaded and rendered, otherwise the simple one passed in
   fx(name, pos, simple, volume = 1) { if (!this.on) return; if (!window.LWAudio?.play(name, { pan: pos ? this.pan(pos) : 0, volume })) simple?.(); },
   pan(p) { return clamp(p.clone().sub(camera.position).applyQuaternion(camera.quaternion.clone().invert()).normalize().x, -1, 1); },
-  shot() { if (S.gun === 'scatter' || S.gun === 'rail') return this.fx(S.gun + '_shot', null, () => { this.play('noise', S.gun === 'rail' ? 6000 : 2600, 90, .4, .7); this.play('sine', S.gun === 'rail' ? 900 : 160, 40, .35, .5); }); if (S.gun === 'mg') return this.fx('mg_shot', null, () => this.play('noise', 2400, 300, .07, .3)); if (window.LWAudio?.names.play.includes(S.gun + '_shot')) return this.fx(S.gun + '_shot', null, () => this.play('noise', 3000, 200, .12, .5)); this.fx('fire', null, () => this.play('sawtooth', 1500, 240, .12, .16)); }, hit(p) { this.fx('hit', p, () => this.play('square', 520, 900, .05, .1, p)); },
+  shot() { if (CONFIG.guns[S.gun].real) { const [f, d] = { deagle: [1500, .3], ar15: [4200, .1], ak47: [2600, .13], scar: [2000, .15] }[S.gun] || [3000, .12]; return this.fx(S.gun + '_shot', null, () => { this.play('noise', f, 120, d, .5); this.play('sine', 190, 45, d, .4); }); } if (S.gun === 'scatter' || S.gun === 'rail') return this.fx(S.gun + '_shot', null, () => { this.play('noise', S.gun === 'rail' ? 6000 : 2600, 90, .4, .7); this.play('sine', S.gun === 'rail' ? 900 : 160, 40, .35, .5); }); if (S.gun === 'mg') return this.fx('mg_shot', null, () => this.play('noise', 2400, 300, .07, .3)); if (window.LWAudio?.names.play.includes(S.gun + '_shot')) return this.fx(S.gun + '_shot', null, () => this.play('noise', 3000, 200, .12, .5)); this.fx('fire', null, () => this.play('sawtooth', 1500, 240, .12, .16)); }, hit(p) { this.fx('hit', p, () => this.play('square', 520, 900, .05, .1, p)); },
   armor(p) { this.fx('hit_armor', p, () => this.play('square', 130, 110, .1, .15, p)); }, foe(p, boss) { this.fx(boss ? 'fire_boss' : 'fire_enemy', p, () => this.play('sawtooth', 420, 110, .25, .2, p)); },
   charge(p, boss) { const f = () => this.play('sine', 260, 980, .6, .14, p); boss ? this.fx('boss_charge', p, f) : f(); },
   boom(p, big, name = big ? 'explosion' : 'drone_die') { this.fx(name, p, () => { this.play('noise', big ? 2600 : 1800, 60, big ? .9 : .45, big ? .8 : .45, p); this.play('sine', 150, 34, big ? .7 : .35, .6, p); }); },
@@ -719,8 +725,9 @@ function kill(e) {
 const LOOT = {
   repair: { say: 'Med kit', w: 25, icon: 'M9 2h6v7h7v6h-7v7H9v-7H2V9h7z' }, ammo: { say: 'Ammo for every gun', w: 35, icon: 'M4 22V9l2-5 2 5v13zM10 22V9l2-5 2 5v13zM16 22V9l2-5 2 5v13z' },
   guard: { say: 'Shield repaired', w: 15, icon: 'M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4z' }, kit: { say: 'Rocket, grenade and flash bang', w: 18, icon: 'M12 1c4 3 5 7 5 11l3 4v4l-5-2H9l-5 2v-4l3-4c0-4 1-8 5-11z' },
-  scatter: { say: 'Scatter gun: 12 rounds', w: 12, gun: true, icon: '' },
-  air: { say: 'Supply drop: scatter gun, med kit, bombs and ammo', w: 0, icon: 'M12 1l3 8h8l-6.500 5 2.500 9-7-5.500L5 23l2.500-9L1 9h8z' },
+  scatter: { say: 'Scatter gun: 12 rounds', w: 3, gun: true, icon: '' }, deagle: { say: 'Desert Eagle: 21 rounds', w: 3, gun: true, icon: '' }, ar15: { say: 'AR-15: 90 rounds', w: 3, gun: true, icon: '' },
+  ak47: { say: 'AK-47: 90 rounds', w: 3, gun: true, icon: '' }, scar: { say: 'SCAR: 60 rounds', w: 1, gun: true, icon: '' },
+  air: { say: 'Supply drop: SCAR, med kit, bombs and ammo', w: 0, icon: 'M12 1l3 8h8l-6.500 5 2.500 9-7-5.500L5 23l2.500-9L1 9h8z' },
   double: { say: 'Double damage', w: 8, icon: 'M12 1l3 8h8l-6.500 5 2.500 9-7-5.500L5 23l2.500-9L1 9h8z' }, full: { say: 'Rare: every gun full', w: 6, icon: 'M12 0l2.500 7L21 3l-4 6.500 7 2.500-7 2.500 4 6.500-6.500-4L12 24l-2.500-7L3 21l4-6.500L0 12l7-2.500L3 3l6.500 4z' },
 };
 const lootTex = {}, crateGeo = new THREE.BoxGeometry(.34, .34, .34), crateEdge = new THREE.EdgesGeometry(crateGeo);
@@ -740,7 +747,9 @@ const dropBeamGeo = new THREE.CylinderGeometry(.05, .12, 6, 10, 1, true), dropBe
 function dressDrop(o) { const g = new THREE.Group(), top = new THREE.Mesh(chuteGeo, chuteMat), beam = new THREE.Mesh(dropBeamGeo, dropBeamMat); top.position.y = .74; beam.position.y = 3; g.add(top, new THREE.LineSegments(lineGeo, lineMat)); o.add(g, beam); o.userData.chute = g; }
 const layLoot = (it, more) => drop(polar(it.a, it.r, onFloor), it.kind, Infinity, { a: it.a, fall: it.kind === 'air' ? FALL : 0, ...more });
 const lyingLoot = () => S.orbs.filter(o => o.life > 0 && o.a != null);
-function placeLoot(kind) { for (const it of lootGroup(lyingLoot(), kind || pickKind())) layLoot(it); }
+// Which gun lies in a gun crate, and how often, in Solo and in friend battles
+const CRATE_GUNS = { scatter: 15, deagle: 6, ar15: 6, ak47: 6, scar: 2 };
+function placeLoot(kind) { kind ||= pickKind(); if (kind === 'scatter') kind = pickKind(Math.random, [], CRATE_GUNS); for (const it of lootGroup(lyingLoot(), kind, Math.random, CRATE_GUNS)) layLoot(it); }
 function dropSupplies() { if (S.orbs.some(o => o.kind === 'air')) return; placeLoot('air'); snd.fx('pickup', null, null, .5); note('Supply drop coming down. Look for the gold beam'); }
 /* Friend battles: the host's list is the truth. Crates that others took disappear here too. */
 function syncLoot(list) {
@@ -767,9 +776,9 @@ function take(b) {
 }
 function gain(kind, at) {
   const b = { kind }, K = S.kit; extras?.did('crate'); snd.up(); buzz(30); if (at) pop(at, C.power, 1.2); note(LOOT[kind].say);
-  if (kind === 'air') { takeMed(); lootGun('scatter'); addAmmo(); shield?.repair?.(); K.rocket = Math.min(5, K.rocket + 2); K.grenade = Math.min(5, K.grenade + 2); K.flash = Math.min(4, K.flash + 2); }
+  if (kind === 'air') { takeMed(); lootGun(canUse('scar') ? 'scar' : 'scatter'); addAmmo(); shield?.repair?.(); K.rocket = Math.min(5, K.rocket + 2); K.grenade = Math.min(5, K.grenade + 2); K.flash = Math.min(4, K.flash + 2); }
   if (b.kind === 'repair') takeMed();
-  if (LOOT[b.kind].gun) lootGun(b.kind);
+  if (LOOT[b.kind].gun) lootGun(canUse(b.kind) ? b.kind : 'scatter');
   if (b.kind === 'ammo') addAmmo(); if (b.kind === 'full') for (const id of slots) if (has(id)) { const G = CONFIG.guns[id]; S.ammo[id] = { mag: G.mag, reserve: G.most }; } if (b.kind === 'guard') shield?.repair?.();
   if (b.kind === 'double') S.dbl = 8;
   if (b.kind === 'kit') { K.rocket = Math.min(5, K.rocket + 1); K.grenade = Math.min(5, K.grenade + 1); K.flash = Math.min(4, K.flash + 1); }
@@ -791,10 +800,10 @@ function firstHit(dir) {
 /* One trigger pull, shared by Solo and friend battles: ammo, recoil, flash, tracer and sound. Returns the gun's numbers. */
 function pull(end) {
   const P = CONFIG.guns[S.gun]; S.cool += 1 / (P.rate * (S.aiming ? P.aimRate : 1)); const a = has(S.gun); a.mag--;
-  const from = muzzle(new V3()); gun?.fire(); vis?.fx.muzzle(from, laser.dir, { color: C.you, size: S.aiming ? .035 : S.gun === 'mg' ? .07 : P.loot ? .16 : .1 });
+  const from = muzzle(new V3()); gun?.fire(); vis?.fx.muzzle(from, laser.dir, { color: C.you, size: S.aiming ? .035 : S.gun === 'mg' ? .07 : P.real ? .09 : P.loot ? .16 : .1 });
   beam(from, end, S.dbl > 0 ? C.power : C.you, P.width, S.gun === 'mg' ? .05 : .1); if (!vis) beam(from, end, 0xffffff, .006, .08); snd.shot();
-  if (P.loot) { buzz(35); S.shake = calm ? 0 : .08; }
-  if (P.kick) { const k = P.kick * (S.aiming ? .4 : 1) * S.spin; S.kick.set(rnd(-k, k), rnd(-k * .5, k)); }
+  if (P.loot) { const soft = P.real && P.rate > 3; buzz(soft ? 12 : 35); S.shake = calm ? 0 : soft ? .025 : .08; }
+  if (P.kick) { const k = P.kick * (S.aiming ? .4 : 1) * (S.gun === 'mg' ? S.spin : 1); S.kick.set(rnd(-k, k), rnd(-k * .5, k)); }
   if (!a.mag) { if (P.loot && !a.reserve) { delete S.ammo[S.gun]; slots[slots.indexOf(S.gun)] = null; const back = [S.lastGun, 'pulse', 'mg', 'khukuri'].find(id => slots.includes(id) && canUse(id) && (CONFIG.guns[id].melee || left(id))) || 'khukuri'; pickSlot(slots.indexOf(back)); note(P.name + ' is empty'); } else startReload(); }
   return P;
 }
@@ -811,7 +820,7 @@ function tickSlash(dt) {
 function shoot() {
   if (CONFIG.guns[S.gun].melee) return swing();
   S.fired++; barrel(laser.dir); const h = firstHit(laser.dir), end = camera.position.clone().addScaledVector(laser.dir, h.d < 1e8 ? h.d : 30), P = pull(end), e = h.foe;
-  if (h.d > 1e8) return; if (!e && !h.bolt && !h.orb) { vis?.fx.impact(end, { color: C.you, size: .3 }); return; } S.landed++; S.hitT = .14; burst(end, C.you, 5, 1.6); if (e && !(e.type === 'shield' && !e.charge && !e.stun)) vis?.fx.hitMark?.(end, CONFIG.guns[S.gun].model, { kind: 'scorch', on: e.m.g }); if (e) vis?.fx[e.type === 'shield' && !e.charge && !e.stun ? 'shield' : 'impact'](end, { color: C.you, size: S.gun === 'mg' ? .32 : .5 });
+  if (h.d > 1e8) return; if (!e && !h.bolt && !h.orb) { vis?.fx.impact(end, { color: C.you, size: .3 }); return; } S.landed++; S.hitT = .14; burst(end, C.you, 5, 1.6); if (e && !(e.type === 'shield' && !e.charge && !e.stun)) vis?.fx.hitMark?.(end, CONFIG.guns[S.gun].model, { kind: 'scorch', on: e.m.g }); if (e) vis?.fx[e.type === 'shield' && !e.charge && !e.stun ? 'shield' : 'impact'](end, { color: C.you, size: P.rate > 6.5 ? .32 : .5 });
   if (h.orb) take(h.orb); else if (h.bolt) { h.bolt.life = 0; S.score += 10; pop(h.bolt.o.position, C.foe, .8); } else if (e) damage(e, (P.loot && S.mode === 'play' ? 1.5 : 1) * P.damage * (P.falloff ? clamp(1.4 - h.d / P.falloff / 1.4, .35, 1.2) : 1) * (S.aiming ? P.aimDamage : 1) * (S.dbl > 0 ? 2 : 1));
 }
 /* Barrel spin and recoil settling */
@@ -1026,7 +1035,7 @@ function takeLoadout() {
   S.kit = { rocket: pvp.ammoLeft('rocket'), grenade: pvp.ammoLeft('grenade'), flash: pvp.ammoLeft('flash') };
 }
 let marks = null;
-const pvpWeapon = id => ({ pulse: CONFIG.guns.pulse, mg: CONFIG.guns.mg, scatter: CONFIG.guns.scatter, rail: CONFIG.guns.rail, khukuri: CONFIG.guns.khukuri, rocket: { damage: 130, rate: 1 }, grenade: { damage: 60, rate: 1 }, flash: { damage: 0, rate: 1 } })[id];
+const pvpWeapon = id => ({ ...CONFIG.guns, pulse: CONFIG.guns.pulse, mg: CONFIG.guns.mg, scatter: CONFIG.guns.scatter, rail: CONFIG.guns.rail, khukuri: CONFIG.guns.khukuri, rocket: { damage: 130, rate: 1 }, grenade: { damage: 60, rate: 1 }, flash: { damage: 0, rate: 1 } })[id];
 const who = id => pvp?.state?.players.find(p => p.id === id)?.name || extras?.foeName(id) || 'Someone';
 /* The optional selfie badge: pvp/selfie.js owns the picture, this page lends it the camera. A phone gives out one camera at a time. */
 let selfie = null, photos = null;
@@ -1042,13 +1051,13 @@ async function openPvp() {
   const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; }; vis?.loadHuman?.();
   try {
     if (!await openCam(1920, 1080)) { fail('Playing with friends needs the camera.'); return camHelp(openPvp); }
-    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=26'), import('./pvp/lobby.js?v=26'), import('./pvp/shop.js?v=26')]);
-    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=26')).mountMarks($('marks'), pvp, $('cam'));
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=27'), import('./pvp/lobby.js?v=27'), import('./pvp/shop.js?v=27')]);
+    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=27')).mountMarks($('marks'), pvp, $('cam'));
     voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     songs = window.LWSongShare?.create({ pvp, music, ...window.lwSongOptions }) ?? null; // the host's own song, played on friends' phones too
     map = window.LWMap?.create({ pvp, canvas: $('map'), heading: () => look.seen && window.LWCover ? window.LWCover.heading(look.q) : null, zoom: () => scope.hw, note: t => S.mode === 'pvp' && note(t), onChange: on => $('place').textContent = 'Share my location: ' + (on ? 'on' : 'off') }) ?? null; $('place').textContent = 'Share my location: off';
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
-    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=26'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, gun: GUN_ART.pulse, extra: both(lookPanel(), selfie.el, voice?.panel, map?.panel) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
+    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=27'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, gun: GUN_ART.pulse, extra: both(lookPanel(), selfie.el, voice?.panel, map?.panel) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { b.disabled = false; b.textContent = 'Play with friends'; }
 }
@@ -1136,7 +1145,7 @@ function drawStains(list) {
     if (w) for (const m of list) { let x = stains.get(m.n); if (!x) stains.set(m.n, x = vis.fx.stain(m.weapon, { seed: m.n })); x.set(stainAt.set((m.x - .5) * w * k, (.5 - m.y) * h * k, -3), m.size * h * k, m.alpha); }
     return;
   }
-  if (w) for (const m of list) { let o = stainPool[i++]; if (!o) { o = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false })); o.renderOrder = 2; scene.add(o); stainPool.push(o); } const map = stainTex(m.n); if (o.material.map !== map) { o.material.map = map; o.material.needsUpdate = true; } o.visible = true; o.material.opacity = m.alpha; o.material.rotation = m.n * 1.7; o.position.set((m.x - .5) * w * k, (.5 - m.y) * h * k, -3); o.scale.setScalar(m.size * h * k * ({ mg: .07, pulse: .1, khukuri: .13, rail: .13 }[m.weapon] || .16)); }
+  if (w) for (const m of list) { let o = stainPool[i++]; if (!o) { o = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false })); o.renderOrder = 2; scene.add(o); stainPool.push(o); } const map = stainTex(m.n); if (o.material.map !== map) { o.material.map = map; o.material.needsUpdate = true; } o.visible = true; o.material.opacity = m.alpha; o.material.rotation = m.n * 1.7; o.position.set((m.x - .5) * w * k, (.5 - m.y) * h * k, -3); o.scale.setScalar(m.size * h * k * ({ mg: .07, ar15: .07, ak47: .085, scar: .085, deagle: .12, pulse: .1, khukuri: .13, rail: .13 }[m.weapon] || .16)); }
   for (; i < stainPool.length; i++) stainPool[i].visible = false;
 }
 function tickPvp(dt) {
@@ -1171,13 +1180,17 @@ function launchPvp(kind) {
 }
 
 /* ---------- Main loop ---------- */
-let last = 0; const gunAt = new V3(); gunRig.position.set(.06, -.3, -.38);
+let last = 0; const gunAt = new V3(), gunPose = { scale: 1, turn: [0, 0] }; gunRig.position.set(.06, -.3, -.38);
 const halfTan = x => Math.tan(x * Math.PI / 360);
 function step(dt) {
   gunRig.visible = !S.med && (S.mode === 'play' || S.mode === 'pause' || (S.mode === 'pvp' && (S.alive || vis?.fx.view?.dark > 0)));
   if (S.mode === 'title') { vis?.update(dt); tipView(); S.tt = (S.tt || 0) + dt; camera.fov = 62; const wide = camera.aspect > 1; showcase.position.set(wide ? 1.5 : 0, wide ? 0 : innerHeight < 640 ? .75 : .45, 0); camera.position.set(0, 0, 0); camera.quaternion.identity(); showcase.userData.forEach((m, i) => { m.g.position.y = m.base + Math.sin(S.tt * 1.2 + i * 2) * .08; if (m.spin) m.spin.rotation.z += dt * .7; if (!i && !calm) m.g.rotation.y = Math.sin(S.tt * .5) * .35; }); camera.updateProjectionMatrix(); return; }
   if (S.mode === 'pause') return; if (S.mode === 'pvp') { camera.quaternion.identity(); camera.position.set(0, 0, 0); } else { aimCamera(dt); steadyAim(dt, halfTan(view.fov) / halfTan(camera.fov)); }
-  if (gun) { const w = Math.min(.13, .38 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * .62), k = Math.min(1, dt * 14), p = gunRig.position; p.lerp(gunAt.set(S.aiming ? 0 : w, (S.aiming ? -.105 : -.128) - (S.reload > 0 ? .06 * Math.sin(Math.PI * Math.min(1, S.reload)) : 0), -.38), k); gunRig.scale.setScalar(camera.aspect < 1 ? .6 : .85); gun.setAim(S.aiming); gun.setCharge?.(has(S.gun) ? S.reload > 0 ? 1 - S.reload : has(S.gun).mag / CONFIG.guns[S.gun].mag : 1); }
+  if (gun) {
+    const k = Math.min(1, dt * 14), p = gunRig.position, q = gun.stance?.(camera.aspect, view.fov, S.aiming, gunPose) || Object.assign(gunPose, { x: .1, y: -.13, z: -.38 });
+    p.lerp(gunAt.set(q.x, q.y - (S.reload > 0 ? .035 * Math.sin(Math.PI * Math.min(1, S.reload)) : 0), q.z), k); gunRig.scale.setScalar(q.scale); gunRig.rotation.y += (q.turn[1] - gunRig.rotation.y) * k;
+    const n = halfTan(camera.fov) / halfTan(view.fov); gunHold.scale.set(n, n, 1); gun.setSupport?.(!guarding()); gun.setReload?.(S.reload > 0 ? 1 - S.reload : 0);
+    gun.setAim(S.aiming); gun.setCharge?.(has(S.gun) ? S.reload > 0 ? 1 - S.reload : has(S.gun).mag / CONFIG.guns[S.gun].mag : 1); }
   scope.camera(); const f = 2 * Math.atan(halfTan(view.fov) / (S.aiming ? scope.zoom : 1)) * 180 / Math.PI; if (Math.abs(camera.fov - f) > .02) { camera.fov += (f - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
   const now = halfTan(view.fov) / halfTan(camera.fov); $('cam').style.transform = `translate(${steady.x.toFixed(1)}px,${steady.y.toFixed(1)}px) scale(${(now / scope.hw).toFixed(3)})`;
   set('zo', S.aiming && scope.range()[1] > 1 ? scope.zoom.toFixed(1).replace('.0', '') + '×' : 'AIM', v => $('aim').textContent = v); set('zs', now > 3.2, v => $('scope').style.opacity = v ? 1 : 0);
@@ -1311,7 +1324,7 @@ addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { S.firing =
 addEventListener('keydown', e => { if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) k === 'rocket' ? launch(k) : pinOut(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') pinOut('grenade'); if (k === '3') pinOut('flash'); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === '2') throwOut('grenade'); if (e.key === '3') throwOut('flash'); if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
-try { extras = (await import('./extras/lw-extras.js?v=26')).create({ THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
+try { extras = (await import('./extras/lw-extras.js?v=27')).create({ THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
 catch (e) { console.warn('Extras not used', e); }
 const music = window.LWMySong?.create({ buttons: [$('song')] });
 toTitle();
