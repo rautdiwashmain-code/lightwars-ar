@@ -48,6 +48,8 @@
 @media(max-width:350px){#lwc .tabs button{font-size:13px;padding:0 1px}}
 @media(max-height:480px){#lwc .panel{max-width:440px;gap:5px;padding:8px}#lwc .sl{grid-template-columns:1fr 1fr}#lwc label{grid-template-columns:54px 1fr 42px}}`;
 
+  const LOOK = 2; // Presets made for an earlier look stay saved, but the player starts on the default one.
+
   function load() {
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
     const sets = Array.from({ length: SLOTS }, (_, i) => {
@@ -62,7 +64,7 @@
       }
       return out;
     });
-    return { on: Number.isInteger(d?.on) && d.on >= -1 && d.on < SLOTS ? d.on : -1, sets };
+    return { look: LOOK, on: d?.look === LOOK && Number.isInteger(d?.on) && d.on >= -1 && d.on < SLOTS ? d.on : -1, sets };
   }
 
   function create({ hud, onOpen, onClose, onChange } = {}) {
@@ -82,7 +84,7 @@
       return list.filter(i => { const out = SOMETIMES.includes(i.id) && i.el.hidden; i.el.classList.toggle('lwc-out', out); return !out; });
     }
     function unpin(el) {
-      el.classList.remove('lwc-pin', 'lwc-fade'); for (const k of ['left', 'top', 'width', 'height', 'scale', '--lwc-o']) el.style.removeProperty(k);
+      el.classList.remove('lwc-pin', 'lwc-fade'); for (const k of ['left', 'top', 'width', 'height', 'right', 'bottom', 'scale', '--lwc-o']) el.style.removeProperty(k);
     }
     /* Where the stylesheet alone would put every button on this screen */
     function natural(list) {
@@ -107,7 +109,7 @@
     const clash = (a, b, gap = 0) => Math.abs(a.cx - b.cx) < (a.w * a.s + b.w * b.s) / 200 + gap && Math.abs(a.cy - b.cy) < (a.h * a.s + b.h * b.s) / 200 + gap;
     function draw(i, b) {
       const st = i.el.style; i.el.classList.add('lwc-pin'); i.el.classList.toggle('lwc-fade', b.o < 100);
-      st.width = b.w + 'px'; st.height = b.h + 'px'; st.left = b.cx - b.w / 2 + 'px'; st.top = b.cy - b.h / 2 + 'px'; st.scale = b.s / 100; st.setProperty('--lwc-o', b.o / 100);
+      for (const [k, v] of [['width', b.w], ['height', b.h], ['left', b.cx - b.w / 2], ['top', b.cy - b.h / 2]]) st.setProperty(k, v + 'px', 'important'); st.setProperty('right', 'auto', 'important'); st.setProperty('bottom', 'auto', 'important'); st.scale = b.s / 100; st.setProperty('--lwc-o', b.o / 100);
     }
 
     function refresh() {

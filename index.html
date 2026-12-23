@@ -190,6 +190,39 @@ html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lo
 @media(max-width:350px){#wave{font-size:12px;padding:7px 10px;max-width:34vw}}
 @media(max-height:480px){#boss{left:30%!important;right:34%!important}#lwx-aim{top:auto!important;bottom:calc(var(--b) + 112px)!important}}
 @media(max-height:480px){#dodge{position:fixed!important;left:calc(var(--l) + 126px);bottom:calc(var(--b) + 68px);width:auto!important;padding:0 14px}}
+/* ---------- Held sideways: a clear screen with two small thumb clusters in from the edges, gadgets behind the bag button ---------- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#bag{display:none}
+@media(max-height:480px) and (orientation:landscape){
+:root{--low:max(44px,17vh);--in:42px;--big:68px;--rb:46px;--bh:min(35vh,136px)}
+#pbtn{width:40px;height:40px}#clock{font-size:20px;line-height:22px}#hud .top .tl{gap:7px}
+#fire,#aim,#grenade,#reload,#shield,#bag,#mine,#rocket,#flash,#mark,#rmed,#mic{position:fixed!important;margin:0!important;top:auto!important;right:auto!important;left:auto!important;z-index:1}
+#aim,#fire{width:var(--big);height:var(--big);bottom:var(--low);border-width:2px;font-size:13px!important;background:#0f15221f}#fire.locked{font-size:10px!important}
+#aim{left:calc(var(--l) + var(--in))!important}#fire{right:calc(var(--r) + var(--in))!important}
+.kit #grenade,#hud #reload,#hud #shield,#hud #rmed{--rb:46px}
+#grenade{left:calc(var(--l) + var(--in) + 11px)!important;bottom:calc(var(--low) + var(--big) + 9px)}
+#reload{right:calc(var(--r) + var(--in) + 11px)!important;bottom:calc(var(--low) + var(--big) + 9px)}
+#shield{left:calc(var(--l) + var(--in) + var(--big) + 12px)!important;bottom:calc(var(--low) + 2px)}
+#bag{display:grid;left:calc(var(--l) + var(--in) + var(--big) + 70px)!important;bottom:calc(var(--low) + 4px);width:42px;height:42px;border-radius:50%;border:2px solid #ffffffd9;background:var(--glass);place-items:center}#bag svg{width:20px;height:20px}#hud.bagged #bag{background:#fff;color:#131a28}
+#rmed{left:calc(var(--l) + var(--in) + 11px)!important;bottom:calc(var(--low) + var(--big) + 64px)!important}#rmed:disabled:not(.lwc-pin){display:none}
+#mic{--rb:40px;right:calc(var(--r) + 58px)!important;top:var(--t)!important}#talk{right:calc(var(--r) + 58px);top:calc(var(--t) + 46px)}
+#camera:not(.lwc-pin){display:none}
+/* guns along the bottom; the bag swaps them for gadgets */
+#slots{left:50%!important;right:auto!important;transform:translateX(-50%);bottom:max(6px,calc(var(--b) - 12px))!important;gap:5px}#slots button{width:52px!important;height:34px!important;border-width:1px}#slots .on{border-width:2px}#slots svg{width:42px;height:18px}
+#rocket,#flash,#mine,#mark{--rb:44px!important;bottom:max(6px,calc(var(--b) - 12px))}
+#mine{left:calc(50% - 104px)!important}#rocket{left:calc(50% - 50px)!important}#flash{left:calc(50% + 4px)!important}#mark{left:calc(50% + 58px)!important}
+body:not(.lwc-edit) #hud:not(.bagged) :is(#rocket,#flash,#mine,#mark):not(.lwc-pin){display:none}
+body:not(.lwc-edit) #hud.bagged #slots button:not(.lwc-pin){visibility:hidden}
+.lwc-edit #slots{bottom:58px!important}
+#dodge{left:calc(var(--l) + var(--in) + var(--big) + 12px);bottom:calc(var(--low) + 58px)}
+#hpn,#amn{top:calc(var(--t) + 50px);font-size:15px}#hp,#sh{top:calc(var(--t) + 70px + var(--bh))!important;height:8px}#mag{top:calc(var(--t) + 70px);width:10px}#radar{width:48px;height:48px}
+#hud:has(#map:not([hidden])) #hpn{color:#fff}#map{width:46px;height:52px;right:calc(var(--r) + 2px);top:calc(var(--t) - 6px)!important}
+#hint{bottom:calc(var(--low) + 70px)!important;font-size:14px}#buff{bottom:calc(var(--low) + 96px)}#ret{width:60px;height:60px;margin:-30px}
+/* the room: code and mode on one line, a row of cards, Start at the lower right */
+.lwl{padding-top:12px!important;gap:12px!important}.lwl .head{flex-direction:row-reverse;flex-wrap:nowrap!important}.lwl .head h2{font:600 15px/1 Saira,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em}.lwl .code b{font-size:30px!important}
+.lwl .cards{grid-template-columns:repeat(4,1fr)!important}.lwl .card{min-height:min(44vh,170px)!important}.lwl .card svg{height:56px!important}.lwl .start{align-self:flex-end;width:min(44%,300px);bottom:10px!important}
+}
+@media(max-height:330px) and (orientation:landscape){:root{--big:62px}.kit #grenade,#hud #reload,#hud #shield,#hud #rmed{--rb:42px}#grenade,#reload{bottom:calc(var(--low) + var(--big) + 6px)}#rmed{bottom:calc(var(--low) + var(--big) + 54px)!important}}
 </style>
 </head>
 <body>
@@ -223,6 +256,7 @@ html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lo
   <canvas id="map" data-ctl="Mini-map" width="224" height="252" aria-label="Mini-map" hidden></canvas>
   <div id="slots"></div><div id="buff"></div>
   <button id="rmed" class="side" data-ctl="Med kit" aria-label="Med kit"><svg viewBox="0 0 26 22" fill="currentColor" fill-rule="evenodd"><path d="M9 2h8v3h7v15H2V5h7zM11 4v1h4V4zM11 8v3H8v3h3v3h4v-3h3v-3h-3V8z"/></svg><span></span></button>
+  <button id="bag" data-ctl="Bag" aria-label="Gadgets" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linejoin="round"><path d="M4 9h16v12H4zM8 9V6a4 4 0 0 1 8 0v3M4 14h16"/></svg></button>
   <button id="reload" data-ctl="Reload" aria-label="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7a9 9 0 1 0 2 6M20 2v6h-6"/></svg></button>
   <div id="tagcard" aria-live="polite"><svg viewBox="0 0 390 120" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#e2682f"/><stop offset=".7" stop-color="#b43a3c"/><stop offset="1" stop-color="#5c2148"/></linearGradient></defs><path fill="url(#dusk)" d="M0 0h390v120H0z"/><circle cx="300" cy="78" r="26" fill="#ffd28a" opacity=".55"/><path fill="#7b2b4c" d="M0 96l44-34 22 16 40-46 30 34 26-16 48 44 40-30 36 22 38-38 66 46v26H0z"/><path fill="#fff" opacity=".75" d="M106 32l-13 15 9-3 5 6 6-7 9 7zM324 48l-11 11 8-1 5 5 6-5 9 1z"/><path fill="#2a1430" d="M0 112l60-14 70 12 80-16 90 14 90-10v22H0z"/><path d="M0 14Q190 46 390 8" stroke="#2a1430" stroke-width="1.200" fill="none"/><g id="flags"></g><path id="tagart" fill="#171b26" transform="translate(14 44) scale(2.100)"/></svg><div><small>Tagged by</small><b class="num"></b></div><i></i></div>
   <div class="pad">
@@ -261,19 +295,19 @@ html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lo
   <button id="again" class="big">Play again</button><button id="camera3" class="line" hidden>Play again with camera</button><button id="home" class="line">Quit to title</button></div></section>
 
 <!-- Optional parts: the game falls back to simple built-in sounds and shapes if a file is missing -->
-<script src="audio/lightwars-audio.js?v=27"></script>
-<script src="audio/lw-mysong.js?v=27"></script>
-<script src="audio/lw-songshare.js?v=27"></script>
-<script src="shield/lw-shield.js?v=27"></script>
-<script src="map/lw-map.js?v=27"></script>
-<script src="voice/lw-voice.js?v=27"></script>
-<script src="controls/lw-controls.js?v=27"></script>
-<script src="cover/lw-cover.js?v=27"></script>
-<script src="visuals/lw-visuals.global.js?v=27"></script>
-<script src="visuals/lw-bombs.js?v=27"></script>
+<script src="audio/lightwars-audio.js?v=28"></script>
+<script src="audio/lw-mysong.js?v=28"></script>
+<script src="audio/lw-songshare.js?v=28"></script>
+<script src="shield/lw-shield.js?v=28"></script>
+<script src="map/lw-map.js?v=28"></script>
+<script src="voice/lw-voice.js?v=28"></script>
+<script src="controls/lw-controls.js?v=28"></script>
+<script src="cover/lw-cover.js?v=28"></script>
+<script src="visuals/lw-visuals.global.js?v=28"></script>
+<script src="visuals/lw-bombs.js?v=28"></script>
 <script type="module">
-import { MED, walkDetector } from './pvp/med.js?v=27';
-import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=27';
+import { MED, walkDetector } from './pvp/med.js?v=28';
+import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=28';
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
   colors: { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f, night: 0x0b110f, power: 0x59d8ff },
@@ -339,6 +373,14 @@ const glow = (color, size, opacity = 1) => {
 };
 const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
+/* Turning the phone: let go of every button, undo any scroll the browser added, and measure again, because iPhone browsers
+   report the new size late. */
+{
+  let wide = innerWidth > innerHeight, seen = '';
+  const again = () => { scrollTo(0, 0); const now = innerWidth + 'x' + innerHeight; if (now !== seen) { seen = now; dispatchEvent(new Event('resize')); } };
+  const turned = () => { S.firing = S.aiming = false; drags.clear(); document.querySelectorAll('#hud .down').forEach(e => e.classList.remove('down')); for (const t of [60, 250, 600, 1200]) setTimeout(again, t); };
+  addEventListener('orientationchange', turned); addEventListener('resize', () => { const w = innerWidth > innerHeight; if (w !== wide) { wide = w; turned(); } }); visualViewport?.addEventListener('resize', () => setTimeout(again, 60));
+}
 
 /* The finished models and effects, when their file is loaded */
 let vis = null; try { vis = window.LWVisuals?.createVisuals(THREE, { scene, camera, quality: (navigator.hardwareConcurrency || 4) < 4 ? 'low' : 'high' }) ?? null; vis?.preload(); } catch (e) { console.warn('Visuals not used', e); vis = null; }
@@ -621,6 +663,9 @@ const HANDS = { off: ['Hold', 'off'], loading: ['Loading', 'loading'], looking: 
 function showHands() { const s = shield?.status; set('hs', s ? s.code : 'none', c => { $('shield').hidden = c === 'none'; if (s) $('shield').lastChild.textContent = HANDS[c][0]; }); if (s) set('hd', s.code + s.ms + s.via, () => $('hands').textContent = 'Hand tracking: ' + HANDS[s.code][1] + (s.code === 'off' || s.code === 'loading' ? '' : ` (${s.ms} ms, ${s.via})`)); }
 
 /* ---------- Looking around: phone motion, drag, mouse or keys ---------- */
+/* How far the picture is turned on the phone. Browsers disagree or report it late while the phone turns, so when the phone
+   is clearly held sideways, gravity decides which way round it is. */
+let tiltX = 0; const screenAngle = () => innerWidth > innerHeight && Math.abs(tiltX) > .45 ? (tiltX > 0 ? 90 : 270) : screen.orientation?.angle ?? window.orientation ?? 0;
 const look = { motion: false, yaw: 0, pitch: 0, off: 0, q: new Quaternion(), seen: false, keys: {} };
 {
   const trail = Array.from({ length: 24 }, () => ({ t: 0, q: new Quaternion() })); let at = 0;
@@ -629,14 +674,15 @@ const look = { motion: false, yaw: 0, pitch: 0, off: 0, q: new Quaternion(), see
   addEventListener('deviceorientation', ev => {
     if (ev.alpha == null || ev.beta == null) return; look.seen = true;
     e.set(ev.beta * R, ev.alpha * R, -ev.gamma * R, 'YXZ');
-    const q = trail[at = (at + 1) % trail.length]; q.t = performance.now(); q.q.setFromEuler(e).multiply(q1).multiply(q0.setFromAxisAngle(Z, -(screen.orientation?.angle ?? window.orientation ?? 0) * R));
+    const q = trail[at = (at + 1) % trail.length]; q.t = performance.now(); q.q.setFromEuler(e).multiply(q1); tiltX = 2 * (q.q.x * q.q.y + q.q.w * q.q.z); q.q.multiply(q0.setFromAxisAngle(Z, -screenAngle() * R));
   });
+  let lockT = 0; setInterval(() => { if (!look.motion || $('hud').hidden || innerWidth > innerHeight || Math.abs(tiltX) < .8) { lockT = 0; return; } if (++lockT === 3) tell('To play sideways, turn off Portrait Lock in Control Centre', true); }, 700);
   // A quick physical side-step dodges. iOS reports acceleration with the opposite sign.
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); let push = 0;
   addEventListener('devicemotion', ev => {
     const g = ev.accelerationIncludingGravity; if (S.med && g && g.x != null && S.med.walked(g, ev.timeStamp)) stopMed('Healing stopped, you moved');
     if (!look.motion || S.mode !== 'play') return; const a = ev.acceleration, w = ev.rotationRate; if (!a || a.x == null) return;
-    const ang = (screen.orientation?.angle ?? window.orientation ?? 0) * R, side = (a.x * Math.cos(ang) + a.y * Math.sin(ang)) * (ios ? -1 : 1), turn = w ? Math.hypot(w.alpha || 0, w.beta || 0, w.gamma || 0) : 0;
+    const ang = screenAngle() * R, side = (a.x * Math.cos(ang) + a.y * Math.sin(ang)) * (ios ? -1 : 1), turn = w ? Math.hypot(w.alpha || 0, w.beta || 0, w.gamma || 0) : 0;
     push = push * .7 + (turn < 110 ? side : 0) * .3; if (Math.abs(push) > 2.6) { dodge(Math.sign(push)); push = 0; }
   });
 }
@@ -1051,13 +1097,13 @@ async function openPvp() {
   const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; }; vis?.loadHuman?.();
   try {
     if (!await openCam(1920, 1080)) { fail('Playing with friends needs the camera.'); return camHelp(openPvp); }
-    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=27'), import('./pvp/lobby.js?v=27'), import('./pvp/shop.js?v=27')]);
-    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=27')).mountMarks($('marks'), pvp, $('cam'));
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=28'), import('./pvp/lobby.js?v=28'), import('./pvp/shop.js?v=28')]);
+    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=28')).mountMarks($('marks'), pvp, $('cam'));
     voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     songs = window.LWSongShare?.create({ pvp, music, ...window.lwSongOptions }) ?? null; // the host's own song, played on friends' phones too
     map = window.LWMap?.create({ pvp, canvas: $('map'), heading: () => look.seen && window.LWCover ? window.LWCover.heading(look.q) : null, zoom: () => scope.hw, note: t => S.mode === 'pvp' && note(t), onChange: on => $('place').textContent = 'Share my location: ' + (on ? 'on' : 'off') }) ?? null; $('place').textContent = 'Share my location: off';
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
-    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=27'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, gun: GUN_ART.pulse, extra: both(lookPanel(), selfie.el, voice?.panel, map?.panel) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
+    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=28'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, gun: GUN_ART.pulse, extra: both(lookPanel(), selfie.el, voice?.panel, map?.panel) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { b.disabled = false; b.textContent = 'Play with friends'; }
 }
@@ -1294,7 +1340,7 @@ hold($('rocket'), () => launch('rocket')); for (const k of ['grenade', 'flash'])
 const laserText = () => $('laser').textContent = 'Laser sight: ' + (laser.on ? 'on' : 'off'); laserText(); $('laser').onclick = () => { laser.on = !laser.on; store.set('lw-laser', laser.on ? '1' : '0'); laserText(); };
 const pause = () => { if (S.mode === 'pvp') { S.firing = S.aiming = false; $('center').hidden = true; $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('pause').querySelector('h2').textContent = 'Match still running'; return; } if (S.mode !== 'play') return; $('center').hidden = false; $('pause').querySelector('h2').textContent = 'Paused'; S.mode = 'pause'; shield?.setHeld(false); snd.quiet(); S.firing = S.aiming = false; look.keys = {}; document.exitPointerLock?.(); $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('hud').hidden = true; };
 const resume = () => { if (S.mode === 'pvp') { $('pause').hidden = true; $('cam').play().catch(() => {}); return; } S.mode = 'play'; snd.start(); $('pause').hidden = true; $('hud').hidden = false; reviveCam(); };
-$('pbtn').onclick = pause; hold($('reload'), () => startReload(true)); $('resume').onclick = resume; $('center').onclick = () => { recenter(); resume(); }; $('quit').onclick = $('home').onclick = toTitle; $('again').onclick = () => { snd.start(); newGame(); };
+$('pbtn').onclick = pause; hold($('reload'), () => startReload(true)); hold($('bag'), () => $('bag').setAttribute('aria-pressed', String($('hud').classList.toggle('bagged')))); $('resume').onclick = resume; $('center').onclick = () => { recenter(); resume(); }; $('quit').onclick = $('home').onclick = toTitle; $('again').onclick = () => { snd.start(); newGame(); };
 const showMute = () => $('mute').textContent = 'Sound: ' + (snd.on ? 'on' : 'off'); $('mute').onclick = () => { snd.on = !snd.on; store.set('lw-mute', snd.on ? '0' : '1'); snd.start(); showMute(); }; showMute();
 document.addEventListener('visibilitychange', () => document.hidden && pause());
 for (const t of ['contextmenu', 'dblclick', 'gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
@@ -1324,7 +1370,7 @@ addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { S.firing =
 addEventListener('keydown', e => { if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) k === 'rocket' ? launch(k) : pinOut(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') pinOut('grenade'); if (k === '3') pinOut('flash'); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === '2') throwOut('grenade'); if (e.key === '3') throwOut('flash'); if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
-try { extras = (await import('./extras/lw-extras.js?v=27')).create({ THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
+try { extras = (await import('./extras/lw-extras.js?v=28')).create({ THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
 catch (e) { console.warn('Extras not used', e); }
 const music = window.LWMySong?.create({ buttons: [$('song')] });
 toTitle();
