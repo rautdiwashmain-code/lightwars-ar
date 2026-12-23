@@ -732,7 +732,7 @@
   const classic = !!root.LW_CLASSIC_MUSIC; // set before this file loads: menu, battle and boss each get their own track
   /* The game's own song, a finished recording beside this file. It has half a second of its own end
    * in front and of its own start behind, so the loop has no gap whatever padding a decoder adds. */
-  const SONG = { file: 'lightwars-song.mp3', from: 0.5, length: 32 * 4 * 60 / 88, level: 0.8 };
+  const SONG = { file: 'lightwars-song.mp3', from: 0.5, length: 36 * 4 * 60 / 100, level: 0.65 };
   const here = root.document && root.document.currentScript && root.document.currentScript.src;
   const synth = createSynth(classic);
   const Ctx = root.AudioContext || root.webkitAudioContext;
