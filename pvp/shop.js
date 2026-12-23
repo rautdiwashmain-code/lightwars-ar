@@ -1,7 +1,7 @@
 // Shop and round screen for the Rounds mode. mountRounds(element, pvp) returns an unmount function.
 // Draws over the game while a rounds match runs, and hides itself in the other modes. All player text is set as text, never HTML.
-import { SHOP, AMMO, ROUNDS } from './rounds.js?v=34';
-import { MED } from './med.js?v=34';
+import { SHOP, AMMO, ROUNDS } from './rounds.js?v=35';
+import { MED } from './med.js?v=35';
 
 const SAY = {
   no_coins: 'Not enough coins', guns_full: 'Two guns is the limit. Hand one back first', ammo_full: 'You can’t carry more of that',
@@ -11,26 +11,27 @@ const SAY = {
 const TEAM = { sun: 'Sun', moon: 'Moon' };
 const GROUPS = [['Guns', ['mg', 'scatter', 'rail']], ['Ammo', ['ammo:pulse', 'ammo:mg', 'ammo:scatter', 'ammo:rail']], ['Gear', ['vest', 'heavy', 'med']], ['Throwables', ['flash', 'grenade', 'rocket']]];
 const ABOUT = {
-  gun: (it, id) => `${AMMO[id].mag + AMMO[id].spare} rounds`, ammo: (it) => `${it.add} more rounds`, vest: (it) => `Soaks up ${it.add} damage`,
-  med: () => `Heals ${MED.heal} in ${MED.ms / 1000} seconds`, kit: (it) => `Carry up to ${it.max}`,
+  gun: (it, id) => `${AMMO[id].mag + AMMO[id].spare} rounds`, ammo: (it) => `${it.add} more rounds`, vest: (it) => `Soaks up ${it.add * 5} damage`,
+  med: () => `Heals ${MED.heal * 5} in ${MED.ms / 1000} seconds`, kit: (it) => `Carry up to ${it.max}`,
 };
 const CSS = `
-.lwr{--ink:#f1f4fa;--lime:#9cbcff;--blue:#9cbcff;--bg:#1d3152;--line:#ffffff2b;--dim:#c3cde0;color:var(--ink);font:16px/1.35 Saira,system-ui,sans-serif}
+.lwr{--ink:#f1f4fa;--lime:#9cbcff;--blue:#9cbcff;--bg:#1b4f8f;--line:#ffffff2b;--dim:#c3cde0;color:var(--ink);font:16px/1.35 Saira,system-ui,sans-serif}
 .lwr *{box-sizing:border-box;min-width:0}.lwr [hidden]{display:none!important}.lwr h2,.lwr .n{font:800 34px/1 'Saira Extra Condensed',Impact,sans-serif;margin:0}
 .lwr button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}.lwr button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .lwr .shop{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column;padding:max(14px,var(--sat,env(safe-area-inset-top))) max(16px,var(--sar,env(safe-area-inset-right))) max(14px,var(--sab,env(safe-area-inset-bottom))) max(16px,var(--sal,env(safe-area-inset-left)))}
 .lwr .head{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:end;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .lwr .head p{margin:0;color:var(--dim)}.lwr .coins{color:var(--lime);text-align:right}.lwr .clock{text-align:right}
 .lwr .list{flex:1;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:4px 0 12px}
-.lwr h3{font:600 15px/1 Saira,system-ui,sans-serif;color:var(--dim);margin:16px 0 8px}
-.lwr .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+@media(orientation:landscape){.lwr .list{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;align-content:start}}
+.lwr h3{font:600 15px/1 Saira,system-ui,sans-serif;color:var(--dim);margin:12px 0 6px}
+.lwr .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
 .lwr .cell{display:flex;flex-direction:column}
-.lwr .item{flex:1;text-align:left;min-height:76px;padding:10px 12px;border-radius:0;border:1px solid var(--line);background:#243f66;display:flex;flex-direction:column;gap:2px}
+.lwr .item{flex:1;text-align:left;min-height:70px;padding:8px 10px;border-radius:0;border:1px solid var(--line);background:#245fa3;display:flex;flex-direction:column;gap:2px}
 .lwr .item b{font-weight:600}.lwr .item small{color:var(--dim);font-size:14px}.lwr .item .p{color:var(--lime);font-weight:600;margin-top:auto}
 .lwr .item.got{border-color:var(--lime)}.lwr .item.no{background:none}.lwr .item.no b,.lwr .item.no .p{color:var(--dim)}
 .lwr .back{min-height:44px;border:0;background:none;color:var(--blue)}
-.lwr .foot{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)}.lwr .msg{min-height:1.35em;margin:0;color:var(--dim)}
-.lwr .go{min-height:54px;border:0;border-radius:0;background:#2c5df0;color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.08em}.lwr .go[aria-pressed=true]{background:#243f66;color:var(--lime);border:1px solid var(--lime)}
+.lwr .foot{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 16px;padding-top:10px;border-top:1px solid var(--line)}.lwr .msg{min-height:1.35em;margin:0;color:var(--dim)}
+.lwr .go{min-height:48px;padding:0 34px;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);border:0;border-radius:0;background:#17853f;color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.08em}.lwr .go[aria-pressed=true]{background:#245fa3;color:var(--lime);border:1px solid var(--lime)}
 .lwr .end{position:fixed;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;text-align:center;gap:8px;padding:24px;background:#0b110fd9}
 .lwr .end h2{font-size:64px}.lwr .end .n{font-size:44px;color:var(--lime)}.lwr .end p{margin:0}
 .lwr .watch{position:fixed;z-index:4;left:16px;right:16px;top:42%;text-align:center;text-shadow:0 1px 4px #000}.lwr .watch p{margin:6px 0 0}`;
@@ -65,7 +66,7 @@ export function mountRounds(root, pvp, { onSound = () => {} } = {}) {
       cells[id] = { cell, item, back, price, about, id, it };
       grid.append(cell);
     }
-    list.append(el('h3', { textContent: name }), grid);
+    list.append(el('section', {}, el('h3', { textContent: name }), grid));
   }
 
   function drawShop(s, p) {
@@ -85,7 +86,7 @@ export function mountRounds(root, pvp, { onSound = () => {} } = {}) {
     }
     go.textContent = l.ready ? 'Ready. Waiting for the others' : 'Ready';
     go.setAttribute('aria-pressed', String(l.ready));
-    if (!msg.textContent) msg.textContent = side < foes ? 'Your side is smaller, so you get extra coins and blaster ammo.' : 'Walk back to your side while you shop.';
+    if (!msg.textContent) msg.textContent = side < foes ? 'Your side is smaller, so you get extra coins and Carbine ammo.' : 'Walk back to your side while you shop.';
   }
 
   let stage = null;

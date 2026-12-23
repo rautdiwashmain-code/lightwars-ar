@@ -1,10 +1,10 @@
 // Match rules. Runs only on the host's phone, which referees every hit. No DOM, no network.
-import { COLOURS } from './vision.js?v=34';
-import { Field } from './cover.js?v=34';
-import { EXTRA_MODES, makeTwist } from './modes.js?v=34';
-import { Rounds, ROUNDS } from './rounds.js?v=34';
-import { Meds, MED } from './med.js?v=34';
-import { Loot } from './loot.js?v=34';
+import { COLOURS } from './vision.js?v=35';
+import { Field } from './cover.js?v=35';
+import { EXTRA_MODES, makeTwist } from './modes.js?v=35';
+import { Rounds, ROUNDS } from './rounds.js?v=35';
+import { Meds, MED } from './med.js?v=35';
+import { Loot } from './loot.js?v=35';
 
 export const MODES = {
   ffa: { name: 'Free For All', maxPlayers: 4, teams: false, scoreLimit: 10, seconds: 300 },
