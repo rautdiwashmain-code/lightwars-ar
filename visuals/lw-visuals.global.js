@@ -547,6 +547,120 @@ function createVisuals(THREE, opts = {}) {
   let dNext = 0;
   const mat4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = new V3();
 
+
+  /* ---------- blasts: fire that burns down to smoke, one draw call ---------- */
+  // Four billowing puffs, drawn once while loading. r = thickness, g = light from above, b = noise.
+  function puffTexture() {
+    const n = LOW ? 128 : 192, W = n * 2, d = new Uint8Array(W * W * 4), H = new Float32Array(n * n); let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const lat = Float32Array.from({ length: 4096 }, rnd), L = (x, y) => lat[(x & 63) + (y & 63) * 64];
+    const noise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), a = x - xi, b = y - yi, k = a * a * (3 - 2 * a), m = b * b * (3 - 2 * b); return (L(xi, yi) * (1 - k) + L(xi + 1, yi) * k) * (1 - m) + (L(xi, yi + 1) * (1 - k) + L(xi + 1, yi + 1) * k) * m; };
+    const dent = new Float32Array(n * n), wx = new Float32Array(n * n), wy = new Float32Array(n * n), tmp = new Float32Array(n * n); // wx, wy bend the round lumps out of shape
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = i / n * 2, v = j / n * 2, o = j * n + i; wx[o] = (noise(u * 6, v * 6) - 0.5) * 0.17 + (noise(u * 15 + 5, v * 15) - 0.5) * 0.08; wy[o] = (noise(u * 6 + 31, v * 6 + 7) - 0.5) * 0.17 + (noise(u * 15 + 40, v * 15 + 9) - 0.5) * 0.08; }
+    const soften = (A, w) => { for (const [sx, sy] of [[1, 0], [0, 1]]) { tmp.set(A); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let t = 0; for (let k = -w; k <= w; k++) t += tmp[Math.min(n - 1, Math.max(0, j + k * sy)) * n + Math.min(n - 1, Math.max(0, i + k * sx))]; A[j * n + i] = t / (2 * w + 1); } } };
+    for (let c = 0; c < 4; c++) {
+      H.fill(0); dent.fill(0); const balls = [];
+      const add = (k, far, r0, r1, z) => { for (let i = 0; i < k; i++) { const a = rnd() * TAU, l = far * Math.sqrt(rnd()); balls.push([Math.cos(a) * l, Math.sin(a) * l, z * rnd() * (1 - l), r0 + (r1 - r0) * rnd()]); } };
+      add(7, 0.3, 0.3, 0.42, 0.25); add(26, 0.56, 0.13, 0.25, 0.5); add(70, 0.72, 0.05, 0.12, 0.62);
+      for (const [x, y, z, R] of balls) {
+        const x0 = Math.max(0, Math.floor((x - R + 1) * n / 2)), x1 = Math.min(n - 1, Math.ceil((x + R + 1) * n / 2)), y0 = Math.max(0, Math.floor((y - R + 1) * n / 2)), y1 = Math.min(n - 1, Math.ceil((y + R + 1) * n / 2));
+        for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const o0 = j * n + i, u = (i + 0.5) * 2 / n - 1 - x + wx[o0], v = (j + 0.5) * 2 / n - 1 - y + wy[o0], q2 = R * R - u * u - v * v; if (q2 > 0) { const h = z + Math.sqrt(q2), o = j * n + i; if (h > H[o]) { H[o] = h; dent[o] = Math.sqrt(q2) / R; } } }
+      }
+      soften(H, LOW ? 1 : 2); soften(H, LOW ? 1 : 2); soften(dent, LOW ? 1 : 2);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const o = j * n + i, at = (a, b) => H[Math.min(n - 1, Math.max(0, b)) * n + Math.min(n - 1, Math.max(0, a))], u = (i + 0.5) * 2 / n - 1, v = (j + 0.5) * 2 / n - 1;
+        const f = noise(u * 5 + 9 * c, v * 5) * 0.5 + noise(u * 11, v * 11 + 7 * c) * 0.3 + noise(u * 25 + c, v * 25) * 0.2, gx = (at(i - 2, j) - at(i + 2, j)) * n / 8, gy = (at(i, j - 2) - at(i, j + 2)) * n / 8, l = 1 / Math.sqrt(gx * gx + gy * gy + 1);
+        const lit = clamp01(0.42 + 0.5 * (gx * -0.42 + gy * 0.78 + 0.46) * l) * (0.74 + 0.26 * dent[o]) + (f - 0.5) * 0.34, k = ((c >> 1) * n + j) * W * 4 + ((c & 1) * n + i) * 4, edge = clamp01((1 - Math.hypot(u, v)) * 6);
+        d[k] = 255 * clamp01(H[o] * 1.15 * (0.7 + 0.6 * f)) * edge; d[k + 1] = 255 * clamp01(lit); d[k + 2] = 255 * clamp01((f - 0.5) * 1.9 + 0.5); d[k + 3] = 255;
+      }
+    }
+    const t = new THREE.DataTexture(d, W, W, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+  }
+  const MAXF = LOW ? 48 : 110, puffTex = puffTexture(), puffGeo = new THREE.InstancedBufferGeometry();
+  puffGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); puffGeo.setIndex([0, 1, 2, 0, 2, 3]);
+  const fAt = new Float32Array(MAXF * 4), fHow = new Float32Array(MAXF * 4), fCol = new Float32Array(MAXF * 4);
+  for (const [k, a] of [['at', fAt], ['how', fHow], ['smoke', fCol]]) { const b = new THREE.InstancedBufferAttribute(a, 4); b.setUsage(THREE.DynamicDrawUsage); puffGeo.setAttribute(k, b); }
+  const puffMat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: puffTex }, room: { value: new THREE.Color(1, 1, 1) }, up: { value: new V3(0, 1, 0) } },
+    // at: place and size. how: turn, wear 0..1, heat, cell + strength. smoke: colour
+    vertexShader: `attribute vec4 at, how, smoke; varying vec2 vUv; varying vec3 vHow; varying vec4 vSmoke;
+      void main(){ float cell=floor(how.w); vec2 p=position.xy; if(mod(cell,4.)!=cell) p.x=-p.x; cell=mod(cell,4.); vUv=(p*.495+.5+vec2(mod(cell,2.),floor(cell*.5)))*.5; vHow=vec3(how.y,how.z,fract(how.w)); vSmoke=smoke;
+        float c=cos(how.x), s=sin(how.x); vec4 m=modelViewMatrix*vec4(at.xyz,1.); m.xy+=mat2(c,s,-s,c)*position.xy*at.w; gl_Position=projectionMatrix*m; }`,
+    fragmentShader: `uniform sampler2D map; uniform vec3 room; varying vec2 vUv; varying vec3 vHow; varying vec4 vSmoke;
+      void main(){ vec3 t=texture2D(map,vUv).rgb; float a=smoothstep(vHow.x,vHow.x+.5,t.r*(.72+.56*t.b))*vHow.z*1.02; if(a<.004) discard;
+        float h=vHow.y*(.72+.62*t.r)-(1.-t.b)*.55-(1.-t.g)*.22, f=clamp(h*1.6,0.,1.);
+        vec3 fire=mix(vec3(.45,.05,.01),vec3(1.,.33,.04),smoothstep(.05,.4,h)); fire=mix(fire,vec3(1.,.72,.22),smoothstep(.35,.75,h)); fire=mix(fire,vec3(1.,.97,.86),smoothstep(.7,1.15,h));
+        vec3 s=vSmoke.rgb*(.5+.8*t.g)*room+vec3(.5,.17,.04)*vSmoke.a*t.r;
+        gl_FragColor=vec4(mix(s,fire,f)*a,a*mix(1.,.86,f)); }`,
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+  });
+  const puffMesh = new THREE.Mesh(puffGeo, puffMat); puffMesh.frustumCulled = false; puffMesh.renderOrder = 9; puffMesh.visible = false; puffMesh.name = 'lw-blast'; if (scene) scene.add(puffMesh);
+  const puffs = Array.from({ length: MAXF }, () => ({ on: false, p: new V3(), v: new V3(), z: 0 })), puffOrder = puffs.slice();
+  let fNext = 0, glare = 0;
+  const floorX = new V3(1, 0, 0), floorUp = new V3(0, 1, 0), floorZ = new V3(0, 0, 1), turnQ = new THREE.Quaternion(), turnD = new THREE.Quaternion(), scorches = Array.from({ length: 8 }, () => ({ on: false, p: new V3() })), later = [], shakeNow = { t: 9, k: 0, seed: 0, on: false };
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; let sNext = 0;
+  // heat: 1.3 white hot, 0 smoke. cool: seconds until the fire is out. grow: how fast it swells. rise: metres per second
+  function puff(p, v, o) {
+    const s = puffs[fNext]; fNext = (fNext + 1) % MAXF; s.on = true; s.p.copy(p); s.v.copy(v); s.age = -(o.delay || 0); s.life = o.life; s.s0 = o.s0; s.s1 = o.s1; s.heat = o.heat || 0; s.cool = o.cool || 0.4; s.c = o.c; s.a = o.a ?? 0.95; s.drag = o.drag ?? 4; s.rise = o.rise || 0; s.grow = o.grow || 5;
+    s.rot = rand(-0.6, 0.6); s.spin = rand(-0.35, 0.35); s.cell = Math.floor(rand(8));
+  }
+  // Flat picture on the floor, turned with it.
+  function flat(p, size, c, bright, cover, cell, rot = 0) {
+    if (q >= MAXQ || bright < 0.004) return; const i = q++, o = i * 12, co = Math.cos(rot) * size, si = Math.sin(rot) * size;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], k) => { t1.copy(p).addScaledVector(floorX, a * co - b * si).addScaledVector(floorZ, a * si + b * co).toArray(qPos, o + k * 3); });
+    putCell(i, cell); putCol(i, 0, 3, c, bright, cover * bright);
+  }
+  const above = (p) => (floorY === null ? Infinity : p.dot(floorUp) - floorY);
+  function shake(pos, R) { // stronger when big and near. The game shows it through fx.view
+    if (calm || !camera) return; camera.getWorldPosition(t4); const d = Math.max(0.4, t4.distanceTo(pos)), k = Math.min(1, R / 3) * Math.min(1, 1.5 * R / (d + R * 0.5)); if (k < shakeNow.k * Math.exp(-shakeNow.t * 5)) return; shakeNow.t = 0; shakeNow.k = k; shakeNow.seed = rand(TAU); shakeNow.on = true;
+  }
+  const DUST = [0.62, 0.55, 0.46], ASH = [0.17, 0.16, 0.16], ASH2 = [0.3, 0.29, 0.28], ORANGE = [1, 0.45, 0.1];
+  const BLAST = { grenade: { fire: 11, smoke: 7, bits: 9, sparks: 34 }, rocket: { fire: 12, smoke: 6, bits: 7, sparks: 40 }, mine: { fire: 11, smoke: 8, bits: 16, sparks: 30, up: 1 }, bomber: { fire: 12, smoke: 6, bits: 16, sparks: 40 }, drone: { fire: 7, smoke: 3, bits: 12, sparks: 22 }, boss: { fire: 16, smoke: 10, bits: 26, sparks: 60, more: 6 } };
+  function blastAt(pos, R, kind, tint, hull, solid) {
+    const K = BLAST[kind] || BLAST.grenade, F = Math.min(1.45, R * (kind === 'drone' ? 0.6 : 0.4)), many = (n) => Math.max(1, Math.round(n * (LOW ? 0.5 : 1))), h = above(pos), low = h < F * 1.1, c = rgb(tint);
+    const at = new V3().copy(pos); if (low) at.addScaledVector(floorUp, Math.max(0, F * 0.3 - h));
+    // flash: two frames of white, a glow that lights the floor, then the pressure wave out to the real damage radius
+    emit(at, ZERO, { life: 0.09, s0: F * 2.4, s1: F * 1.8, c: WHITE, cell: FLARE, b: 1, cover: 0.4 }); emit(at, ZERO, { life: 0.09, s0: F * 1.9, s1: F * 2.2, c: WHITE, b: 1, cover: 0.5 }); emit(at, ZERO, { life: 0.3, s0: F * 2.6, s1: F * 3.4, c: ORANGE, b: 0.8, cover: 0 });
+    waves.push({ p: at.clone().addScaledVector(floorUp, low ? floorY + 0.02 - at.dot(floorUp) : 0), R, t: 0, low, c, F });
+    for (let i = 0, n = many(K.fire); i < n; i++) { // the same puffs are fire first and smoke afterwards
+      randDir(dirV); const e = dirV.dot(floorUp); if (low && e < 0) dirV.addScaledVector(floorUp, -1.7 * e); if (K.up) dirV.addScaledVector(floorUp, 0.8).normalize(); const w = i ? rand(0.45, 1) : 0;
+      t3.copy(at).addScaledVector(dirV, F * 0.22 * w); dirV.multiplyScalar(F * 5 * w); const l = rand(1.3, 2.3);
+      puff(t3, dirV, { life: l, s0: F * 0.22, s1: F * (i ? rand(0.5, 0.78) : 0.95), heat: rand(1.15, 1.45), cool: rand(0.32, 0.6), c: i % 3 ? ASH : ASH2, drag: 5.5, rise: F * rand(0.12, 0.35), grow: 9, a: 0.97 });
+    }
+    for (let i = 0, n = many(K.smoke); i < n; i++) { randDir(dirV); if (dirV.dot(floorUp) < 0) dirV.reflect(floorUp); t3.copy(at).addScaledVector(dirV, F * 0.35); dirV.multiplyScalar(F * 1.6); puff(t3, dirV, { delay: rand(0.05, 0.25), life: rand(2.3, 3.6), s0: F * 0.3, s1: F * rand(0.75, 1.15), heat: 0.45, cool: 0.35, c: i % 2 ? ASH2 : ASH, drag: 2.6, rise: F * rand(0.15, 0.4), grow: 1.8, a: 0.66 }); }
+    if (low) { // dust pushed out along the floor, and what stays behind
+      for (let i = 0, n = many(12), a0 = rand(TAU); i < n; i++) { const a = a0 + i / n * TAU + rand(-0.15, 0.15); dirV.set(0, 0, 0).addScaledVector(floorX, Math.cos(a)).addScaledVector(floorZ, Math.sin(a)); t3.copy(waves[waves.length - 1].p).addScaledVector(dirV, F * 0.4).addScaledVector(floorUp, F * 0.08); dirV.multiplyScalar(R * rand(1.9, 2.7)); puff(t3, dirV, { life: rand(0.9, 1.5), s0: F * 0.12, s1: F * rand(0.35, 0.5), c: DUST, a: 0.5, drag: 3.6, rise: 0.12, grow: 4 }); }
+      const m = scorches[sNext]; sNext = (sNext + 1) % scorches.length; m.on = true; m.p.copy(waves[waves.length - 1].p).addScaledVector(floorUp, -0.008); m.size = Math.min(1.1, F * 0.8); m.rot = rand(TAU); m.age = 0; m.life = 14;
+    }
+    for (let i = 0, n = many(K.sparks); i < n; i++) { randDir(dirV); if (low && dirV.dot(floorUp) < 0) dirV.reflect(floorUp); dirV.multiplyScalar(R * rand(1.6, 5.5)); emit(at, dirV, { life: rand(0.35, 1.1), s0: 0.006 + F * 0.012, s1: 0.002, c: i % 3 ? HOT : i % 2 ? ORANGE : c, stretch: 0.035, drag: 1.9, g: 5, cover: 0 }); }
+    if (solid) for (let i = 0, n = many(K.bits); i < n; i++) { const d = chunks[dNext]; dNext = (dNext + 1) % MAXD; d.on = true; d.p.copy(at); randDir(d.v); if (low && d.v.dot(floorUp) < 0) d.v.reflect(floorUp); d.v.multiplyScalar(rand(1.8, 5) * (0.6 + F)).addScaledVector(floorUp, 1.2 * F); randDir(d.ax); d.w = rand(6, 20); d.q.setFromAxisAngle(d.ax, rand(TAU)); d.s = F * rand(0.025, i % 4 ? 0.06 : 0.11); d.age = 0; d.life = rand(1.1, 2.2); d.col.setHex(kind === 'drone' || kind === 'boss' || kind === 'bomber' ? (i % 3 ? hull : C.frame) : i % 3 ? 0x2b2c2c : 0x6d6a64); d.hot = i % 3 === 0 && !LOW ? rand(0.4, 0.9) : 0; d.acc = 0; }
+    glare = Math.max(glare, Math.min(1.2, F)); shake(pos, R);
+    if (K.more) for (let i = 0; i < K.more; i++) { randDir(dirV); later.push({ t: 0.12 + i * 0.11 + rand(0.05), p: new V3().copy(pos).addScaledVector(dirV, F * 0.75), R: R * rand(0.28, 0.42), tint, hull }); }
+  }
+  const waves = [];
+  function updateBlasts(dt) {
+    glare *= Math.exp(-9 * dt);
+    for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) { const b = later.splice(i, 1)[0]; blastAt(b.p, b.R, 'drone', b.tint, b.hull, true); }
+    for (const m of scorches) { if (!m.on) continue; m.age += dt; const k = m.age / m.life; if (k >= 1) { m.on = false; continue; } const a = Math.min(1, (1 - k) * 3) * Math.min(1, m.age / 0.08), hot = Math.max(0, 1 - m.age / 1.6); flat(m.p, m.size * 1.25, SOOT, a * 0.5, 1, GLOW); flat(m.p, m.size, SOOT, a * 0.85, 1, SCORCH, m.rot); flat(m.p, m.size * 0.62, ORANGE, hot * hot * 0.75, 0.1, SCORCH, m.rot + 1); }
+    for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; w.t += dt; const k = w.t / 0.32; if (k >= 1) { waves.splice(i, 1); continue; } const e = 1 - (1 - k) * (1 - k), f = 1 - k; if (w.low) { flat(w.p, w.R * e / 0.82, WHITE, f * 0.34, 0.5, RING); flat(w.p, w.F * 3.2, ORANGE, f * f * 0.75, 0, GLOW); } else sprite(w.p, w.R * e * 0.7, WHITE, f * 0.22, 0.4, RING); }
+    let n = 0;
+    for (const s of puffs) { if (!s.on) { s.z = -1; continue; } s.age += dt; if (s.age >= s.life) { s.on = false; s.z = -1; continue; } if (s.age < 0) { s.z = -1; continue; } s.v.multiplyScalar(Math.exp(-s.drag * dt)); s.p.addScaledVector(s.v, dt).addScaledVector(floorUp, s.rise * dt); s.rot += s.spin * dt; s.z = t3.subVectors(s.p, camP).dot(t4.crossVectors(camU, camR)); n++; }
+    puffMesh.visible = n > 0; if (n) {
+      for (let i = 1; i < MAXF; i++) { const s = puffOrder[i]; let j = i; while (j && puffOrder[j - 1].z < s.z) { puffOrder[j] = puffOrder[j - 1]; j--; } puffOrder[j] = s; } // far to near, hidden ones last
+      for (let i = 0; i < n; i++) { const s = puffOrder[i], o = i * 4, k = s.age / s.life, size = s.s0 + (s.s1 - s.s0) * (1 - Math.exp(-s.grow * s.age)), heat = Math.max(0, s.heat * (1 - s.age / s.cool)), near = clamp01((s.z - size * 0.15) / 0.35), wear = Math.max(0, (k - 0.25) / 0.75);
+        fAt[o] = s.p.x; fAt[o + 1] = s.p.y; fAt[o + 2] = s.p.z; fAt[o + 3] = size; fHow[o] = s.rot; fHow[o + 1] = 0.05 + 0.85 * wear * wear * (3 - 2 * wear); fHow[o + 2] = heat; fHow[o + 3] = s.cell + 0.97 * s.a * near * Math.min(1, s.age / 0.03 + 0.4) * (1 - Math.pow(k, 1.3)); fCol[o] = s.c[0]; fCol[o + 1] = s.c[1]; fCol[o + 2] = s.c[2]; fCol[o + 3] = glare * 0.4; }
+      puffGeo.instanceCount = n; for (const a of ['at', 'how', 'smoke']) puffGeo.attributes[a].needsUpdate = true; puffMat.uniforms.room.value.copy(room);
+    }
+    if (shakeNow.on && !down) { const v = fx.view, t = (shakeNow.t += dt), k = shakeNow.k * Math.exp(-t * 5.5), S2 = shakeNow.seed; if (k < 0.02) { shakeNow.on = false; shakeNow.k = 0; v.roll = v.drop = 0; v.zoom = 1; } else { v.roll = k * 0.05 * Math.sin(t * 47 + S2) + k * 0.018 * Math.sin(t * 83); if (Math.abs(v.roll) < 0.0011) v.roll = 0.0011; v.drop = k * 0.022 * Math.sin(t * 61 + S2 * 2); const c2 = Math.cos(v.roll), n2 = Math.abs(Math.sin(v.roll)), A = camera.aspect || 0.5; v.zoom = Math.max((A * n2 + c2) / (1 - 2 * Math.abs(v.drop)), c2 + n2 / A); } } else if (down) shakeNow.on = false;
+  }
+  // Friend matches keep the camera still and turn the world: what is in the air and on the floor turns along.
+  let turned = false;
+  function setTurn(to) {
+    turned = !!to;
+    turnD.copy(to || turnD.identity()); turnQ.invert().premultiply(turnD); const d = turnQ.clone(); turnQ.copy(turnD); if (Math.abs(d.w) > 0.9999999) return;
+    floorX.set(1, 0, 0).applyQuaternion(turnQ); floorUp.set(0, 1, 0).applyQuaternion(turnQ); floorZ.set(0, 0, 1).applyQuaternion(turnQ);
+    for (const L of [puffs, parts, chunks]) for (const s of L) if (s.on) { s.p.applyQuaternion(d); s.v.applyQuaternion(d); } for (const L of [scorches, waves, later]) for (const s of L) s.p.applyQuaternion(d); for (const t of trails) for (const p of t.pts) p.applyQuaternion(d);
+  }
+
   const beams = Array.from({ length: 24 }, () => ({ on: false, a: new V3(), b: new V3() }));
   let bNext = 0;
   // Hit marks. size in metres, n marks per hit scattered over spread, drops thrown off, life in seconds.
@@ -634,30 +748,8 @@ function createVisuals(THREE, opts = {}) {
         emit(pos, dirV, { life: rand(0.18, 0.45), s0: size * 0.055, s1: 0.001, c: i % 3 ? c : HOT, stretch: 0.045, drag: 3, g: 4 });
       }
     },
-    explosion(pos, { size = 0.6, color = 0xff8a2a, debris: solid = true, hull = C.shell2 } = {}) {
-      const c = rgb(color), s = size;
-      emit(pos, ZERO, { life: 0.13, s0: s * 2.2, s1: s * 1.1, c: WHITE, cell: FLARE, b: 1.3 });
-      emit(pos, ZERO, { life: 0.4, s0: s * 0.7, s1: s * 1.9, c, b: 1.1, cover: 0.3, ease: 0.5 });
-      emit(pos, ZERO, { life: 0.42, s0: s * 0.3, s1: s * 2.3, c, cell: RING, b: 1, ease: 0.45 });
-      emit(pos, ZERO, { delay: 0.06, life: 0.5, s0: s * 0.2, s1: s * 1.7, c: HOT, cell: RING, b: 0.55, ease: 0.45 });
-      for (let i = 0; i < 9 * amount; i++) { // fire puffs that cool to the enemy colour
-        randDir(dirV).multiplyScalar(rand(0.4, 1.5) * s); t3.copy(pos).addScaledVector(dirV, 0.18);
-        emit(t3, dirV, { life: rand(0.3, 0.55), s0: s * 0.35, s1: s * 0.7, c: HOT, c2: c, cell: SMOKE, b: 1, cover: 0.45, drag: 3, spin: rand(-2, 2) });
-      }
-      for (let i = 0; i < 8 * amount; i++) { // smoke
-        randDir(dirV).multiplyScalar(rand(0.3, 1) * s); dirV.y += 0.35 * s; t3.copy(pos).addScaledVector(dirV, 0.25);
-        emit(t3, dirV, { delay: rand(0.08, 0.2), life: rand(0.7, 1.3), s0: s * 0.3, s1: s * 0.95, c: [0.2, 0.2, 0.23], cell: SMOKE, b: 0.75, cover: 1, drag: 2, spin: rand(-0.8, 0.8) });
-      }
-      for (let i = 0; i < 26 * amount; i++) {
-        randDir(dirV).multiplyScalar(rand(3, 9) * s);
-        emit(pos, dirV, { life: rand(0.3, 0.8), s0: s * 0.022, s1: 0.001, c: i % 2 ? HOT : c, stretch: 0.05, drag: 2.2, g: 3 });
-      }
-      if (solid) for (let i = 0; i < 10 * amount; i++) {
-        const d = chunks[dNext]; dNext = (dNext + 1) % MAXD;
-        d.on = true; d.p.copy(pos); randDir(d.v).multiplyScalar(rand(1.5, 4) * s); d.v.y += s * 1.2; randDir(d.ax); d.w = rand(4, 14);
-        d.q.setFromAxisAngle(d.ax, rand(TAU)); d.s = s * rand(0.05, 0.13); d.age = 0; d.life = rand(0.7, 1.2); d.col.setHex(i % 3 ? hull : C.frame);
-      }
-    },
+    // size is the blast's radius in metres: the pressure wave on the floor stops exactly there. kind: grenade rocket mine bomber drone boss. color only tints a few sparks.
+    explosion(pos, { size = 0.6, color = 0xff8a2a, debris: solid = true, hull = C.shell2, kind = size < 1.3 ? 'drone' : 'grenade' } = {}) { blastAt(pos, size, kind, color, hull, solid); },
     flashbang(pos, { size = 1.2, range = 8 } = {}) {
       emit(pos, ZERO, { life: 0.5, s0: size * 2.6, s1: size * 1.2, c: WHITE, cell: FLARE, b: 1.4, cover: 0.6 });
       emit(pos, ZERO, { life: 0.7, s0: size * 1.6, s1: size * 3, c: rgb(C.flashbang), b: 1.2, cover: 0.6 });
@@ -666,6 +758,7 @@ function createVisuals(THREE, opts = {}) {
         randDir(dirV).multiplyScalar(rand(3, 9) * size);
         emit(pos, dirV, { life: rand(0.3, 0.7), s0: 0.02 * size, s1: 0.001, c: WHITE, stretch: 0.05, drag: 3 });
       }
+      for (let i = 0; i < (LOW ? 4 : 8); i++) { randDir(dirV).multiplyScalar(size * 1.6); puff(pos, dirV, { delay: 0.05, life: rand(1, 1.8), s0: size * 0.2, s1: size * rand(0.45, 0.7), c: [0.78, 0.78, 0.8], a: 0.5, drag: 3, rise: 0.15, grow: 4 }); } glare = 1.2; shake(pos, size * 1.2);
       if (camera) { // brighter when it is close and in view
         camera.getWorldPosition(t3); camera.getWorldDirection(t4); t2.subVectors(pos, t3);
         const near = clamp01(1 - t2.length() / range), facing = clamp01(0.35 + 0.65 * t4.dot(t2.normalize()));
@@ -793,7 +886,7 @@ function createVisuals(THREE, opts = {}) {
     }
     fx.whiteout = fx.whiteout > 0.004 ? fx.whiteout * Math.exp(-1.9 * dt) : 0;
     for (const s of stains) if (s.a > 0.01) for (const b of s.bits) { t3.copy(s.p).addScaledVector(camR, b.x * s.size).addScaledVector(camU, b.y * s.size); drawInk(t3, b.r * s.size, s.a, b.cell, b.rot); }
-    updateMarks(dt, false);
+    updateMarks(dt, false); updateBlasts(dt);
     // smoke first so light draws over it
     for (let pass = 0; pass < 2; pass++) for (const s of parts) {
       if (!s.on || (s.cover >= 1) !== (pass === 0)) continue;
@@ -833,7 +926,9 @@ function createVisuals(THREE, opts = {}) {
     for (const d of chunks) {
       if (!d.on) continue;
       d.age += dt; const k = d.age / d.life; if (k >= 1) { d.on = false; continue; }
-      d.v.y -= 5 * dt; d.p.addScaledVector(d.v, dt); d.q.premultiply(qt.setFromAxisAngle(d.ax, d.w * dt));
+      d.v.addScaledVector(floorUp, -7 * dt); d.p.addScaledVector(d.v, dt);
+      const under = d.s * 0.5 - above(d.p); if (under > 0) { d.p.addScaledVector(floorUp, under); const f = d.v.dot(floorUp); d.v.multiplyScalar(0.55).addScaledVector(floorUp, -f * 0.55 + Math.max(0, -f) * 0.32); d.w *= 0.55; }
+      if (d.hot > d.age && (d.acc += dt) > 0.03) { d.acc = 0; emit(d.p, ZERO, { life: 0.45, s0: d.s * 0.9, s1: d.s * 2.2, c: [0.22, 0.21, 0.21], cell: SMOKE, b: 0.6, cover: 1 }); emit(d.p, ZERO, { life: 0.12, s0: d.s * 1.6, s1: d.s, c: ORANGE, b: 0.9, cover: 0 }); } d.q.premultiply(qt.setFromAxisAngle(d.ax, d.w * dt));
       debris.setMatrixAt(n, mat4.compose(d.p, d.q, sc.setScalar(d.s * Math.min(1, (1 - k) * 3)))); debris.setColorAt(n, d.col); n++;
     }
     debris.count = n; debris.visible = n > 0;
@@ -852,7 +947,7 @@ function createVisuals(THREE, opts = {}) {
   /* ================= models ================= */
   const live = new Set(), cache = new Map();
   // Light of the real room on painted parts. room eases toward roomTo, so 5 updates a second still look smooth.
-  const room = new THREE.Color(1, 1, 1), roomTo = new THREE.Color(1, 1, 1), ROOM_FLOOR = 0.42;
+  const room = new THREE.Color(1, 1, 1), roomTo = new THREE.Color(1, 1, 1), roomEased = new THREE.Color(1, 1, 1), ROOM_FLOOR = 0.42;
   function setRoomLight(r, g, b) {
     if (!(Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b))) return;
     r = clamp01(r); g = clamp01(g); b = clamp01(b);
@@ -932,7 +1027,7 @@ function createVisuals(THREE, opts = {}) {
     // Blow up, remove from the scene and free it.
     explode(o = {}) {
       this.object3d.getWorldPosition(t4);
-      fx.explosion(t4.clone(), { size: this.radius * 1.7, color: this.color, ...o });
+      fx.explosion(t4.clone(), { size: this.radius * (this.kind === 'boss' ? 2.4 : 2.2), color: this.color, kind: this.kind === 'boss' ? 'boss' : 'drone', ...o });
       this.object3d.removeFromParent(); this.dispose();
     }
     update(dt) { if (!this.stepped) { this.stepped = true; this.step(dt); } }
@@ -1910,16 +2005,17 @@ function createVisuals(THREE, opts = {}) {
     human(o) { return human ? new Human(o) : null; },
     looks: LOOKS,
     // Height of the real floor, for soft shadows under drones and bosses. null turns them off.
+    setTurn, // friend matches: the inverse of the phone's turn, every frame before update
     setFloor(y) { floorY = Number.isFinite(y) ? y : null; },
     types: { drone: Object.keys(DRONES), boss: Object.keys(BOSSES), blaster: Object.keys(BLASTERS), projectile: Object.keys(PROJECTILES), melee: Object.keys(MELEE), prop: Object.keys(PROPS) },
     drone: maker('drone', DRONES), boss: maker('boss', BOSSES), blaster: maker('blaster', BLASTERS), projectile: maker('projectile', PROJECTILES), melee: maker('melee', MELEE), prop: maker('prop', PROPS), build: assemble,
     // Build every model now, so nothing hitches when it first appears mid-fight.
     preload() { for (const [k, t] of [['drone', DRONES], ['boss', BOSSES], ['blaster', BLASTERS], ['projectile', PROJECTILES], ['melee', MELEE], ['prop', PROPS], ['fighter', FIGHTERS]]) for (const [n, d] of Object.entries(t)) if (!cache.has(k + n)) build(k + n, d); },
     update(dt) {
-      dt = Math.min(dt, 0.05); q = 0; room.lerp(roomTo, 1 - Math.exp(-6 * dt)); debris.material.color.copy(room);
+      dt = Math.min(dt, 0.05); q = 0; roomEased.lerp(roomTo, 1 - Math.exp(-6 * dt)); room.setRGB(roomEased.r + glare * 0.6, roomEased.g + glare * 0.33, roomEased.b + glare * 0.12); debris.material.color.copy(room);
       for (const m of live) { // shadows first, so everything else draws over them
         if (m.kind === 'human') { if (m.shown()) m.shadow(); continue; }
-        const fallen = m.kind === 'fighter'; if (!fallen && (floorY === null || (m.kind !== 'drone' && m.kind !== 'boss'))) continue; if (!m.shown()) continue;
+        const fallen = m.kind === 'fighter'; if (!fallen && (floorY === null || turned || (m.kind !== 'drone' && m.kind !== 'boss'))) continue; if (!m.shown()) continue;
         m.object3d.getWorldPosition(t3); const s = m.object3d.scale.x;
         if (fallen) { const h = m.part.hips.position, low = clamp01((0.93 - h.y) / 0.76), u = m.hullMat.uniforms.fade.value; shade(t3.x + h.x * s * 1.6, t3.y + 0.012, t3.z, (0.42 + low * 0.55) * s, 0.34 * s, 0.6 * (1 - u)); continue; }
         const up = Math.max(0, t3.y - floorY), r = m.radius * s; shade(t3.x, floorY + 0.01, t3.z, r * (1.1 + up * 0.35), r * (1.1 + up * 0.35), 0.5 / (1 + up * 0.7));
@@ -1932,7 +2028,7 @@ function createVisuals(THREE, opts = {}) {
       for (const m of [...live]) { m.object3d.removeFromParent(); m.dispose(); }
       for (const s of cache.values()) { s.vol?.tex.dispose(); for (const p of Object.values(s.parts)) { p.geo.hull?.dispose(); p.geo.glow?.dispose(); } }
       if (human) { for (const g of Object.values(human.geo)) g.dispose(); human.map.dispose(); human.bumps.dispose(); human.mask.dispose(); human = null; }
-      cache.clear(); trails.length = 0; sights.length = 0; qMesh.removeFromParent(); debris.removeFromParent(); qGeo.dispose(); qMat.dispose(); chunkGeo.dispose(); debris.material.dispose(); debris.dispose(); atlas.dispose(); detail.dispose(); roomTex.dispose(); noVol.dispose(); stains.clear();
+      cache.clear(); trails.length = 0; sights.length = 0; qMesh.removeFromParent(); debris.removeFromParent(); qGeo.dispose(); qMat.dispose(); puffMesh.removeFromParent(); puffGeo.dispose(); puffMat.dispose(); puffTex.dispose(); chunkGeo.dispose(); debris.material.dispose(); debris.dispose(); atlas.dispose(); detail.dispose(); roomTex.dispose(); noVol.dispose(); stains.clear();
     },
   };
 }
