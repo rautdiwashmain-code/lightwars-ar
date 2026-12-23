@@ -22,8 +22,8 @@
 .lwc-edit #hud #msg,.lwc-edit #hud #hint,.lwc-edit #hud #arrows,.lwc-edit #hud #buff{visibility:hidden}
 #lwc{position:fixed;inset:0;z-index:8;touch-action:none;color:#f4f7ef;font:600 15px/1.2 Saira,system-ui,sans-serif}
 #lwc-dim{position:fixed;inset:0;background:#0b110fb3;pointer-events:none}
-#lwc .panel{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));max-width:480px;margin:0 auto;padding:10px;display:grid;gap:8px;background:#0b110ff2;border:1.5px solid #ffffff4d;border-radius:8px;transition:opacity .12s}
-#lwc .panel.low{top:auto;bottom:max(12px,env(safe-area-inset-bottom))}
+#lwc .panel{position:absolute;left:max(12px,var(--sal,env(safe-area-inset-left)));right:max(12px,var(--sar,env(safe-area-inset-right)));top:max(12px,var(--sat,env(safe-area-inset-top)));max-width:480px;margin:0 auto;padding:10px;display:grid;gap:8px;background:#0b110ff2;border:1.5px solid #ffffff4d;border-radius:8px;transition:opacity .12s}
+#lwc .panel.low{top:auto;bottom:max(12px,var(--sab,env(safe-area-inset-bottom)))}
 #lwc.moving .panel{opacity:.12;pointer-events:none}
 #lwc button{min-height:44px;padding:0 6px;border-radius:6px;border:1.5px solid #ffffff4d;font:inherit;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lwc button:disabled{opacity:.4}
@@ -70,7 +70,7 @@
   function create({ hud, onOpen, onClose, onChange } = {}) {
     const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
     const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.append(probe);
+    probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:var(--sat,env(safe-area-inset-top)) var(--sar,env(safe-area-inset-right)) var(--sab,env(safe-area-inset-bottom)) var(--sal,env(safe-area-inset-left))'; document.body.append(probe);
     const data = load(); let editing = false, placed = new Map();
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { return false; } };
     const side = () => innerWidth > innerHeight ? 'l' : 'p';

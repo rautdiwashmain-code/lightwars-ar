@@ -1,6 +1,6 @@
 // Ready-made lobby screen: name, host or join by code, colours, teams, start, results.
 // mountLobby(element, pvp, {onPlay, onClose}) returns an unmount function. All player text is set as text, never HTML.
-import { COLOURS, MODES } from './pvp.js?v=28';
+import { COLOURS, MODES } from './pvp.js?v=29';
 
 const SAY = {
   room_not_found: 'No room with that code. Check it with the host.', room_full: 'That room is full.',
@@ -12,7 +12,7 @@ const SAY = {
 };
 const TEAM = { sun: 'Sun', moon: 'Moon' };
 const CSS = `
-.lwl{--ink:#f1f4fa;--lime:#9cbcff;--bg:#15213a;--panel:#1f3052;--line:#ffffff2b;--cut:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);color:var(--ink);background:var(--bg);font:16px/1.45 Saira,system-ui,sans-serif;box-sizing:border-box;min-height:100%;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
+.lwl{--ink:#f1f4fa;--lime:#9cbcff;--bg:#15213a;--panel:#1f3052;--line:#ffffff2b;--cut:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);color:var(--ink);background:var(--bg);font:16px/1.45 Saira,system-ui,sans-serif;box-sizing:border-box;min-height:100%;padding:max(20px,var(--sat,env(safe-area-inset-top))) max(20px,var(--sar,env(safe-area-inset-right))) max(20px,var(--sab,env(safe-area-inset-bottom))) max(20px,var(--sal,env(safe-area-inset-left)));display:flex;flex-direction:column;gap:16px}
 .lwl *{box-sizing:border-box;min-width:0}.lwl h2{font:800 40px/1 'Saira Extra Condensed',Impact,sans-serif;margin:0;letter-spacing:.02em}
 .lwl p{margin:0}.lwl button,.lwl input{font:inherit;min-height:48px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:inherit;padding:0 16px}
 .lwl button{cursor:pointer;touch-action:manipulation}.lwl button:focus-visible,.lwl input:focus-visible{outline:3px solid #fff;outline-offset:2px}

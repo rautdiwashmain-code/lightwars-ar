@@ -1,7 +1,7 @@
 // Shop and round screen for the Rounds mode. mountRounds(element, pvp) returns an unmount function.
 // Draws over the game while a rounds match runs, and hides itself in the other modes. All player text is set as text, never HTML.
-import { SHOP, AMMO, ROUNDS } from './rounds.js?v=28';
-import { MED } from './med.js?v=28';
+import { SHOP, AMMO, ROUNDS } from './rounds.js?v=29';
+import { MED } from './med.js?v=29';
 
 const SAY = {
   no_coins: 'Not enough coins', guns_full: 'Two guns is the limit. Hand one back first', ammo_full: 'You can’t carry more of that',
@@ -18,7 +18,7 @@ const CSS = `
 .lwr{--ink:#e6eae2;--lime:#d2ff3c;--blue:#59d8ff;--bg:#0b110f;--line:#2a322f;--dim:#a9b3ac;color:var(--ink);font:16px/1.35 Saira,system-ui,sans-serif}
 .lwr *{box-sizing:border-box;min-width:0}.lwr [hidden]{display:none!important}.lwr h2,.lwr .n{font:800 34px/1 'Saira Extra Condensed',Impact,sans-serif;margin:0}
 .lwr button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}.lwr button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.lwr .shop{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.lwr .shop{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column;padding:max(14px,var(--sat,env(safe-area-inset-top))) max(16px,var(--sar,env(safe-area-inset-right))) max(14px,var(--sab,env(safe-area-inset-bottom))) max(16px,var(--sal,env(safe-area-inset-left)))}
 .lwr .head{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:end;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .lwr .head p{margin:0;color:var(--dim)}.lwr .coins{color:var(--lime);text-align:right}.lwr .clock{text-align:right}
 .lwr .list{flex:1;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:4px 0 12px}
