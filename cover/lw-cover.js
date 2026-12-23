@@ -1,8 +1,9 @@
 /*
  * Lightwars cover: deployable walls and landmines. Original design, built in code. Plain <script>, needs three.js (passed in).
  *
- *   const cv = LWCover.create(THREE, { scene, camera, floor: -1.45, on })
+ *   const cv = LWCover.create(THREE, { scene, camera, floor: -1.45, on, vis })
  *       on(name, data)   'wall' 'down' 'hit' 'mine' 'armed' 'left' : for sounds and hints
+ *       vis              optional, the visuals module: walls and mines take its worn-metal finish
  *   cv.reset()                      new game: 4 walls, 2 mines, nothing standing
  *   cv.update(dt)                   every frame, before render
  *   cv.wallsLeft, cv.minesLeft
@@ -54,7 +55,7 @@
   function heading(q) { const x = -2 * (q.x * q.z + q.w * q.y), z = -(1 - 2 * (q.x * q.x + q.y * q.y)); return { yaw: wrap(Math.atan2(x, -z) + biasNow()), north: sense.north }; }
 
   /* ---------- Models ---------- */
-  function kit(THREE, colors) {
+  function kit(THREE, colors, vis) {
     const V = THREE.Vector3, W = RULES.width, H = RULES.height;
     const std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .25, ...o });
     const box = new THREE.BoxGeometry(1, 1, 1);
@@ -68,18 +69,29 @@
     // Scuffed, poured surface, so the slabs do not look like flat plastic
     const skin = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#dcdcdc'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2600; i++) { const v = 170 + Math.random() * 85 | 0; g.fillStyle = `rgba(${v},${v},${v},.35)`; const q = Math.random() * 5 + 1; g.fillRect(Math.random() * 256, Math.random() * 256, q, q); } g.strokeStyle = '#8885'; for (let i = 0; i < 26; i++) { g.lineWidth = Math.random() * 1.5; g.beginPath(); const x = Math.random() * 256, y = Math.random() * 256; g.moveTo(x, y); g.lineTo(x + Math.random() * 60 - 30, y + Math.random() * 40 - 20); g.stroke(); } const f = g.createLinearGradient(0, 0, 0, 256); f.addColorStop(0, '#fff0'); f.addColorStop(1, '#4b453b55'); g.fillStyle = f; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); return t; })();
 
+    // Box with cut edges, for the worn-metal finish of the visuals module
+    const plate = (w, h, d, b = Math.min(w, h, d) * .16) => { const s = new THREE.Shape(), x = w / 2 - b, y = h / 2 - b; s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * b, bevelEnabled: true, bevelSegments: 1, bevelSize: b, bevelThickness: b, steps: 1 }); g.translate(0, 0, b - d / 2); const N = g.attributes.normal, e = new Float32Array(N.count); for (let i = 0; i < e.length; i++) e[i] = Math.max(Math.abs(N.getX(i)), Math.abs(N.getY(i)), Math.abs(N.getZ(i))) < .95 ? 1 : 0; g.setAttribute('edge', new THREE.BufferAttribute(e, 1)); return g; }; // edge: where the paint chips
+    const spare = []; // own walls with that finish take a moment to build, so they are used again
+
     // A folding barricade: dark frame, three armour leaves, light in the seams. `solid` false lets the player see out from behind it.
     function wall(solid) {
+      if (!solid && spare.length) return spare.pop();
       const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-      const dark = std(colors.dark, { metalness: .5 }), hull = std(colors.hull, solid ? { map: skin, bumpMap: skin, bumpScale: 1.5, roughness: .8 } : { transparent: true, opacity: .3, depthWrite: false }), light = new THREE.MeshBasicMaterial(solid ? { color: colors.you } : { color: colors.you, transparent: true, opacity: .55, depthWrite: false }), seam = solid ? .025 : .009, glass = new THREE.MeshBasicMaterial({ color: colors.you, transparent: true, opacity: solid ? .0 : .1, side: THREE.DoubleSide, depthWrite: false });
+      const dark = std(colors.dark, { metalness: .5 }), hull = std(colors.hull, solid ? { map: skin, bumpMap: skin, bumpScale: 1.5, roughness: .8 } : { transparent: true, opacity: .3, depthWrite: false }), light = new THREE.MeshBasicMaterial(solid ? { color: colors.you } : { color: colors.you, transparent: true, opacity: .55, depthWrite: false }), seam = solid ? (vis ? .014 : .025) : .009, glass = new THREE.MeshBasicMaterial({ color: colors.you, transparent: true, opacity: solid ? .0 : .1, side: THREE.DoubleSide, depthWrite: false });
       const cracks = new THREE.MeshBasicMaterial({ map: crackTex[0], color: solid ? colors.dark : 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
-      const add = (m, w, h, d, x, y, z, ry = 0, parent = body) => { const o = new THREE.Mesh(box, m); o.scale.set(w, h, d); o.position.set(x, y, z); o.rotation.y = ry; parent.add(o); return o; };
+      const built = [], still = [], real = m => vis && (m === dark || (m === hull && solid));
+      const finish = (m, w, h, d) => ({ geometry: plate(w, h, d), color: m === dark ? 0x4d5255 : 0xb4b5ab, kind: m === dark ? 'metal' : 'paint' });
+      const model = (list, parent) => { const b = vis.build(list, { tile: 1.6, wear: .8 }); for (const x of list) x.geometry.dispose(); built.push(b); parent.add(b.object3d); return b.object3d; };
+      const add = (m, w, h, d, x, y, z, ry = 0, parent = body, moves = false) => {
+        if (real(m) && moves) { const o = model([finish(m, w, h, d)], parent); o.position.set(x, y, z); return o; }
+        if (real(m)) { const a = parent.rotation.y, q = parent.position; still.push({ ...finish(m, w, h, d), position: [q.x + x * Math.cos(a) + z * Math.sin(a), y, q.z - x * Math.sin(a) + z * Math.cos(a)], rotation: [0, a + ry, 0] }); return null; }
+        const o = new THREE.Mesh(box, m); o.scale.set(w, h, d); o.position.set(x, y, z); o.rotation.y = ry; parent.add(o); return o; };
       const leaf = W / 3, fold = .32, wing = leaf * Math.cos(fold), back = leaf * Math.sin(fold);
       const slabs = [];
       for (const k of [-1, 0, 1]) {
         const p = new THREE.Group(); p.position.set(k * (leaf / 2 + wing / 2), 0, Math.abs(k) * back / 2); p.rotation.y = -k * fold; body.add(p);
         const w = leaf - .035;
-        slabs.push(add(hull, w, .74, .05, 0, .5, 0, 0, p), add(hull, w, .44, .05, 0, 1.13, 0, 0, p), add(hull, w, .42, .05, 0, 1.64, 0, 0, p));
+        slabs.push(add(hull, w, .74, .05, 0, .5, 0, 0, p, k < 0), add(hull, w, .44, .05, 0, 1.13, 0, 0, p), add(hull, w, .42, .05, 0, 1.64, 0, 0, p, k !== 0));
         for (const y of [.89, 1.39]) add(light, w * .82, seam, .062, 0, y, 0, 0, p);
         if (solid) add(dark, w, H - .1, .02, 0, H / 2, 0, 0, p); // nothing shows through the gaps
         add(dark, leaf, .09, .1, 0, .06, 0, 0, p); add(dark, leaf, .07, .09, 0, H - .035, 0, 0, p);
@@ -89,6 +101,10 @@
         if (!solid) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, H - .15), glass); f.position.y = H / 2; p.add(f); }
       }
       for (const k of [-1, 1]) { add(dark, .055, H, .09, k * leaf / 2, H / 2, 0); add(dark, .06, H, .09, k * (leaf / 2 + wing), H / 2, back, 0); add(dark, .1, .05, .42, k * leaf / 2, .03, .12); }
+      if (vis) {
+        for (const x of [-1, 1]) for (const y of [.12, .7, 1.25, 1.86]) for (const z of [-1, 1]) still.push({ geometry: new THREE.CylinderGeometry(.013, .015, .012, 6), color: 0xb6babb, kind: 'metal', position: [x * leaf / 2, y, z * .049], rotation: [Math.PI / 2, 0, 0] });
+        model(still, body);
+      }
       const mats = [dark, hull, light, glass, cracks], tint = new THREE.Color(colors.you), low = new THREE.Color(colors.foe), white = new THREE.Color(0xffffff);
       return {
         g, body,
@@ -96,19 +112,21 @@
           body.scale.set(.7 + .3 * Math.min(1, rise), Math.max(.02, rise * (1 - melt * .9)), 1); body.rotation.x = flash * .035;
           const n = hp > .9 ? 0 : hp > .7 ? 1 : hp > .45 ? 2 : hp > .22 ? 3 : 4; if (n && cracks.map !== crackTex[n - 1]) cracks.map = crackTex[n - 1]; cracks.opacity = n ? (solid ? .6 + n * .1 : .22 + n * .09) : 0;
           // worn slabs slip out of line, then drop out
-          slabs[8].rotation.z = n > 2 ? -.07 : 0; slabs[0].rotation.z = n > 2 ? .05 : 0; slabs[2].visible = slabs[7].visible = n < 4;
+          slabs[8].rotation.z = n > 2 ? -.07 : 0; slabs[0].rotation.z = n > 2 ? .05 : 0; slabs[2].visible = n < 4;
           light.color.copy(low).lerp(tint, clamp(hp * 1.6 - .2, 0, 1)); if (flash) light.color.lerp(white, flash); glass.opacity = solid ? 0 : .07 + flash * .3;
         },
-        free() { mats.forEach(m => m.dispose()); g.traverse(o => { if (o.isMesh && o.geometry !== box) o.geometry.dispose(); }); },
+        free() { if (vis && !solid) { this.set(1, 0, 0); spare.push(this); return; } built.forEach(b => b.dispose()); mats.forEach(m => m.dispose()); g.traverse(o => { if (o.isMesh && o.geometry !== box) o.geometry.dispose(); }); },
       };
     }
     function mine() {
+      const shaped = vis && vis.prop('mine', { color: colors.you });
       const g = new THREE.Group(), dark = std(colors.dark, { metalness: .5 }), hull = std(colors.hull), light = new THREE.MeshBasicMaterial({ color: colors.you });
       const cyl = (r1, r2, h, m, y) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 20), m); o.position.y = y; g.add(o); return o; };
-      cyl(.17, .21, .05, dark, .025); cyl(.12, .16, .035, hull, .066); cyl(.045, .05, .03, light, .098);
-      for (let i = 0; i < 6; i++) { const o = new THREE.Mesh(box, i % 2 ? light : dark); o.scale.set(.045, .02, .07); o.position.set(Math.sin(i * Math.PI / 3) * .175, .052, Math.cos(i * Math.PI / 3) * .175); o.rotation.y = i * Math.PI / 3; g.add(o); }
+      if (shaped) { shaped.object3d.scale.setScalar(1.3); g.add(shaped.object3d); }
+      else { cyl(.17, .21, .05, dark, .025); cyl(.12, .16, .035, hull, .066); cyl(.045, .05, .03, light, .098);
+      for (let i = 0; i < 6; i++) { const o = new THREE.Mesh(box, i % 2 ? light : dark); o.scale.set(.045, .02, .07); o.position.set(Math.sin(i * Math.PI / 3) * .175, .052, Math.cos(i * Math.PI / 3) * .175); o.rotation.y = i * Math.PI / 3; g.add(o); } }
       const ring = new THREE.Mesh(new THREE.RingGeometry(RULES.mineNear - .03, RULES.mineNear, 48), new THREE.MeshBasicMaterial({ color: colors.you, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; g.add(ring);
-      return { g, blink(t, armed) { light.color.setHex(armed && t % 1 < .18 ? 0xffffff : armed ? colors.you : 0x55603a); ring.material.opacity = armed ? .16 + .12 * Math.max(0, Math.sin(t * 3)) : 0; }, free() { g.traverse(o => { if (o.isMesh) { if (o.geometry !== box) o.geometry.dispose(); o.material.dispose(); } }); } };
+      return { g, blink(t, armed) { shaped?.setCharge(armed ? 1 : 0); light.color.setHex(armed && t % 1 < .18 ? 0xffffff : armed ? colors.you : 0x55603a); ring.material.opacity = armed ? .16 + .12 * Math.max(0, Math.sin(t * 3)) : 0; }, free() { if (shaped) { shaped.object3d.removeFromParent(); shaped.dispose(); } g.traverse(o => { if (o.isMesh) { if (o.geometry !== box) o.geometry.dispose(); o.material.dispose(); } }); } };
     }
     const chunk = new THREE.DodecahedronGeometry(1, 0), stone = std(colors.hull, { flatShading: true, roughness: .85 }), steel = std(colors.dark, { flatShading: true, metalness: .5 }), spark = new THREE.MeshBasicMaterial({ color: colors.you });
     return { wall, mine, shard: k => new THREE.Mesh(chunk, k % 5 === 4 ? spark : k % 4 === 3 ? steel : stone), V };
@@ -116,8 +134,9 @@
 
   function create(THREE, opt) {
     const { scene, camera } = opt, floor = opt.floor ?? -1.45, say = (n, d) => { try { opt.on && opt.on(n, d); } catch (e) { console.warn(e); } };
-    const colors = Object.assign({ you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f }, opt.colors), make = kit(THREE, colors), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+    const colors = Object.assign({ you: 0xd2ff3c, foe: 0xff4260, hull: opt.vis?.build ? 0xb4b5ab : 0xe6eae2, dark: 0x2a322f }, opt.colors), make = kit(THREE, colors, opt.vis?.build ? opt.vis : null), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
     const world = new THREE.Group(); scene.add(world);          // turned against the phone in friend matches
+    if (opt.vis?.build) make.wall(false).free();                // built while loading, so the first wall does not hitch
     let walls = [], mines = [], shards = [], clock = 0, wallsLeft = RULES.walls, minesLeft = RULES.mines, them = null;
 
     function stand(id, yaw) {
