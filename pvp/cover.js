@@ -7,7 +7,7 @@
 // - "Near" means a person fills the camera picture, which happens inside about 3 metres.
 
 export const COVER = {
-  walls: 4, mines: 2,          // per player, per match
+  walls: 0, mines: 2,          // per player, per match. Walls are switched off: 4 brings them back
   wallHp: 200, wallMs: 30000,
   width: 1.3, away: 1.2, nearest: 1, farthest: 4, // metres. How far off it stands is up to the player
   riseMs: 350,                 // chest high after this long; until then shots pass

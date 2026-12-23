@@ -1,14 +1,14 @@
 // Everything extra around the game: Gun Game, Zombie Night and Boss Fight on screen, best-moment clips, death lines,
 // ranks with a daily mission, and festival events. The page calls the hooks returned by create(); without this file it plays as before.
-import { createClips } from './clips.js?v=17';
-import { createLines } from './lines.js?v=17';
-import { createRanks, RANKS } from './ranks.js?v=17';
-import { createEvents } from './events.js?v=17';
+import { createClips } from './clips.js?v=18';
+import { createLines } from './lines.js?v=18';
+import { createRanks, RANKS } from './ranks.js?v=18';
+import { createEvents } from './events.js?v=18';
 
 const CSS = `
 #lwx-dark{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 50%,#04080a26 min(26vw,22vh),#04080ab8 min(62vw,48vh))}
 .lwx-night #lwx-dark{opacity:1}.lwx-zombie #lwx-dark{opacity:1;background:radial-gradient(circle at 50% 50%,#3f7a1f3d min(30vw,26vh),#0a1a06b0 min(70vw,54vh))}
-.lwx-nocover #wall,.lwx-nocover #mine,.lwx-nokit .kit>div,.lwx-boss #alive{display:none!important}
+.lwx-nocover #mine,.lwx-nokit .kit>div,.lwx-boss #alive{display:none!important}
 .lwx-boss #boss{right:calc(var(--r) + 64px)}.lwx-boss #bossn{right:calc(var(--r) + 64px);white-space:nowrap}
 #lwx-aim{position:absolute;left:0;right:0;top:calc(50% + 50px);text-align:center;font-weight:600;font-size:15px}
 #layout2{grid-column:auto!important}

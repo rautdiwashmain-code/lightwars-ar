@@ -79,6 +79,8 @@ PeerJS introduces the phones through its public server, then they talk directly.
 Third-party files in vendor/: MediaPipe Tasks Vision 1.5.0 and EfficientDet-Lite0 (Apache 2.0), PeerJS 1.5.5 (MIT).
 
 ## Cover walls and landmines
+
+Cover walls are switched off (`COVER.walls` is 0): the page has no Wall button and the host answers `no_walls`. Landmines are on. Everything about walls below applies only if they are switched back on.
 Rules are in cover.js and run on the host. Pass `getHeading: () => ({yaw, north})` to `create`: which way the phone points, in radians clockwise, and whether that is measured from north.
 Calls: `placeWall(away)` (metres off, 1 to 4, default 1.2), `dropWall()`, `joinWall(id)`, `layMine()`, `walkedAway()`, `lean(n, v)` (lean out past wall n, -1 left to 1 right). A refusal arrives as `shotRefused` (`no_heading`, `no_walls`, `no_mines`, `wall_there`, `too_far`, `no_wall_here`).
 Events: `wall`, `wallShared`, `wallHit` `{id, by, target, own, hp}`, `wallDown` `{why: broken|time|left|taken}`, `mine`, `mineBlast`, `minesBack`, and `cover` `{id, wall: {hp, off} | null}`: the player you look at is behind a wall.

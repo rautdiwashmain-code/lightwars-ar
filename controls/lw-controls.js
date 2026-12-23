@@ -4,7 +4,7 @@
    On the Default layout nothing here touches the page, so the stylesheet stays in charge. */
 (() => {
   const KEY = 'lw-buttons', SLOTS = 3, SIZE = [60, 180], FADE = [20, 100];
-  const LABELS = { fire: 'Fire', aim: 'Aim', shield: 'Shield', rocket: 'Rocket', grenade: 'Grenade', flash: 'Flash bang', dodge: 'Dodge', pbtn: 'Pause', wall: 'Wall', mine: 'Mine' };
+  const LABELS = { fire: 'Fire', aim: 'Aim', shield: 'Shield', rocket: 'Rocket', grenade: 'Grenade', flash: 'Flash bang', dodge: 'Dodge', pbtn: 'Pause', mine: 'Mine' };
   // Only exists in some modes, and shifts its neighbours when it does, so it is left out while hidden
   const SOMETIMES = ['dodge'];
   const clamp = (v, a, b) => Math.min(Math.max(a, b), Math.max(a, v));
