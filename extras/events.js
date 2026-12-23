@@ -13,10 +13,10 @@ export function inSeason(d = new Date()) {
   return /-(12|01|02)-/.test(key) ? 'yeti' : null;
 }
 
-export function createEvents(THREE, { store, scene }) {
+export function createEvents(THREE, { store, scene, on = () => true }) {
   const V3 = THREE.Vector3, order = ['auto', 'dashain', 'tihar', 'yeti', 'off'];
   let pick = order.includes(store.get('lw-event')) ? store.get('lw-event') : 'auto';
-  const now = () => (pick === 'off' ? null : pick === 'auto' ? inSeason() : pick);
+  const now = () => (pick === 'off' || !on() ? null : pick === 'auto' ? inSeason() : pick);
   const rnd = (a, b) => a + Math.random() * (b - a);
   const paint = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o });
 

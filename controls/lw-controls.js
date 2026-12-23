@@ -4,7 +4,7 @@
    On the Default layout nothing here touches the page, so the stylesheet stays in charge. */
 (() => {
   const KEY = 'lw-buttons', SLOTS = 3, SIZE = [60, 180], FADE = [20, 100];
-  const LABELS = { fire: 'Fire', aim: 'Aim', shield: 'Shield', rocket: 'Rocket', grenade: 'Grenade', flash: 'Flash bang', dodge: 'Dodge', pbtn: 'Pause', wall: 'Wall', mine: 'Mine' };
+  const LABELS = { fire: 'Fire', aim: 'Aim', shield: 'Shield', rocket: 'Rocket', grenade: 'Grenade', flash: 'Flash bang', dodge: 'Dodge', pbtn: 'Pause', mine: 'Mine' };
   // Only exists in some modes, and shifts its neighbours when it does, so it is left out while hidden
   const SOMETIMES = ['dodge'];
   const clamp = (v, a, b) => Math.min(Math.max(a, b), Math.max(a, v));
@@ -22,8 +22,8 @@
 .lwc-edit #hud #msg,.lwc-edit #hud #hint,.lwc-edit #hud #arrows,.lwc-edit #hud #buff{visibility:hidden}
 #lwc{position:fixed;inset:0;z-index:8;touch-action:none;color:#f4f7ef;font:600 15px/1.2 Saira,system-ui,sans-serif}
 #lwc-dim{position:fixed;inset:0;background:#0b110fb3;pointer-events:none}
-#lwc .panel{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));max-width:480px;margin:0 auto;padding:10px;display:grid;gap:8px;background:#0b110ff2;border:1.5px solid #ffffff4d;border-radius:8px;transition:opacity .12s}
-#lwc .panel.low{top:auto;bottom:max(12px,env(safe-area-inset-bottom))}
+#lwc .panel{position:absolute;left:max(12px,var(--sal,env(safe-area-inset-left)));right:max(12px,var(--sar,env(safe-area-inset-right)));top:max(12px,var(--sat,env(safe-area-inset-top)));max-width:480px;margin:0 auto;padding:10px;display:grid;gap:8px;background:#0b110ff2;border:1.5px solid #ffffff4d;border-radius:8px;transition:opacity .12s}
+#lwc .panel.low{top:auto;bottom:max(12px,var(--sab,env(safe-area-inset-bottom)))}
 #lwc.moving .panel{opacity:.12;pointer-events:none}
 #lwc button{min-height:44px;padding:0 6px;border-radius:6px;border:1.5px solid #ffffff4d;font:inherit;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lwc button:disabled{opacity:.4}
@@ -48,6 +48,8 @@
 @media(max-width:350px){#lwc .tabs button{font-size:13px;padding:0 1px}}
 @media(max-height:480px){#lwc .panel{max-width:440px;gap:5px;padding:8px}#lwc .sl{grid-template-columns:1fr 1fr}#lwc label{grid-template-columns:54px 1fr 42px}}`;
 
+  const LOOK = 2; // Presets made for an earlier look stay saved, but the player starts on the default one.
+
   function load() {
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
     const sets = Array.from({ length: SLOTS }, (_, i) => {
@@ -62,13 +64,13 @@
       }
       return out;
     });
-    return { on: Number.isInteger(d?.on) && d.on >= -1 && d.on < SLOTS ? d.on : -1, sets };
+    return { look: LOOK, on: d?.look === LOOK && Number.isInteger(d?.on) && d.on >= -1 && d.on < SLOTS ? d.on : -1, sets };
   }
 
   function create({ hud, onOpen, onClose, onChange } = {}) {
     const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
     const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.append(probe);
+    probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:var(--sat,env(safe-area-inset-top)) var(--sar,env(safe-area-inset-right)) var(--sab,env(safe-area-inset-bottom)) var(--sal,env(safe-area-inset-left))'; document.body.append(probe);
     const data = load(); let editing = false, placed = new Map();
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { return false; } };
     const side = () => innerWidth > innerHeight ? 'l' : 'p';
@@ -82,7 +84,7 @@
       return list.filter(i => { const out = SOMETIMES.includes(i.id) && i.el.hidden; i.el.classList.toggle('lwc-out', out); return !out; });
     }
     function unpin(el) {
-      el.classList.remove('lwc-pin', 'lwc-fade'); for (const k of ['left', 'top', 'width', 'height', 'scale', '--lwc-o']) el.style.removeProperty(k);
+      el.classList.remove('lwc-pin', 'lwc-fade'); for (const k of ['left', 'top', 'width', 'height', 'right', 'bottom', 'scale', '--lwc-o']) el.style.removeProperty(k);
     }
     /* Where the stylesheet alone would put every button on this screen */
     function natural(list) {
@@ -107,7 +109,7 @@
     const clash = (a, b, gap = 0) => Math.abs(a.cx - b.cx) < (a.w * a.s + b.w * b.s) / 200 + gap && Math.abs(a.cy - b.cy) < (a.h * a.s + b.h * b.s) / 200 + gap;
     function draw(i, b) {
       const st = i.el.style; i.el.classList.add('lwc-pin'); i.el.classList.toggle('lwc-fade', b.o < 100);
-      st.width = b.w + 'px'; st.height = b.h + 'px'; st.left = b.cx - b.w / 2 + 'px'; st.top = b.cy - b.h / 2 + 'px'; st.scale = b.s / 100; st.setProperty('--lwc-o', b.o / 100);
+      for (const [k, v] of [['width', b.w], ['height', b.h], ['left', b.cx - b.w / 2], ['top', b.cy - b.h / 2]]) st.setProperty(k, v + 'px', 'important'); st.setProperty('right', 'auto', 'important'); st.setProperty('bottom', 'auto', 'important'); st.scale = b.s / 100; st.setProperty('--lwc-o', b.o / 100);
     }
 
     function refresh() {

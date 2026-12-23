@@ -224,7 +224,17 @@
     g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = '#fff'; let size = 128; do g.font = `800 ${size}px ${font}`; while (g.measureText(name).width > W - 70 && (size -= 6) > 40);
     g.fillText(name, W / 2, H * .3);
     const x = 34, y = H * .57, w = W - 68, h = H * .32; g.fillStyle = '#050708'; g.fillRect(x, y, w, h); g.fillStyle = low ? '#e01f3d' : '#2f9e44'; g.fillRect(x + 5, y + 5, (w - 10) * k, h - 10);
-    g.fillStyle = '#fff'; g.font = `800 ${h * .86 | 0}px ${font}`; g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = '#000b'; const t = 'HP ' + Math.max(0, Math.ceil(hp)); g.strokeText(t, W / 2, y + h * .54); g.fillText(t, W / 2, y + h * .54);
+    g.fillStyle = '#fff'; g.font = `800 ${h * .86 | 0}px ${font}`; g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = '#000b'; const t = 'HP ' + Math.max(0, Math.ceil(hp * 5)); g.strokeText(t, W / 2, y + h * .54); g.fillText(t, W / 2, y + h * .54);
+  }
+
+  // The small plate inside, for the player: only their health
+  function drawTag(c, hp) {
+    const g = c.getContext('2d'), W = c.width, H = c.height, k = clamp(hp / 100, 0, 1), font = '"Saira Extra Condensed","Arial Narrow",Impact,sans-serif';
+    const s = g.createLinearGradient(0, 0, W, H); s.addColorStop(0, '#6d5a35'); s.addColorStop(.45, '#a88c54'); s.addColorStop(1, '#57452a'); g.fillStyle = s; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#2b1f0e'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10); g.strokeStyle = '#e2c98a'; g.lineWidth = 3; g.strokeRect(12, 12, W - 24, H - 24);
+    for (const x of [38, W - 38]) { g.fillStyle = '#2b1f0e'; g.beginPath(); g.arc(x, H / 2 + 3, 16, 0, 7); g.fill(); g.fillStyle = '#e9d6a2'; g.beginPath(); g.arc(x, H / 2, 13, 0, 7); g.fill(); }
+    const x = 72, y = 40, w = W - 144, h = H - 80; g.fillStyle = '#0a0805'; g.fillRect(x, y, w, h); g.fillStyle = hp <= 30 ? '#e01f3d' : '#2f9e44'; g.fillRect(x + 6, y + 6, (w - 12) * k, h - 12);
+    g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `800 ${h * .9 | 0}px ${font}`; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#000c'; g.fillStyle = '#fff'; const t = 'HP ' + Math.max(0, Math.ceil(hp * 5)); g.strokeText(t, W / 2, y + h * .55); g.fillText(t, W / 2, y + h * .55);
   }
 
   // The small plate inside, for the player: only their health

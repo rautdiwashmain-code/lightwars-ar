@@ -1,14 +1,14 @@
 // Everything extra around the game: Gun Game, Zombie Night and Boss Fight on screen, best-moment clips, death lines,
 // ranks with a daily mission, and festival events. The page calls the hooks returned by create(); without this file it plays as before.
-import { createClips } from './clips.js?v=15';
-import { createLines } from './lines.js?v=15';
-import { createRanks, RANKS } from './ranks.js?v=15';
-import { createEvents } from './events.js?v=15';
+import { createClips } from './clips.js?v=35';
+import { createLines } from './lines.js?v=35';
+import { createRanks, RANKS } from './ranks.js?v=35';
+import { createEvents } from './events.js?v=35';
 
 const CSS = `
 #lwx-dark{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 50%,#04080a26 min(26vw,22vh),#04080ab8 min(62vw,48vh))}
 .lwx-night #lwx-dark{opacity:1}.lwx-zombie #lwx-dark{opacity:1;background:radial-gradient(circle at 50% 50%,#3f7a1f3d min(30vw,26vh),#0a1a06b0 min(70vw,54vh))}
-.lwx-nocover #wall,.lwx-nocover #mine,.lwx-nokit .kit>div,.lwx-boss #alive{display:none!important}
+.lwx-nocover #mine,.lwx-nokit .kit>div,.lwx-boss #alive{display:none!important}
 .lwx-boss #boss{right:calc(var(--r) + 64px)}.lwx-boss #bossn{right:calc(var(--r) + 64px);white-space:nowrap}
 #lwx-aim{position:absolute;left:0;right:0;top:calc(50% + 50px);text-align:center;font-weight:600;font-size:15px}
 #layout2{grid-column:auto!important}
@@ -25,6 +25,7 @@ const CSS = `
 const BIG = 3.4, FAR = 16; // the giant boss: scale, and metres away. So far off that it stands in the same direction for everyone in the room
 
 export function create(g) {
+  const on_ = g.ex || (() => true);
   const { THREE, $, S, CONFIG, scene, camera, snd, say, note, buzz, store, look, slots, set } = g, V3 = THREE.Vector3;
   const el = (tag, o = {}, ...kids) => { const n = Object.assign(document.createElement(tag), o); n.append(...kids.filter((k) => k != null)); return n; };
   document.head.append(el('style', { textContent: CSS }));
@@ -34,11 +35,11 @@ export function create(g) {
 
   const clips = createClips({ video: $('cam'), gl: $('gl'), store, note });
   const lines = createLines({ snd, store, session: (t) => window.LWAudio?.session?.(t) });
-  const events = createEvents(THREE, { store, scene });
+  const events = createEvents(THREE, { store, scene, on: () => on_('ranks') });
   let gained = [];
   const ranks = createRanks({ store,
-    onUp: (name, about) => { gained.push('New rank: ' + name); setTimeout(() => { say(name, about); snd.up(); }, 1600); },
-    onMission: (text, xp) => { gained.push('Mission done: +' + xp); setTimeout(() => { say('Mission done', '+' + xp + ' points'); snd.up(); }, 300); } });
+    onUp: (name, about) => { if (!on_('ranks')) return; gained.push('New rank: ' + name); setTimeout(() => { say(name, about); snd.up(); }, 1600); },
+    onMission: (text, xp) => { if (!on_('ranks')) return; gained.push('Mission done: +' + xp); setTimeout(() => { say('Mission done', '+' + xp + ' points'); snd.up(); }, 300); } });
 
   const mine = (s = g.pvp?.state) => s?.players.find((p) => p.id === s.me), kind = () => g.pvp?.state?.twist?.kind || null;
   const bossName = () => (events.now() === 'yeti' ? 'Yeti' : null);
@@ -66,11 +67,12 @@ export function create(g) {
     if (big) clips.mark(60, 'Boss down', S.bossName); else if (recent.length > 1) clips.mark(recent.length * 8, ['', '', 'Double', 'Triple'][recent.length] || recent.length + ' in a row', 'Wave ' + S.wave); else clips.mark(4, 'Drone down', 'Wave ' + S.wave);
   }
   function summary(people) {
-    const card = clips.card({ people }), box = el('div', { className: 'lwx-got' }), m = ranks.mission, n = ranks.next;
-    box.append(...[card, el('p', { textContent: [...gained, ranks.name + (n ? `, ${n.left} points to ${n.name}` : ', the top rank'), m.done ? null : `Today: ${m.text} (${m.did}/${m.need})`].filter(Boolean).join('. ') })].filter(Boolean));
+    const card = on_('clips') ? clips.card({ people }) : null, box = el('div', { className: 'lwx-got' }), m = ranks.mission, n = ranks.next;
+    if (!card && !on_('ranks')) return null;
+    box.append(...[card, on_('ranks') && el('p', { textContent: [...gained, ranks.name + (n ? `, ${n.left} points to ${n.name}` : ', the top rank'), m.done ? null : `Today: ${m.text} (${m.did}/${m.need})`].filter(Boolean).join('. ') })].filter(Boolean));
     return box;
   }
-  function over() { clearKites(); events.snowfall(false, 0); ranks.did('played'); $('over').querySelector('.lwx-got')?.remove(); $('again').before(summary(false)); chip(); }
+  function over() { clearKites(); events.snowfall(false, 0); ranks.did('played'); $('over').querySelector('.lwx-got')?.remove(); { const got = summary(false); if (got) $('again').before(got); } chip(); }
 
   // ---------- friend modes ----------
   let foe = null, front = null, faceT = 0, dry = 0, row = 0, step = -1, wasZombie = null, warned = 0;
@@ -160,7 +162,7 @@ export function create(g) {
     bossDown: () => { if (foe) { g.vis?.fx.explosion(foe.at, { size: 7, color: CONFIG.colors.foe }); } snd.fx('boss_die'); ranks.did('boss'); clips.mark(60, 'Boss down', 'Together'); },
     eliminated: (d) => {
       const s = g.pvp?.state, k = kind();
-      lines.out(d.id, s?.me);
+      if (on_('lines')) lines.out(d.id, s?.me);
       if (d.mine) { row = 0; if (k === 'boss') say('You are down', 'Back in 8 seconds, if a friend stays up'); else if (k === 'zombie' && !mine().zombie) say('They got you', who(d.by) + ' tagged you'); }
       if (!d.byMe) return;
       ranks.did('tag'); if (d.weapon === 'khukuri') ranks.did('knife'); if (++row === 3) ranks.did('row');
@@ -171,11 +173,11 @@ export function create(g) {
     matchEnd: (d) => { const s = g.pvp.state, me = mine(s); ranks.did('played'); if (d.winners.includes(me?.team || me?.id)) ranks.did('won'); clips.mark(0, '', ''); g.pvp.resultCard = summary(s.mode !== 'boss'); tidy(); },
   };
   let told = '';
-  function enter(pvp) { told = ''; pvp.rankName = (n) => RANKS[n] || ''; pvp.resultCard = null; return Object.entries(on).map(([k, f]) => pvp.on(k, f)); }
+  function enter(pvp) { told = ''; pvp.rankName = (n) => (on_('ranks') && RANKS[n]) || ''; pvp.resultCard = null; return Object.entries(on).map(([k, f]) => pvp.on(k, f)); }
   function leave() { tidy(); lines.forget(); clips.reset(); chip(); }
 
   // ---------- your page: rank, mission, event, clips, death line ----------
-  const open = el('button', { id: 'lwx-open', className: 'line', onclick: () => show() }); $('layout2').after(open);
+  const open = el('button', { id: 'lwx-open', className: 'line', onclick: () => show() }); $('go2').after(open);
   const chip = () => { open.textContent = ranks.name; open.setAttribute('aria-label', 'Your rank, mission and extras. ' + ranks.name); };
   const page = el('div', { className: 'lwx-me', hidden: true }); document.body.append(page);
   let recording = false, trouble = '';
@@ -226,7 +228,7 @@ export function create(g) {
     frame(dt) {
       events.tick(dt); clock += dt; for (const d of lamps) { d.tick(clock); d.face(); }
       const live = S.mode === 'play' || (S.mode === 'pvp' && g.pvp?.state?.phase === 'live');
-      clips.frame(dt, live, g.zoom(), kind() === 'zombie' ? night : undefined);
+      if (on_('clips')) clips.frame(dt, live, g.zoom(), kind() === 'zombie' ? night : undefined);
       if (!live && S.mode === 'title' && kites.length) clearKites();
     },
   };

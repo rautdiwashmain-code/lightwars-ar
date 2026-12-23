@@ -50,12 +50,12 @@
     return { x: right(dx, dz), y: into(dx, dz), yaw: Math.atan2(right(lx, lz), into(lx, lz)) };
   }
 
-  const CSS = `.lwm{display:grid;gap:8px}.lwm button{width:100%}.lwm p{font-size:14px;color:#a9b5ab}`;
+  const CSS = `.lwmap{display:grid;gap:8px}.lwmap button{width:100%}.lwmap p{font-size:14px;color:#a9b5ab}`;
 
   function create({ pvp, canvas, heading = () => null, zoom = () => 1, note = () => {}, onChange = () => {}, geo = root.navigator?.geolocation }) {
     const doc = root.document, g = canvas?.getContext('2d'), offs = [];
     const style = doc.createElement('style'), panel = doc.createElement('div'), btn = doc.createElement('button'), tip = doc.createElement('p');
-    style.textContent = CSS; doc.head.append(style); panel.className = 'lwm'; panel.append(btn, tip); btn.type = 'button'; tip.setAttribute('role', 'status');
+    style.textContent = CSS; doc.head.append(style); panel.className = 'lwmap'; panel.append(btn, tip); btn.type = 'button'; tip.setAttribute('role', 'status');
     let on = false, asking = false, polling = false, watch = null, fix = null, why = '', source = null, sentAt = 0, blips = null, blipsAt = 0, range = 30, room = null, dead = false;
     const seen = new Map(), glide = new Map();
     const running = () => ['countdown', 'live'].includes(pvp.state?.phase);
