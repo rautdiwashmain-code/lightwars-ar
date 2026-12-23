@@ -34,3 +34,5 @@ The camera picture stays on the phone. Nothing is recorded or uploaded. Friend b
 
 ## Files
 `index.html` holds the game. All tuning and colours are in `CONFIG` at the top of its script. `visuals/` and `audio/` are generated in code and optional. `vendor/` is three.js 0.170.0 (MIT). `pvp/` is friend battles, with PeerJS (MIT) and MediaPipe (Apache 2.0) in `pvp/vendor/`. `shield/` is the left-hand shield, with MediaPipe's hand model. `cover/` is the landmines, and cover walls that are switched off. `controls/` is the button editor. `voice/` is voice chat. `map/` is the mini-map. `extras/` holds the extra modes' screens, clips, ranks and events. `visuals/human.bin` is made from a Microsoft Rocketbox avatar (MIT, see `visuals/human-LICENSE.txt`). `roomtest/` is a separate test page for room tracking; it loads the 8th Wall engine from jsDelivr under Niantic Spatial's XR Engine License Agreement. There is no build step: serve the folder over HTTPS.
+
+`audio/lw-mysong.js` is the music chooser. A song picked there is stored only in that browser; no song files belong in this repo.

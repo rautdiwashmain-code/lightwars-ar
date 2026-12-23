@@ -7,7 +7,7 @@
 //   photos.destroy();
 //
 // Pictures are page elements, not part of the 3D picture, so best-moment clips never contain them.
-import { cleanBadge } from './badge.js?v=18';
+import { cleanBadge } from './badge.js?v=19';
 
 const SIDE = 256;
 const CSS = `
