@@ -11,6 +11,7 @@ export const COVER = {
   wallHp: 200, wallMs: 30000,
   width: 1.3, away: 1.2, nearest: 1, farthest: 4, // metres. How far off it stands is up to the player
   riseMs: 350,                 // chest high after this long; until then shots pass
+  leanOut: 0.8,                // metres a player's eye moves at a full lean, enough to clear the wall's edge
   standing: 3,                 // per player at one time. One more and the oldest comes down
   slack: 0.12, compassSlack: 0.35, // extra for shots coming in, because headings are not exact
   near: 0.85,                  // person's height as a share of the picture's short side
@@ -29,7 +30,7 @@ export class Field {
   constructor(m) { this.m = m; this.reset(); }
 
   reset() {
-    this.walls = []; this.mines = []; this.turn = new Map(); this.sight = new Map(); this.nextId = 1; this.kit = new Map();
+    this.walls = []; this.mines = []; this.turn = new Map(); this.sight = new Map(); this.nextId = 1; this.kit = new Map(); this.leans = new Map();
   }
   left(id) {
     if (!this.kit.has(id)) this.kit.set(id, { walls: COVER.walls, mines: COVER.mines, at: 0 });
@@ -124,6 +125,7 @@ export class Field {
 
   /** The player walked away, was tagged or dropped out. Mines they had not used come back to them. */
   leave(id) {
+    this.leans.delete(id);
     for (const w of [...this.walls]) if (w.behind.delete(id) && !w.behind.size) this.fall(w, 'left');
     const mine = this.mines.filter((x) => x.owner === id);
     if (mine.length) {
@@ -133,14 +135,27 @@ export class Field {
     }
   }
 
+  /** Player id leans out past wall n. v: -1 left to 1 right, 0 is back in cover. */
+  lean(id, { n, v } = {}) {
+    if (!Number.isFinite(v) || !this.walls.some((w) => w.n === n && w.behind.has(id))) return;
+    this.leans.set(id, { n, v: Math.max(-1, Math.min(1, v)) });
+  }
+  leanAt(id, w) { const l = this.leans.get(id); return l?.n === w.n ? l.v : 0; }
+
+  /** Does w stand between id and direction yaw (in id's own heading)? Leaning right moves the wall to the player's left. */
+  covers(w, id, yaw, slack = 0) {
+    const v = this.leanAt(id, w), at = -v * COVER.leanOut, r = wrap(yaw - w.behind.get(id)), s = slack * (1 - Math.abs(v));
+    return r > Math.atan((at - COVER.width / 2) / w.away) - s && r < Math.atan((at + COVER.width / 2) / w.away) + s;
+  }
+
   /** The wall that covers t from s, or null. */
-  wallFor(s, t, yaw, north, rising = false) {
+  wallFor(s, t, yaw, north, looks = false) {
     const theirs = this.walls.filter((w) => w.behind.has(t));
     if (!theirs.length) return null;
     const from = this.towards(s, t, yaw, north);
     if (!from) return null; // side unknown: the shot goes through, rather than a wall blocking the wrong side
     const slack = from.sure ? COVER.slack : COVER.compassSlack, now = this.m.now();
-    const wall = theirs.find((w) => (rising || now - w.at >= COVER.riseMs) && near(w.behind.get(t), from.yaw, half(w) + slack));
+    const wall = theirs.find((w) => (looks ? near(w.behind.get(t), from.yaw, half(w) + slack) : now - w.at >= COVER.riseMs && this.covers(w, t, from.yaw, slack)));
     return wall ? { wall, off: wrap(wall.behind.get(t) - from.yaw) } : null;
   }
 
@@ -152,7 +167,7 @@ export class Field {
       if (w) this.wear(w, s, t, raw);
       return false;
     }
-    const own = okYaw(yaw) && this.walls.find((w) => w.behind.has(s) && this.m.now() - w.at >= COVER.riseMs && near(w.behind.get(s), yaw, half(w)));
+    const own = okYaw(yaw) && this.walls.find((w) => w.behind.has(s) && this.m.now() - w.at >= COVER.riseMs && this.covers(w, s, yaw));
     if (own) { this.m.emit({ type: 'wallHit', id: own.owner, by: s, n: own.n, target: t, own: true, hp: own.hp }); return true; }
     const hit = this.wallFor(s, t, yaw, north);
     if (!hit) return false;
@@ -169,7 +184,7 @@ export class Field {
   view(v, t) {
     const s = this.sight.get(v + '>' + t);
     const hit = s && this.m.now() - s.at < COVER.freshMs ? this.wallFor(v, t, s.yaw, s.north, true) : null;
-    return hit && { hp: hit.wall.hp / COVER.wallHp, off: hit.off, away: hit.wall.away, age: this.m.now() - hit.wall.at };
+    return hit && { hp: hit.wall.hp / COVER.wallHp, off: hit.off, away: hit.wall.away, age: this.m.now() - hit.wall.at, lean: this.leanAt(t, hit.wall) };
   }
 
   // ---- landmines ----

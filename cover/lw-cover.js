@@ -10,6 +10,8 @@
  *
  * Solo (this file keeps the rules):
  *   cv.wall(yaw, away)              put a wall up in that direction, `away` metres off (1.2 if left out). Returns 'up' or null
+ *   cv.lean(q)                      each frame, both modes: phone tilted left or right leans the player out past the wall they face.
+ *                                   Returns {id, v} with v from -1 (left) to 1 (right), or null when no wall is there
  *   cv.drop(yaw)                    take down your wall there
  *   cv.mine(origin, dir)            throw a mine where the player points. Returns its position or null
  *   cv.stops(from, to, dmg)         true if a wall stood in the way of that line, and took the damage
@@ -21,7 +23,7 @@
  *
  * Friend matches (the host keeps the rules, see pvp/cover.js; this only draws):
  *   cv.show(me, toPhone, bias)      each frame. me = this player's entry in pvp.state. toPhone = inverse phone turn
- *   cv.rival({box, hp, off, away, age}, video, fov)   a wall in front of a person in the picture. Fades 0.4 s after the last call
+ *   cv.rival({box, hp, off, away, age, lean}, video, fov)   a wall in front of a person in the picture. Fades 0.4 s after the last call
  *   cv.rivalBroke()                 that wall shatters
  *   cv.broken(n)                    this player's wall n is about to go because it broke, so shatter it
  *
@@ -31,7 +33,7 @@
  */
 (function (root) {
   'use strict';
-  const RULES = { walls: 4, mines: 2, hp: 200, life: 30, melt: 4, width: 1.3, height: 1.95, away: 1.2, nearest: 1, farthest: 4, rise: .8, standing: 3, mineArm: 1.5, mineNear: 1.1, stepsAway: 10 };
+  const RULES = { walls: 4, mines: 2, hp: 200, life: 30, melt: 4, width: 1.3, height: 1.95, away: 1.2, nearest: 1, farthest: 4, rise: .8, standing: 3, leanFrom: 8, leanFull: 20, leanOut: .8, mineArm: 1.5, mineNear: 1.1, stepsAway: 10 };
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), half = away => Math.atan(RULES.width / 2 / away);
 
   /* ---------- Compass and steps ---------- */
@@ -90,13 +92,19 @@
       return { g, ok(yes) { line.color.setHex(yes ? colors.you : colors.foe); fill.color.copy(line.color); } };
     }
 
-    // A folding barricade: dark frame, three armour leaves, light in the seams. `solid` false lets the player see out from behind it.
+    // Thick armoured glass: smears and a pale reflection
+    const smear = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), l = g.createLinearGradient(0, 0, 256, 200); l.addColorStop(0, '#fff6'); l.addColorStop(.3, '#fff1'); l.addColorStop(.45, '#fff5'); l.addColorStop(.52, '#fff1'); l.addColorStop(1, '#fff3'); g.fillStyle = l; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#fff4'; for (let i = 0; i < 40; i++) { g.lineWidth = Math.random() * 1.6; g.beginPath(); const x = Math.random() * 256, y = Math.random() * 256; g.moveTo(x, y); g.lineTo(x + Math.random() * 80 - 40, y + Math.random() * 24 - 12); g.stroke(); } return new THREE.CanvasTexture(c); })();
+    // Painted on the hiding side, so the wall itself says how to use it
+    const stencil = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#23282a'; g.textAlign = 'center'; g.font = '700 66px "Arial Narrow", Arial, sans-serif'; g.fillText('TILT TO LEAN', 256, 96); g.fillText('OUT AND FIRE', 256, 170); for (const k of [-1, 1]) { g.beginPath(); g.moveTo(256 + k * 120, 200); g.lineTo(256 + k * 170, 222); g.lineTo(256 + k * 120, 244); g.fill(); } g.fillRect(150, 217, 212, 10); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { g.globalAlpha = Math.random() * .7; g.fillRect(Math.random() * 512, Math.random() * 256, Math.random() * 7, Math.random() * 4); } return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: .85, depthWrite: false }); })();
+
+    // A folding barricade: dark frame, three armour leaves, light in the seams, a glass window at eye height.
+    // `solid` is a wall seen from outside, with dark glass. Otherwise it is the player's own, seen from the hiding side.
     function wall(solid) {
       if (!solid && spare.length) return spare.pop();
       const g = new THREE.Group(), body = new THREE.Group(); g.add(body); shadow(g, W + .5, .9);
-      const dark = std(colors.dark, { metalness: .5 }), hull = std(colors.hull, solid ? { map: skin, bumpMap: skin, bumpScale: 1.5, roughness: .8 } : { transparent: true, opacity: .5, depthWrite: false }), light = new THREE.MeshBasicMaterial(solid ? { color: colors.you } : { color: colors.you, transparent: true, opacity: .55, depthWrite: false }), seam = solid ? (vis ? .014 : .025) : .009, glass = new THREE.MeshBasicMaterial({ color: colors.you, transparent: true, opacity: solid ? .0 : .1, side: THREE.DoubleSide, depthWrite: false });
-      const cracks = new THREE.MeshBasicMaterial({ map: crackTex[0], color: solid ? colors.dark : 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
-      const built = [], still = [], real = m => vis && (m === dark || (m === hull && solid));
+      const dark = std(colors.dark, { metalness: .5 }), hull = std(colors.hull, { map: skin, bumpMap: skin, bumpScale: 1.5, roughness: .8 }), light = new THREE.MeshBasicMaterial({ color: colors.you }), seam = vis ? .014 : .025, glass = new THREE.MeshBasicMaterial({ map: solid ? null : smear, color: solid ? 0x10191b : 0xa9cdbf, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+      const cracks = new THREE.MeshBasicMaterial({ map: crackTex[0], color: colors.dark, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }), chips = cracks.clone(); chips.color.setHex(0xffffff);
+      const built = [], still = [], real = m => vis && (m === dark || m === hull);
       const finish = (m, w, h, d) => ({ geometry: plate(w, h, d), color: m === dark ? 0x4d5255 : 0xb4b5ab, kind: m === dark ? 'metal' : 'paint' });
       const model = (list, parent) => { const b = vis.build(list, { tile: 1.6, wear: .8 }); for (const x of list) x.geometry.dispose(); built.push(b); parent.add(b.object3d); return b.object3d; };
       const add = (m, w, h, d, x, y, z, ry = 0, parent = body, moves = false) => {
@@ -108,29 +116,47 @@
       for (const k of [-1, 0, 1]) {
         const p = new THREE.Group(); p.position.set(k * (leaf / 2 + wing / 2), 0, Math.abs(k) * back / 2); p.rotation.y = -k * fold; body.add(p);
         const w = leaf - .035;
-        slabs.push(add(hull, w, .74, .05, 0, .5, 0, 0, p, k < 0), add(hull, w, .44, .05, 0, 1.13, 0, 0, p), add(hull, w, .42, .05, 0, 1.64, 0, 0, p, k !== 0));
-        for (const y of [.89, 1.39]) add(light, w * .82, seam, .062, 0, y, 0, 0, p);
-        if (solid) add(dark, w, H - .1, .02, 0, H / 2, 0, 0, p); // nothing shows through the gaps
+        if (k) {
+          slabs.push(add(hull, w, .74, .05, 0, .5, 0, 0, p, k < 0), add(hull, w, .44, .05, 0, 1.13, 0, 0, p), add(hull, w, .42, .05, 0, 1.64, 0, 0, p, true));
+          for (const y of [.89, 1.39]) add(light, w * .82, seam, .062, 0, y, 0, 0, p);
+          add(dark, w, H - .1, .02, 0, H / 2, 0, 0, p); // nothing shows through the gaps
+        } else {
+          slabs.push(add(hull, w, .74, .05, 0, .5, 0, 0, p), add(hull, w, .28, .05, 0, 1.05, 0, 0, p), add(hull, w, .11, .05, 0, 1.8, 0, 0, p));
+          add(light, w * .82, seam, .062, 0, .89, 0, 0, p); add(dark, w, 1.18, .02, 0, .61, 0, 0, p);
+          for (const y of [1.215, 1.725]) add(dark, w, .045, .085, 0, y, 0, 0, p);
+          for (const x of [-1, 1]) add(dark, .035, .5, .08, x * (w / 2 - .012), 1.47, 0, 0, p);
+          for (const [m, z] of [[glass, 0], [chips, .012]]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(w - .05, .47), m); o.position.set(0, 1.47, z); p.add(o); }
+        }
         add(dark, leaf, .09, .1, 0, .06, 0, 0, p); add(dark, leaf, .07, .09, 0, H - .035, 0, 0, p);
-        add(dark, .1, .3, .064, 0, .42, 0, 0, p); add(light, solid ? .035 : .014, .2, .072, 0, .42, 0, 0, p);
-        const cg = new THREE.PlaneGeometry(w, H - .15), uv = cg.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, (uv.getX(i) + k + 1) / 3); // one picture across all three leaves
-        const c = new THREE.Mesh(cg, cracks); c.position.set(0, H / 2, -.034); c.rotation.y = Math.PI; p.add(c); const c2 = c.clone(); c2.position.z = .034; c2.rotation.y = 0; p.add(c2);
-        if (!solid) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, H - .15), glass); f.position.y = H / 2; p.add(f); }
+        add(dark, .1, .3, .064, 0, .42, 0, 0, p); add(light, .035, .2, .072, 0, .42, 0, 0, p);
+        const tall = k ? H - .15 : 1.1, cg = new THREE.PlaneGeometry(w, tall), uv = cg.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, (uv.getX(i) + k + 1) / 3); // one picture across all three leaves
+        const c = new THREE.Mesh(cg, cracks); c.position.set(0, k ? H / 2 : .075 + tall / 2, -.034); c.rotation.y = Math.PI; p.add(c); const c2 = c.clone(); c2.position.z = .034; c2.rotation.y = 0; p.add(c2);
       }
       for (const k of [-1, 1]) { add(dark, .055, H, .09, k * leaf / 2, H / 2, 0); add(dark, .06, H, .09, k * (leaf / 2 + wing), H / 2, back, 0); add(dark, .1, .05, .42, k * leaf / 2, .03, .12); }
       if (vis) {
         for (const x of [-1, 1]) for (const y of [.12, .7, 1.25, 1.86]) for (const z of [-1, 1]) still.push({ geometry: new THREE.CylinderGeometry(.013, .015, .012, 6), color: 0xb6babb, kind: 'metal', position: [x * leaf / 2, y, z * .049], rotation: [Math.PI / 2, 0, 0] });
+        if (!solid) { // what the player leans against: ribs, grab bars, hinges
+          const piece = (geometry, color, kind, x, y, z, r = [0, 0, 0]) => still.push({ geometry, color, kind, position: [x, y, z], rotation: r });
+          for (const k of [-1, 1]) {
+            const x = k * (leaf / 2 + wing / 2), at = back / 2;
+            for (const y of [.89, 1.39]) piece(plate(leaf - .06, .05, .035), 0x4d5255, 'metal', x, y, at + .045, [0, -k * fold, 0]);
+            piece(new THREE.CylinderGeometry(.013, .013, .34, 10), 0xb6babb, 'metal', x, 1.13, at + .1); for (const y of [.97, 1.29]) piece(new THREE.CylinderGeometry(.011, .011, .075, 8), 0xb6babb, 'metal', x, y, at + .062, [Math.PI / 2, 0, 0]);
+            piece(new THREE.CylinderGeometry(.02, .02, .26, 10), 0x202325, 'polymer', x, 1.13, at + .1);
+            for (const y of [.35, .98, 1.6]) piece(new THREE.CylinderGeometry(.02, .02, .13, 10), 0xb6babb, 'metal', k * leaf / 2, y, .062);
+          }
+        }
         model(still, body);
       }
-      const mats = [dark, hull, light, glass, cracks], tint = new THREE.Color(colors.you), low = new THREE.Color(colors.foe), white = new THREE.Color(0xffffff);
+      if (!solid) { const o = new THREE.Mesh(new THREE.PlaneGeometry(.36, .18), stencil); o.position.set(0, 1.055, .03); body.add(o); }
+      const mats = [dark, hull, light, glass, cracks, chips], tint = new THREE.Color(colors.you), low = new THREE.Color(colors.foe), white = new THREE.Color(0xffffff);
       return {
         g, body,
         set(hp, rise, flash, melt = 0) {
           body.scale.set(.7 + .3 * Math.min(1, rise), Math.max(.02, rise * (1 - melt * .9)), 1); body.rotation.x = flash * .035;
-          const n = hp > .9 ? 0 : hp > .7 ? 1 : hp > .45 ? 2 : hp > .22 ? 3 : 4; if (n && cracks.map !== crackTex[n - 1]) cracks.map = crackTex[n - 1]; cracks.opacity = n ? (solid ? .6 + n * .1 : .22 + n * .09) : 0;
+          const n = hp > .9 ? 0 : hp > .7 ? 1 : hp > .45 ? 2 : hp > .22 ? 3 : 4; if (n && cracks.map !== crackTex[n - 1]) cracks.map = chips.map = crackTex[n - 1]; cracks.opacity = n ? .6 + n * .1 : 0; chips.opacity = n ? .35 + n * .12 : 0;
           // worn slabs slip out of line, then drop out
           slabs[8].rotation.z = n > 2 ? -.07 : 0; slabs[0].rotation.z = n > 2 ? .05 : 0; slabs[2].visible = n < 4;
-          light.color.copy(low).lerp(tint, clamp(hp * 1.6 - .2, 0, 1)); if (flash) light.color.lerp(white, flash); glass.opacity = solid ? 0 : .07 + flash * .3;
+          light.color.copy(low).lerp(tint, clamp(hp * 1.6 - .2, 0, 1)); if (flash) light.color.lerp(white, flash); glass.opacity = solid ? .85 : .3 + flash * .35;
         },
         free() { if (vis && !solid) { this.set(1, 0, 0); spare.push(this); return; } built.forEach(b => b.dispose()); mats.forEach(m => m.dispose()); g.traverse(o => { if (o.isMesh && o.geometry !== box) o.geometry.dispose(); }); },
       };
@@ -160,7 +186,7 @@
     const place = (g, yaw, away) => { g.position.set(Math.sin(yaw) * away, floor, -Math.cos(yaw) * away); g.rotation.y = -yaw; };
     function stand(id, yaw, away = RULES.away) {
       const m = make.wall(false); place(m.g, yaw, away); world.add(m.g);
-      const w = { id, yaw, away, m, hp: 1, t: 0, flash: 0, n: V(Math.sin(yaw), 0, -Math.cos(yaw)) }; walls.push(w); return w;
+      const w = { id, yaw, away, lean: 0, want: 0, m, hp: 1, t: 0, flash: 0, n: V(Math.sin(yaw), 0, -Math.cos(yaw)) }; walls.push(w); return w;
     }
     // Pieces thrown off a wall: n small chips at a hit, or the whole wall coming down
     function pieces(g, n, big, spot) {
@@ -179,7 +205,7 @@
     const c = V();
     function cross(w, a, b) {
       const da = a.dot(w.n) - w.away, db = b.dot(w.n) - w.away; if (da * db > 0 || da === db) return null; const k = da / (da - db); c.copy(b).sub(a).multiplyScalar(k).add(a);
-      const side = c.x * -w.n.z + c.z * w.n.x; return Math.abs(side) <= RULES.width / 2 && c.y >= floor - .1 && c.y <= floor + RULES.height * up(w.t) ? k : null;
+      const side = c.x * -w.n.z + c.z * w.n.x + w.lean * RULES.leanOut; return Math.abs(side) <= RULES.width / 2 && c.y >= floor - .1 && c.y <= floor + RULES.height * up(w.t) ? k : null;
     }
     function hurt(w, dmg, at) { w.hp = w.hp - dmg / RULES.hp < 1e-6 ? 0 : w.hp - dmg / RULES.hp; w.flash = 1; if (dmg && at) { w.m.g.updateMatrix(); pieces(w.m.g, 5, false, at.applyMatrix4(w.m.g.matrix.clone().invert())); } if (w.hp <= 0) { fall(w, true); say('down', { why: 'broken' }); } else say('hit', { hp: w.hp }); }
 
@@ -195,6 +221,13 @@
       wall(yaw, away) {
         if (api.facing(yaw) || wallsLeft < 1) return null; if (walls.length >= RULES.standing) { fall(walls[0]); say('down', { why: 'oldest' }); }
         wallsLeft--; stand('s' + clock, yaw, away); say('wall', { left: wallsLeft }); return 'up';
+      },
+      // The wall slides across the view as if the player had leaned out past its edge. Shots both ways follow from where it is then.
+      lean(q) {
+        for (const w of walls) w.want = 0; if (!q) return null;
+        c.set(0, 0, -1).applyQuaternion(q); const yaw = Math.atan2(c.x, -c.z), roll = -Math.asin(clamp(c.set(1, 0, 0).applyQuaternion(q).y, -1, 1)) * 180 / Math.PI; let w = null, near = 9;
+        for (const x of walls) { const d = Math.abs(wrap(x.yaw - yaw)); if (d < near && d < half(x.away) + .35 && x.t > .4) { near = d; w = x; } } if (!w) return null;
+        const k = clamp((Math.abs(roll) - RULES.leanFrom) / (RULES.leanFull - RULES.leanFrom), 0, 1); w.want = Math.sign(roll) * k * k * (3 - 2 * k); return { id: w.id, v: w.want };
       },
       drop(yaw) { const w = api.facing(yaw); if (w) { fall(w); say('down', { why: 'taken' }); } return !!w; },
       mine(origin, dir) {
@@ -220,13 +253,13 @@
         const vw = video.videoWidth || 720, vh = video.videoHeight || 1280, s = Math.max(innerWidth / vw, innerHeight / vh), k = 2 * Math.tan(fov * Math.PI / 360) / innerHeight, b = r.box;
         // A standing person is about 1.75 m, so the height of their box gives the distance. The wall stands a step in front of them.
         const px = Math.max(20, b.h * vh * s), d = clamp(1.75 / (px * k), 1.6, 40), at = Math.max(1, d - (r.away ?? RULES.away)), x = (b.x + b.w / 2 - .5) * vw * s * k * d, y = (.5 - b.y - b.h) * vh * s * k * d;
-        const p = V(x, y, -at), fresh = them.age > .4; if (fresh) them.m.g.position.copy(p); else them.m.g.position.lerp(p, .5);
+        const p = V(x + (r.lean || 0) * RULES.leanOut, y, -at), fresh = them.age > .4; if (fresh) them.m.g.position.copy(p); else them.m.g.position.lerp(p, .5);
         them.m.g.rotation.y = Math.PI + clamp(r.off || 0, -.6, .6); if (r.hp < them.hp && !fresh) { them.flash = 1; pieces(them.m.g, 5, false, V((Math.random() - .5) * .3, .9 + Math.random() * .5, -.06)); } them.hp = r.hp; them.rise = r.age >= 0 ? up(r.age / 1000) : 1; if (fresh) them.flash = 0; them.age = 0;
       },
       rivalBroke() { if (them && them.age < .4) { pieces(them.m.g, 46, true); them.age = 9; } },
       update(dt) {
         clock += dt;
-        for (const w of [...walls]) { w.t += dt; w.flash = Math.max(0, w.flash - dt * 5);  const left = w.left ?? RULES.life - w.t; if (w.left !== undefined) w.left -= dt; w.m.set(w.hp, up(w.t), w.flash, clamp(1 - left / RULES.melt, 0, 1) ** 2); if (typeof w.id === 'string' && w.t > RULES.life) { fall(w); say('down', { why: 'time' }); } }
+        for (const w of [...walls]) { w.t += dt; w.lean += (w.want - w.lean) * (1 - Math.exp(-dt * 14)); if (Math.abs(w.want - w.lean) < .002) w.lean = w.want; place(w.m.g, w.yaw, w.away); w.m.g.position.x -= Math.cos(w.yaw) * w.lean * RULES.leanOut; w.m.g.position.z -= Math.sin(w.yaw) * w.lean * RULES.leanOut; w.flash = Math.max(0, w.flash - dt * 5);  const left = w.left ?? RULES.life - w.t; if (w.left !== undefined) w.left -= dt; w.m.set(w.hp, up(w.t), w.flash, clamp(1 - left / RULES.melt, 0, 1) ** 2); if (typeof w.id === 'string' && w.t > RULES.life) { fall(w); say('down', { why: 'time' }); } }
         for (const x of mines) { x.t += dt; if (!x.host && !x.armed && x.t > RULES.mineArm) { x.armed = true; say('armed', x); } x.m.blink(x.t, x.armed); }
         for (const s of shards) { s.t += dt; s.v.y -= 9.8 * dt; s.o.position.addScaledVector(s.v, dt); if (s.o.position.y < s.y) { s.o.position.y = s.y; s.v.set(s.v.x * .5, Math.abs(s.v.y) > 1 ? -s.v.y * .25 : 0, s.v.z * .5); s.spin *= .4; } s.o.rotation.x += dt * s.spin; s.o.rotation.z += dt * s.spin * .7; s.o.scale.copy(s.s).multiplyScalar(clamp((s.life - s.t) * 4, .01, 1)); if (s.t > s.life) s.o.removeFromParent(); } shards = shards.filter(s => s.t <= s.life);
         if (them) { them.age += dt; them.flash = Math.max(0, (them.flash || 0) - dt * 5); them.m.g.visible = them.age < .4; if (them.m.g.visible) them.m.set(them.hp, them.rise, them.flash); }

@@ -112,6 +112,21 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(max-width:350px){.left .side{width:56px;justify-self:start}#wave{font-size:14px}.kit button{width:44px}#fire{width:92px;height:92px}#aim{width:78px;height:78px}}
 @media(max-width:350px),(max-height:620px) and (orientation:portrait){#hint{top:calc(50% - 108px)}}
 @media(max-height:480px){#slots{display:grid;grid-template-columns:1fr 1fr;gap:6px;bottom:calc(var(--b) + 116px)}#slots button{width:76px;height:42px;grid-auto-flow:column;gap:4px}#slots svg{width:32px;height:16px}#slots button{font-size:12px;padding:0}#buff{bottom:auto;top:calc(var(--t) + 120px)}#title h1{font-size:64px}#msg{top:calc(var(--t) + 92px);left:var(--l);right:52%;padding:0;text-align:left}#msg b{font-size:44px}#hint{top:calc(50% - 88px)}#title .foot{max-width:380px;gap:8px}#title p{font-size:15px;line-height:1.35}#hp,#sh{right:auto;width:30%;top:calc(var(--t) + 78px)}#sh{top:calc(var(--t) + 91px)}#boss{left:auto;width:34%;top:calc(var(--t) + 84px)}#bossn{left:auto;right:var(--r);top:calc(var(--t) + 54px)}.card h2{font-size:40px}#fs .num{font-size:56px}.card{gap:8px}}
+
+/* menus taller than the screen scroll instead of losing their last buttons */
+#pause,#over,#camhelp{overflow-y:auto;touch-action:pan-y;justify-content:flex-start}#pause .card,#over .card,#camhelp .card{margin:auto}#pause *,#over *,#camhelp *{touch-action:pan-y}
+#pause.screen{z-index:6}#pause h2{line-height:1}
+@media(max-height:680px) and (orientation:portrait){.card{gap:10px}.card h2{font-size:44px}.card .line{min-height:46px}#over .num{font-size:72px}#over .stats .num{font-size:36px}}
+@media(max-height:480px){#pause .card{max-width:640px;grid-template-columns:1fr 1fr;gap:7px 12px}#pause h2{grid-column:1/-1;font-size:32px}#pause .big{min-height:44px}#pause .line{min-height:44px}}
+@media(max-height:480px){#over .card{max-width:700px;grid-template-columns:1fr 1fr;grid-auto-flow:dense;gap:8px 24px}#over .card>*{grid-column:1}#over .card>button{grid-column:2;align-self:center}}
+/* small upright phones */
+@media(max-width:395px) and (orientation:portrait){.kit>div{gap:5px}.kit button:not(#dodge){width:44px}}
+@media(max-width:380px) and (orientation:portrait){.kit button:not(#dodge){width:42px}}
+@media(max-width:350px) and (orientation:portrait){.kit>div{gap:3px}.kit button:not(#dodge){width:36px}}
+@media(max-height:620px) and (orientation:portrait){.left{gap:8px}.build{gap:8px}#hud .side{height:44px}#msg{top:calc(var(--t) + 150px);padding:0 92px}#msg b{font-size:40px;line-height:1}#msg span{font-size:15px;line-height:1.2;display:block}#hint{top:calc(var(--t) + 152px)!important;padding:0 104px 0 92px;line-height:1.2}#rmed{top:calc(var(--t) + 148px)}}
+/* sideways */
+@media(max-height:480px){#boss{right:calc(var(--r) + 96px);width:26%}#bossn{right:calc(var(--r) + 96px);white-space:nowrap}#alive{top:calc(var(--t) + 54px)}}
+@media(max-height:360px) and (orientation:landscape){.left{gap:8px}.build{gap:8px;margin-right:-92px}#hud .side{height:44px}#aim{width:78px;height:78px}#fire{width:92px;height:92px}#mark{left:calc(var(--l) + 92px);bottom:calc(var(--b) + 86px)}#rmed{left:calc(var(--l) + 30vw + 4px);top:calc(var(--t) + 74px);width:60px}#alive{top:calc(var(--t) + 48px);line-height:1.4}#map{left:calc(var(--l) + 86px);width:70px;height:79px}#mic{top:calc(var(--t) + 48px);width:48px;height:48px}#camera{top:calc(var(--t) + 46px);height:48px}#talk{top:calc(var(--t) + 50px)}#slots{gap:4px;bottom:calc(var(--b) + 98px)}#slots button{height:38px}#hp{top:calc(var(--t) + 76px)}#sh{top:calc(var(--t) + 88px)}}
 </style>
 </head>
 <body>
@@ -180,15 +195,15 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <button id="again" class="big">Play again</button><button id="camera3" class="line" hidden>Play again with camera</button><button id="home" class="line">Quit to title</button></div></section>
 
 <!-- Optional parts: the game falls back to simple built-in sounds and shapes if a file is missing -->
-<script src="audio/lightwars-audio.js?v=14"></script>
-<script src="shield/lw-shield.js?v=14"></script>
-<script src="map/lw-map.js?v=14"></script>
-<script src="voice/lw-voice.js?v=14"></script>
-<script src="controls/lw-controls.js?v=14"></script>
-<script src="cover/lw-cover.js?v=14"></script>
-<script src="visuals/lw-visuals.global.js?v=14"></script>
+<script src="audio/lightwars-audio.js?v=15"></script>
+<script src="shield/lw-shield.js?v=15"></script>
+<script src="map/lw-map.js?v=15"></script>
+<script src="voice/lw-voice.js?v=15"></script>
+<script src="controls/lw-controls.js?v=15"></script>
+<script src="cover/lw-cover.js?v=15"></script>
+<script src="visuals/lw-visuals.global.js?v=15"></script>
 <script type="module">
-import { MED, walkDetector } from './pvp/med.js?v=14';
+import { MED, walkDetector } from './pvp/med.js?v=15';
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
   colors: { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f, night: 0x0b110f, power: 0x59d8ff },
@@ -252,7 +267,7 @@ const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.
 addEventListener('resize', resize); resize();
 
 /* The finished models and effects, when their file is loaded */
-let vis = null; try { vis = window.LWVisuals?.createVisuals(THREE, { scene, camera, quality: (navigator.hardwareConcurrency || 4) < 4 ? 'low' : 'high' }) ?? null; vis?.preload(); vis?.loadHuman?.(); } catch (e) { console.warn('Visuals not used', e); vis = null; }
+let vis = null; try { vis = window.LWVisuals?.createVisuals(THREE, { scene, camera, quality: (navigator.hardwareConcurrency || 4) < 4 ? 'low' : 'high' }) ?? null; vis?.preload(); } catch (e) { console.warn('Visuals not used', e); vis = null; }
 const gunRig = new THREE.Group(); let gun = null; scene.add(camera); camera.add(gunRig); gunRig.visible = false; const guns = {};
 if (vis) for (const id in CONFIG.guns) { if (CONFIG.guns[id].melee) { const m = vis.melee?.(CONFIG.guns[id].model); if (m) { guns[id] = m; m.object3d.visible = false; gunRig.add(m.object3d); } continue; } const has = vis.types?.blaster.includes(CONFIG.guns[id].model); guns[id] = vis.blaster(has ? CONFIG.guns[id].model : id === 'mg' ? 'scatter' : 'pulse'); guns[id].object3d.visible = false; gunRig.add(guns[id].object3d); }
 /* Four slots: blaster, machine gun, a gun found as loot, and the khukuri. Tap a slot to switch. */
@@ -461,7 +476,7 @@ function fitView() {
   if (stream && w && h) { const focal = Math.max(w, h) / 2 / Math.tan((wide.on ? CONFIG.wideLens : CONFIG.lens) * Math.PI / 360), k = Math.max(innerWidth / w, innerHeight / h); f = 2 * Math.atan(innerHeight / 2 / (focal * k)) * 180 / Math.PI; }
   view.fov = f;
 }
-$('cam').addEventListener('resize', fitView); $('cam').addEventListener('loadedmetadata', fitView); addEventListener('resize', fitView);
+$('cam').addEventListener('resize', fitView); $('cam').addEventListener('loadedmetadata', fitView); addEventListener('resize', () => { const was = view.fov; fitView(); if (view.fov !== was && !S.aiming) { camera.fov = view.fov; camera.updateProjectionMatrix(); } });
 
 /* ---------- Left-hand shield. Optional part: without the file there is simply no shield ---------- */
 const shield = window.LWShield?.create(THREE, { scene, camera, video: $('cam'), get fov() { return view.fov; }, on(e) {
@@ -475,7 +490,7 @@ $('name').value = store.get('lw-name') || ''; $('name').oninput = () => store.se
 
 /* ---------- Cover walls and landmines. Optional part: without the file the buttons stay hidden ---------- */
 const cover = window.LWCover?.create(THREE, { scene, camera, vis, floor: CONFIG.floor, on(e, d) {
-  if (e === 'wall') { snd.play('noise', 1600, 90, .3, .5); snd.play('square', 120, 60, .16, .3); buzz(40); note(d.left ? 'Wall up. ' + d.left + ' left' : 'Wall up. That was your last one'); }
+  if (e === 'wall') { snd.play('noise', 1600, 90, .3, .5); snd.play('square', 120, 60, .16, .3); buzz(40); note((d.left ? 'Wall up, ' + d.left + ' left. ' : 'Your last wall is up. ') + 'Tilt the phone to lean out'); }
   else if (e === 'hit') snd.fx('hit_armor', null, () => snd.play('triangle', 420, 160, .12, .3));
   else if (e === 'down') { if (d.why === 'broken') { snd.fx('shield_break', null, () => snd.play('noise', 4000, 200, .5, .5)); buzz([40, 30, 80]); note('Your wall broke'); } else { snd.play('noise', 700, 120, .2, .3); if (d.why === 'oldest') note('Three can stand at once, so your oldest wall came down'); } }
   else if (e === 'mine') { snd.play('square', 220, 140, .1, .25); buzz(25); note(d.left ? 'Mine set. ' + d.left + ' left' : 'Mine set. That was your last one'); }
@@ -538,21 +553,28 @@ function useMine() {
   if (S.mode === 'play') return void cover.mine(camera.position, fwd); if (!look.seen) return note('Mines need motion access. Reload and allow it'); pvp.layMine();
 }
 const fromFar = p => p.clone().sub(eyeAt).setY(0).setLength(5).add(eyeAt);
+/* Tilting the phone sideways leans out past the edge of the wall you face. On a computer, hold Z or C. */
+const leanTurn = new Quaternion(); let leanTold = 0, leaning = false;
+function leanTick() {
+  const q = leanTurn.copy(S.mode === 'pvp' ? look.q : camera.quaternion); if (!look.motion && S.mode === 'play') q.multiply(new Quaternion().setFromAxisAngle(new V3(0, 0, 1), ((look.keys.z | 0) - (look.keys.c | 0)) * .4));
+  const l = cover.lean(wallAim.spot && wallAim.t >= 0 ? null : q), out = !!l && Math.abs(l.v) > .5; if (S.mode === 'pvp') pvp?.lean?.(l?.id, l?.v ?? 0);
+  if (out && !leaning && leanTold++ < 3) note('Leaning out. You can shoot, and they can hit you'); leaning = out;
+}
 function coverTick(dt) {
   if (!cover) return;
   if (S.mode === 'play') for (const p of cover.tripped(S.foes.map(e => e.pos))) blast(p.setY(CONFIG.floor + .3), 3, 120, 'explosion');
   if (S.mode === 'pvp') { const s = pvp?.state, me = s?.players.find(p => p.id === s.me); if (me && me.walls) { if (look.seen) { look.sync(CONFIG.cameraLag); toPhone.copy(look.q).invert(); } cover.show(me, toPhone); } }
-  wallHold(dt); cover.update(dt);
+  wallHold(dt); leanTick(); cover.update(dt);
   const a = wallAct(); set('wl', (a || 'Wall') + (a === 'Hide' || a === 'Drop' ? '' : ' ' + cover.wallsLeft), v => $('wall').lastChild.textContent = v); set('wd', !a, v => $('wall').disabled = v); set('wx', a === 'Hide', v => $('wall').classList.toggle('act', v));
   set('mn', cover.minesLeft, v => { $('mine').lastChild.textContent = 'Mine ' + v; $('mine').disabled = v < 1; });
 }
 /* Friend battles: the wall in front of the player you are looking at */
 let hid = null;
-const rivalWall = a => { if (cover && hid && a.box && a.id === hid.id && performance.now() - hid.at < 900) { cover.rival({ box: a.box, hp: hid.wall.hp, off: hid.wall.off, away: hid.wall.away, age: hid.wall.age + performance.now() - hid.at }, $('cam'), Math.atan(halfTan(view.fov) / scope.hw) * 360 / Math.PI); return true; } return false; };
+const rivalWall = a => { if (cover && hid && a.box && a.id === hid.id && performance.now() - hid.at < 900) { cover.rival({ box: a.box, hp: hid.wall.hp, off: hid.wall.off, away: hid.wall.away, age: hid.wall.age + performance.now() - hid.at, lean: hid.wall.lean }, $('cam'), Math.atan(halfTan(view.fov) / scope.hw) * 360 / Math.PI); return true; } return false; };
 const coverEvents = {
   cover: c => { hid = c.wall ? { ...c, at: performance.now() } : null; },
-  wall: d => { if (d.mine) { window.LWCover?.stay(); snd.play('noise', 1600, 90, .3, .5); buzz(40); note('Wall up. Stay behind it'); } },
-  wallShared: d => { if (d.mine) { window.LWCover?.stay(); buzz(40); note('You are behind the wall too'); } else if (d.byMe) note(who(d.id) + ' is behind your wall'); },
+  wall: d => { if (d.mine) { window.LWCover?.stay(); snd.play('noise', 1600, 90, .3, .5); buzz(40); note('Wall up. Tilt the phone to lean out'); } },
+  wallShared: d => { if (d.mine) { window.LWCover?.stay(); buzz(40); note('You are behind the wall too. Tilt the phone to lean out'); } else if (d.byMe) note(who(d.id) + ' is behind your wall'); },
   wallHit: d => { if (d.byMe) { snd.fx('hit_armor'); if (d.own) tell('Your own wall stopped that. Aim past it, or drop it', true); } else if (d.target === pvp?.state?.me) { snd.fx('hit_armor'); buzz(25); } },
   wallDown: d => { if (d.why === 'broken') { cover?.broken(d.n); if (d.byMe) { cover?.rivalBroke(); hid = null; snd.fx('shield_break'); note('You broke their wall'); } } if (d.mine) { snd.fx(d.why === 'broken' ? 'shield_break' : 'aim_off'); note({ broken: 'Your wall broke', time: 'Your wall ran out', left: 'You left your wall', taken: 'Wall taken down' }[d.why] || ''); } },
   mine: d => { if (d.mine) { window.LWCover?.stay(); snd.play('square', 220, 140, .1, .25); buzz(25); note('Mine set. Stay close, it guards this side'); } },
@@ -866,8 +888,9 @@ function end() {
 
 /* ---------- HUD ---------- */
 let msgT, hintT; const arrows = Array.from({ length: 6 }, () => { const a = document.createElement('div'); a.className = 'arrow'; $('arrows').append(a); return a; });
-function say(a, b) { const m = $('msg'); m.firstChild.textContent = a; m.lastChild.textContent = b || ''; m.style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => m.style.opacity = 0, 2400); }
-function note(t) { $('hint').textContent = t; clearTimeout(hintT); hintT = setTimeout(() => $('hint').textContent = '', 2200); }
+const tight = matchMedia('(max-height:620px) and (orientation:portrait)'); let sayEnd = 0; // no room for a title and a hint at once
+function say(a, b) { const m = $('msg'); sayEnd = performance.now() + 2500; if (tight.matches) $('hint').textContent = ''; m.firstChild.textContent = a; m.lastChild.textContent = b || ''; m.style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => m.style.opacity = 0, 2400); }
+function note(t) { clearTimeout(hintT); const wait = tight.matches ? sayEnd - performance.now() : 0; if (wait > 0) { hintT = setTimeout(() => note(t), wait); return; } $('hint').textContent = t; hintT = setTimeout(() => $('hint').textContent = '', 2200); }
 function tell(t, again) { if (S.told[t] && (!again || S.t - S.told[t] < 6)) return; S.told[t] = S.t || .01; note(t); }
 const set = (() => { const last = {}; return (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } }; })();
 const rc = $('radar').getContext('2d');
@@ -923,11 +946,11 @@ $('place').onclick = () => map?.share(!map.sharing);
 async function openPvp() {
   const b = $('friends'); if (b.disabled) return; snd.start(); b.disabled = true; b.textContent = 'Opening';
   try { if (typeof window.DeviceOrientationEvent?.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); } catch {} look.seen = false; // iOS wants this straight from the tap
-  const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; };
+  const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; }; vis?.loadHuman?.();
   try {
     if (!await openCam(1920, 1080)) { fail('Playing with friends needs the camera.'); return camHelp(openPvp); }
-    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=14'), import('./pvp/lobby.js?v=14'), import('./pvp/shop.js?v=14')]);
-    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=14')).mountMarks($('marks'), pvp, $('cam'));
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=15'), import('./pvp/lobby.js?v=15'), import('./pvp/shop.js?v=15')]);
+    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=15')).mountMarks($('marks'), pvp, $('cam'));
     voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     map = window.LWMap?.create({ pvp, canvas: $('map'), heading: () => look.seen && window.LWCover ? window.LWCover.heading(look.q) : null, zoom: () => scope.hw, note: t => S.mode === 'pvp' && note(t), onChange: on => $('place').textContent = 'Share my location: ' + (on ? 'on' : 'off') }) ?? null; $('place').textContent = 'Share my location: off';
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
@@ -1173,7 +1196,7 @@ addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { S.firing =
 addEventListener('keydown', e => { if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) launch(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '4') useWall(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') launch('grenade'); if (k === '3') launch('flash'); if (k === '4') useWall(); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
-try { extras = (await import('./extras/lw-extras.js?v=14')).create({ THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
+try { extras = (await import('./extras/lw-extras.js?v=15')).create({ THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
 catch (e) { console.warn('Extras not used', e); }
 toTitle();
 if (location.hash === '#test') window.lw = { get extras() { return extras }, wide, camOn, camOff, pace, keepPace, renderer, drawStains, cover, useWall, wallAim, useMine, useMed, wallAct, startReload, setLoadout, addAmmo, left, scope, steady, markHit, bearing, hurt, unlock, LOOT, placeLoot, take, look2: look, get gun() { return gun }, get stream() { return stream }, set stream(v) { stream = v }, view, fitView, laser, room, roomLight, swapGun, useGun, pickSlot, slots, lootGun, firstHit, barrel, get pvp() { return pvp }, shield, S, lampLevel, readLamp, step, look, camera, CONFIG, spawn, spawnBoss, nextWave, newGame, launch, dodge, drop, kill, scene, fx, render: () => renderer.render(scene, camera) }; else renderer.setAnimationLoop(frame);

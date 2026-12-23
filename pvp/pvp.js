@@ -1,11 +1,11 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=14';
-import { Match, MODES, weaponIds } from './match.js?v=14';
-import { Radar, RADAR } from './radar.js?v=14';
-import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=14';
-import { watchRush, chargeDetector } from './rush.js?v=14';
-import { Lines, LINE } from './modes.js?v=14';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=14';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=15';
+import { Match, MODES, weaponIds } from './match.js?v=15';
+import { Radar, RADAR } from './radar.js?v=15';
+import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=15';
+import { watchRush, chargeDetector } from './rush.js?v=15';
+import { Lines, LINE } from './modes.js?v=15';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=15';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
@@ -341,10 +341,11 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
         const c = match.cover, reason = msg.t === 'wall' ? c.place(id, msg) : msg.t === 'join' ? c.join(id, msg.id, msg) : msg.t === 'drop' ? c.drop(id, msg) : c.lay(id, msg);
         if (reason) tell(link, { t: 'refused', reason });
       } else if (msg.t === 'walked') match.cover.leave(id);
+      else if (msg.t === 'lean') match.cover.lean(id, msg);
       else if (msg.t === 'team') match.setTeam(id, msg.team);
       else if (msg.t === 'look') match.setLook(id, msg.look);
       else if (msg.t === 'bye') { r.seats.delete(link); match.leave(id); forget(id); }
-      if (!['ping', 'guard', 'rush', 'shot', 'see', 'spent', 'mark'].includes(msg.t)) r.sync();
+      if (!['ping', 'guard', 'rush', 'shot', 'see', 'spent', 'mark', 'lean'].includes(msg.t)) r.sync();
     };
     const hooks = {
       open() {},
@@ -515,6 +516,13 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     joinWall: (id) => room?.send({ t: 'join', id, ...facing() }),
     dropWall: () => room?.send({ t: 'drop', ...facing() }),
     layMine: () => room?.send({ t: 'mine', ...facing() }),
+    // Leaning out past wall n: v from -1 (left) to 1 (right). null, 0 when no wall is there. Call it every frame, it only sends changes.
+    lean(n, v) {
+      const now = performance.now(), k = Math.round(v * 4) / 4, last = room?.leaned;
+      n ??= last?.n;
+      if (!room || (last ? last.n === n && last.v === k : !k) || (k && Math.abs(k) < 1 && now - (last?.at ?? 0) < 120)) return;
+      room.leaned = { n, v: k, at: now }; room.send({ t: 'lean', n, v: k });
+    },
     walkedAway: () => room?.send({ t: 'walked' }),
     // Med kits, in every mode. medStart, medStop and healed come back as events.
     useMed: () => room?.send({ t: 'med' }),
