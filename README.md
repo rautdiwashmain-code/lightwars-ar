@@ -7,6 +7,7 @@ A light-blaster game that puts drones in your room through your phone camera. Am
 - Turn your phone to look and aim. Hold **FIRE**, hold **AIM** to zoom, and slide up on it for more: 3x on the blaster, 2x on the machine gun, 8x on the rail gun.
 - Each gun has a magazine and a fixed reserve. Tap the active slot to reload. Ammo crates add rounds; light does not.
 - **Wall** puts up cover (4 per game) and **Mine** sets a landmine (2 per game). Shots wear a wall down until it shatters.
+- **Customize buttons** on the title and pause screens lets you drag, resize and fade every button, and save three presets.
 - A red arc around the sight points to where a hit came from.
 - Rockets, grenades and flash bangs sit between the two buttons.
 - Tap a slot to switch guns: blaster, machine gun, a third slot for a gun you find or earn, and the khukuri, which reaches 3 metres. The laser dot marks where the next shot lands.
@@ -22,4 +23,4 @@ A light-blaster game that puts drones in your room through your phone camera. Am
 The camera picture stays on the phone. Nothing is recorded or uploaded. Friend battles connect the phones to each other through the public PeerJS server, and only game messages are sent.
 
 ## Files
-`index.html` holds the game. All tuning and colours are in `CONFIG` at the top of its script. `visuals/` and `audio/` are generated in code and optional. `vendor/` is three.js 0.170.0 (MIT). `pvp/` is friend battles, with PeerJS (MIT) and MediaPipe (Apache 2.0) in `pvp/vendor/`. `shield/` is the left-hand shield, with MediaPipe's hand model. `cover/` is the walls and landmines. `roomtest/` is a separate test page for room tracking; it loads the 8th Wall engine from jsDelivr under Niantic Spatial's XR Engine License Agreement. There is no build step: serve the folder over HTTPS.
+`index.html` holds the game. All tuning and colours are in `CONFIG` at the top of its script. `visuals/` and `audio/` are generated in code and optional. `vendor/` is three.js 0.170.0 (MIT). `pvp/` is friend battles, with PeerJS (MIT) and MediaPipe (Apache 2.0) in `pvp/vendor/`. `shield/` is the left-hand shield, with MediaPipe's hand model. `cover/` is the walls and landmines. `controls/` is the button editor. `roomtest/` is a separate test page for room tracking; it loads the 8th Wall engine from jsDelivr under Niantic Spatial's XR Engine License Agreement. There is no build step: serve the folder over HTTPS.
