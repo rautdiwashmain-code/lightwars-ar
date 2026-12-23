@@ -47,6 +47,13 @@ Players in the state carry `guardUp` and `guardEnergy` (0 to 1) for the hand shi
 stain, so use it to pick the splatter shape. Every phone gets the same stains, at most 6 per player, cleared on respawn.
 `damaged` carries `spot: {u, v, part}` or null. `part` is `head`, `chest`, `stomach`, `arm` or `leg`.
 
+## Looks and badge pictures
+`setLook({skin, hair, hairColor, beard, shirt})`: one word each, any time, also before joining. Every player in the state carries `look`, or null.
+`setBadge(dataUrl)` shares a small picture for this match only, and `setBadge(null)` takes it back. Call it only after the player has turned it on, and
+again for each match. It returns false when refused: over 60,000 characters (256 px as jpeg is about half that), another format, no room, or the match is over.
+Read one with `badge(id)`; the `badge` event brings `{id, image}`, with `image` null when it must disappear. Do that at once, and drop your own copies.
+Pictures go through the host's phone to the phones in the room, are held in memory only, and are dropped on every phone when the match ends or that player leaves or drops out.
+
 ## Marking enemies
 `mark()` points out the opponent at or near the crosshair and returns `{id, reason}`. The mark lasts 6 s, or until that player is out, and the marker's team sees it.
 `marks.js` draws it all: `const marks = mountMarks(layer, pvp, video)`, `marks.tick()` every drawn frame, `marks.unmount()`. Every opponent this
@@ -70,7 +77,7 @@ Third-party files in vendor/: MediaPipe Tasks Vision 1.5.0 and EfficientDet-Lite
 
 ## Cover walls and landmines
 Rules are in cover.js and run on the host. Pass `getHeading: () => ({yaw, north})` to `create`: which way the phone points, in radians clockwise, and whether that is measured from north.
-Calls: `placeWall(away)` (metres off, 1 to 4, default 1.2), `dropWall()`, `joinWall(id)`, `layMine()`, `walkedAway()`. A refusal arrives as `shotRefused` (`no_heading`, `no_walls`, `no_mines`, `wall_there`, `too_far`, `no_wall_here`).
+Calls: `placeWall(away)` (metres off, 1 to 4, default 1.2), `dropWall()`, `joinWall(id)`, `layMine()`, `walkedAway()`, `lean(n, v)` (lean out past wall n, -1 left to 1 right). A refusal arrives as `shotRefused` (`no_heading`, `no_walls`, `no_mines`, `wall_there`, `too_far`, `no_wall_here`).
 Events: `wall`, `wallShared`, `wallHit` `{id, by, target, own, hp}`, `wallDown` `{why: broken|time|left|taken}`, `mine`, `mineBlast`, `minesBack`, and `cover` `{id, wall: {hp, off} | null}`: the player you look at is behind a wall.
 Players in the state gain `wallsLeft`, `minesLeft`, `walls`, `mines`.
 The host learns the turn between two phones when both see each other within 0.8 s. Until then it uses the compass, with a wider wall. With neither, the shot goes through.

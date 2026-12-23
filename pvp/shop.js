@@ -1,18 +1,18 @@
 // Shop and round screen for the Rounds mode. mountRounds(element, pvp) returns an unmount function.
 // Draws over the game while a rounds match runs, and hides itself in the other modes. All player text is set as text, never HTML.
 import { SHOP, AMMO, ROUNDS } from './rounds.js';
+import { MED } from './med.js';
 
 const SAY = {
   no_coins: 'Not enough coins', guns_full: 'Two guns is the limit. Hand one back first', ammo_full: 'You can’t carry more of that',
   have_it: 'You already have that', have_max: 'That is the most you can carry', no_gun: 'Buy the gun first', shop_closed: 'The shop is closed',
   not_earned: `Get ${ROUNDS.streakTags} tags without being out, or lead the match with ${ROUNDS.leadTags}, to open this`,
-  no_meds: 'No med kits left', full_health: 'You are at full health',
 };
 const TEAM = { sun: 'Sun', moon: 'Moon' };
 const GROUPS = [['Guns', ['mg', 'scatter', 'rail']], ['Ammo', ['ammo:pulse', 'ammo:mg', 'ammo:scatter', 'ammo:rail']], ['Gear', ['vest', 'heavy', 'med']], ['Throwables', ['flash', 'grenade', 'rocket']]];
 const ABOUT = {
   gun: (it, id) => `${AMMO[id].mag + AMMO[id].spare} rounds`, ammo: (it) => `${it.add} more rounds`, vest: (it) => `Soaks up ${it.add} damage`,
-  med: () => `Heals ${ROUNDS.medHeal}`, kit: (it) => `Carry up to ${it.max}`,
+  med: () => `Heals ${MED.heal} in ${MED.ms / 1000} seconds`, kit: (it) => `Carry up to ${it.max}`,
 };
 const CSS = `
 .lwr{--ink:#e6eae2;--lime:#d2ff3c;--blue:#59d8ff;--bg:#0b110f;--line:#2a322f;--dim:#a9b3ac;color:var(--ink);font:16px/1.35 Saira,system-ui,sans-serif}
@@ -33,7 +33,6 @@ const CSS = `
 .lwr .go{min-height:54px;border:0;border-radius:10px;background:var(--lime);color:var(--bg);font-weight:700}.lwr .go[aria-pressed=true]{background:#141c19;color:var(--lime);border:1px solid var(--lime)}
 .lwr .end{position:fixed;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;text-align:center;gap:8px;padding:24px;background:#0b110fd9}
 .lwr .end h2{font-size:64px}.lwr .end .n{font-size:44px;color:var(--lime)}.lwr .end p{margin:0}
-.lwr .med{position:fixed;z-index:4;left:max(14px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 156px);min-height:48px;padding:0 16px;border-radius:10px;border:1.5px solid #ffffff66;background:#0b110f99}
 .lwr .watch{position:fixed;z-index:4;left:16px;right:16px;top:42%;text-align:center;text-shadow:0 1px 4px #000}.lwr .watch p{margin:6px 0 0}`;
 
 function el(tag, props = {}, ...kids) {
@@ -50,12 +49,8 @@ export function mountRounds(root, pvp, { onSound = () => {} } = {}) {
   const go = el('button', { className: 'go', onclick: () => { const l = mine()?.load; if (l) pvp.ready(!l.ready); } });
   const shop = el('section', { className: 'shop', hidden: true }, el('div', { className: 'head' }, title, coins, sub, clock), list, el('div', { className: 'foot' }, msg, go));
   const endT = el('h2'), endS = el('div', { className: 'n' }), endP = el('p'), end = el('section', { className: 'end', hidden: true, role: 'status' }, endT, endS, endP);
-  // The page keeps this button in its HUD, so the button editor can place it before a match
-  const med = document.getElementById('rmed') ?? el('button', { id: 'rmed', className: 'med', hidden: true });
-  med.onclick = () => pvp.useMed();
   const watchT = el('h2', { textContent: 'You are out' }), watchP = el('p'), watch = el('div', { className: 'watch', hidden: true }, watchT, watchP);
   wrap.append(shop, end, watch);
-  if (!med.isConnected) wrap.append(med);
   root.replaceChildren(el('style', { textContent: CSS }), wrap);
 
   const mine = (s = pvp.state) => s?.players.find((p) => p.id === s.me);
@@ -102,7 +97,6 @@ export function mountRounds(root, pvp, { onSound = () => {} } = {}) {
     }
     shop.hidden = now !== 'shop';
     end.hidden = now !== 'break';
-    med.hidden = !(now === 'fight' && p.alive && p.load.meds > 0 && p.health < 100);
     watch.hidden = !(now === 'fight' && !p.alive);
     if (now === 'shop') drawShop(s, p);
     if (now === 'break') {
@@ -111,7 +105,6 @@ export function mountRounds(root, pvp, { onSound = () => {} } = {}) {
       endS.textContent = `${r.wins[p.team]} : ${r.wins[them]}`;
       endP.textContent = r.last?.why === 'time' ? (w ? `Time ran out with ${TEAM[w]} team ahead` : 'Time ran out with both sides level') : w ? `${TEAM[them === w ? p.team : them]} team is all out` : '';
     }
-    if (!med.hidden) med.textContent = `Med kit (${p.load.meds})`;
     if (!watch.hidden) {
       const up = s.players.filter((q) => q.team === p.team && q.alive).length;
       watchP.textContent = up ? `${up} of your team still fighting. You are back next round` : 'You are back next round';
@@ -121,6 +114,6 @@ export function mountRounds(root, pvp, { onSound = () => {} } = {}) {
     pvp.on('shotRefused', ({ reason }) => { if (stage === 'shop' && SAY[reason]) { msg.textContent = SAY[reason]; onSound('no'); } }),
     pvp.on('earned', (e) => { if (e.mine) onSound('earned'); })];
   draw();
-  return () => { offs.forEach((f) => f()); med.hidden = true; med.onclick = null; root.replaceChildren(); };
+  return () => { offs.forEach((f) => f()); root.replaceChildren(); };
 }
 globalThis.LightwarsRounds = { mount: mountRounds };

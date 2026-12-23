@@ -1,6 +1,8 @@
 // The Rounds mode: two teams, first to 4 rounds, a shop before each round, no way back in until the next one.
 // Runs only on the host's phone, like cover.js. No DOM, no network. All names, prices and amounts are our own.
 
+import { MED } from './med.js';
+
 export const ROUNDS = {
   firstTo: 4, maxRounds: 9,          // rounds nobody wins still count towards maxRounds, so a match always ends
   shopMs: 25000, breakMs: 5000,      // the break shows who won, then the shop opens
@@ -9,7 +11,7 @@ export const ROUNDS = {
   // Per opponent more than your own side has, shared out over your side.
   short: { coins: 300, ammo: 24 },
   goneMs: 6000,                      // offline this long means out for the round
-  medHeal: 50, medEveryMs: 5000, freeMeds: 1,
+  freeMeds: 1,
   leadTags: 2, streakTags: 3,        // what opens the earned gun
 };
 /** Magazine and spare rounds each gun comes with. One wall has 200 HP, so breaking one costs a real share. */
@@ -28,7 +30,7 @@ export const SHOP = {
   'ammo:rail': { name: 'Rail ammo', kind: 'ammo', gun: 'rail', add: 3, price: 400 },
   vest: { name: 'Light vest', kind: 'vest', add: 30, price: 300 },
   heavy: { name: 'Heavy vest', kind: 'vest', add: 60, price: 700 },
-  med: { name: 'Med kit', kind: 'med', max: 3, price: 200 },
+  med: { name: 'Med kit', kind: 'med', max: MED.max, price: 200 },
   flash: { name: 'Flash bang', kind: 'kit', max: 2, price: 200 },
   grenade: { name: 'Grenade', kind: 'kit', max: 2, price: 300 },
   rocket: { name: 'Rocket', kind: 'kit', max: 1, price: 900 },
@@ -78,7 +80,7 @@ export class Rounds {
   bag(id) {
     if (!this.bags.has(id)) this.bags.set(id, {
       now: { coins: ROUNDS.coins.start, guns: [], ammo: { pulse: 0 }, kit: { rocket: 0, grenade: 0, flash: 0 }, vest: 0, meds: 0 },
-      was: null, cart: [], hits: {}, spent: {}, earned: false, streak: 0, ready: false, medAt: 0,
+      was: null, cart: [], hits: {}, spent: {}, earned: false, streak: 0, ready: false,
     });
     return this.bags.get(id);
   }
@@ -117,7 +119,7 @@ export class Rounds {
       l.ammo.pulse = Math.max(l.ammo.pulse, full('pulse') + extra * ROUNDS.short.ammo);
       l.meds = Math.max(l.meds, ROUNDS.freeMeds);
       l.coins = Math.min(ROUNDS.coins.max, l.coins + extra * ROUNDS.short.coins);
-      Object.assign(b, { was: copy(l), cart: [], hits: {}, spent: {}, ready: false, medAt: 0 });
+      Object.assign(b, { was: copy(l), cart: [], hits: {}, spent: {}, ready: false });
       this.m.cover.leave(p.id); // standing walls go, unused mines come back; walls already used stay used
       const { tags, outs, guard, ...clean } = this.m.fresh();
       Object.assign(p, clean);
@@ -181,19 +183,6 @@ export class Rounds {
   leftOver(b, g) { return Math.max(0, (b.now.ammo[g] || 0) - this.used(b, g)); }
   used(b, w) { return Math.max(b.hits[w] || 0, b.spent[w] || 0); }
 
-  med(id) {
-    const p = this.m.players.get(id), b = this.bag(id), now = this.m.now();
-    if (this.m.phase !== 'live' || !p?.alive) return 'not_live';
-    if (b.now.meds < 1) return 'no_meds';
-    if (p.health >= this.m.conf.health) return 'full_health';
-    if (now < b.medAt) return 'too_fast';
-    b.now.meds--;
-    b.medAt = now + ROUNDS.medEveryMs;
-    const amount = Math.min(ROUNDS.medHeal, this.m.conf.health - p.health);
-    p.health += amount;
-    this.m.emit({ type: 'healed', id, amount, health: p.health });
-    return null;
-  }
   /** The vest takes half of what gets past the hand shield, until it is worn out. Returns what it took. */
   wear(id, damage) {
     const l = this.bag(id).now, soaked = Math.min(l.vest, Math.floor(damage / 2));
