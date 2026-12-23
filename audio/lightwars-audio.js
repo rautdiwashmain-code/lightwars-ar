@@ -171,27 +171,31 @@
     };
     const chord = (o, t, d, notes, extra) => notes.forEach((f) => tone(o, Object.assign({ t, d, f, w: 'saw', lp: 3200, lp2: 700, g: 0.3, k: 3, a: 0.008 }, extra)));
 
-    // Reload: old magazine out, new one in, then slide or bolt back and forward. r = pitch, pull = bolt weight
-    const magazine = (o, d, r, pull) => {
-      const click = (t, f, g) => { noise(o, { t, d: 0.03, f: f * r, m: 'bp', q: 2, g }); tone(o, { t, d: 0.06, f: f * r * 0.5, w: 'square', lp: 2400, g: g * 0.2 }); };
-      click(d * 0.08, 2100, 0.8);
-      noise(o, { t: d * 0.1, d: 0.16, f: 1900 * r, f2: 900 * r, m: 'bp', q: 2, a: 0.02, g: 0.5, k: 4 });
-      noise(o, { t: d * 0.42, d: 0.12, f: 900 * r, f2: 1700 * r, m: 'bp', q: 2, a: 0.03, g: 0.5, k: 4 });
-      click(d * 0.48, 1500, 1.2); tone(o, { t: d * 0.48, d: 0.09, f: 230 * r, f2: 110, g: 0.8, drive: 2 });
-      noise(o, { t: d * 0.72, d: 0.11, f: 1500 * r, f2: 2700 * r, m: 'bp', q: 2, a: 0.02, g: 0.6 + pull * 0.1, k: 4 });
-      click(d * 0.77, 2400, 0.9);
-      click(d * 0.85, 1800, 1.3); tone(o, { t: d * 0.85, d: 0.1, f: 300 * r, f2: 120, g: 0.6 + pull * 0.2, drive: 2.2 });
+    /* A gunshot in three parts: a thump around 300 to 450 Hz, the crack and ring of the blast, and
+     * the room dying away. late = seconds the crack trails the thump. The thump stays above what a
+     * phone speaker loses, so the shot has weight without headphones. */
+    const gunshot = (o, { r = 1, thump = 380, thumpG = 1, body = 0.07, crack = 1400, crackG = 1, crackD = 0.3, late = 0.008, snap = 0.5, tail = 0.5, tailF = 420, tailG = 0.12 }) => {
+      noise(o, { d: 0.012, f: 3600, m: 'hp', g: snap });
+      tone(o, { d: body * 1.8, f: thump * 1.25 * r, f2: thump * 0.72 * r, sweep: 1.6, g: thumpG, k: 4, drive: 2.6 });
+      noise(o, { d: body * 1.6, f: thump * 1.3 * r, m: 'bp', q: 1.1, g: thumpG * 1.1, k: 4, drive: 1.6 });
+      noise(o, { t: late, d: crackD, f: crack * 1.15 * r, f2: crack * 0.8 * r, m: 'bp', q: 0.9, a: 0.004 + late * 0.3, g: crackG, k: 4.6, drive: 1.8 });
+      noise(o, { t: late, d: crackD * 0.5, f: crack * 2.3 * r, m: 'bp', q: 1, a: 0.003, g: crackG * 0.35, k: 4.5 });
+      noise(o, { t: 0.02, d: tail, f: tailF * 1.6, f2: tailF * 0.6, m: 'lp', a: 0.03, g: tailG, k: 3.6 });
     };
+    // Reload: dry separate clicks with silence between. [seconds, pitch, loudness]; r = pitch of the whole gun
+    const clicks = (o, list, r = 1) => list.forEach(([t, f, g]) => {
+      noise(o, { t, d: 0.045, f: f * r, m: 'bp', q: 2.2, g, k: 5 });
+      noise(o, { t: t + 0.014, d: 0.05, f: f * r * 0.72, m: 'bp', q: 3, g: g * 0.5, k: 5 });
+      tone(o, { t, d: 0.05, f: f * r * 0.5, w: 'tri', g: g * 0.16, k: 5 });
+    });
+    // Magazine out, new one in, then the slide or bolt: two clicks 0.16 s apart at the very end.
+    const magazine = (o, d, r, weight) => clicks(o, [[0.06, 1000, 0.8], [d * 0.44, 3000, 0.9], [d - 0.34, 4600, 1], [d - 0.18, 2100, 0.9 + weight * 0.12]], r);
 
     const SFX = {
-      // Your weapon: bright crack, falling beam, short body.
-      fire: { d: 0.3, peak: 0.72, takes: 3, make(o, v) {
-        const r = 1 + (v - 1) * 0.045;
-        tone(o, { d: 0.2, f: 2900 * r, f2: 260 * r, sweep: 2.6, w: 'saw', lp: 9000, lp2: 1200, g: 0.7, k: 5 });
-        tone(o, { d: 0.16, f: 1900 * r, f2: 180, sweep: 2.4, fm: 0.8, fr: 1.5, g: 0.6, k: 5 });
-        tone(o, { d: 0.12, f: 420, f2: 90, w: 'tri', g: 0.7, k: 4, drive: 2 });
-        noise(o, { d: 0.035, f: 5200, m: 'hp', g: 0.55 });
-        room(o, 0.22, 0.6);
+      // Your first gun: thump, then a crack that rings.
+      fire: { d: 0.85, peak: 0.8, takes: 3, make(o, v) {
+        gunshot(o, { r: 1 + (v - 1) * 0.04, thump: 390, thumpG: 1.2, body: 0.05, crack: 1050, crackG: 1, crackD: 0.62, late: 0.03, tail: 0.78, tailF: 600, tailG: 0.42 });
+        room(o, 0.2, 0.9);
       } },
       // Drone shot: lower, buzzier and hollow, so you can tell incoming from outgoing.
       fire_enemy: { d: 0.34, peak: 0.6, takes: 2, make(o, v) {
@@ -251,9 +255,10 @@
         [740, 1630, 2480].forEach((f, i) => tone(o, { d: 0.15 - i * 0.03, f, g: 0.6 / (i + 1), k: 6 }));
         tone(o, { d: 0.06, f: 260, f2: 120, g: 0.8 });
       } },
-      grenade_explode: { d: 1.35, peak: 0.95, make(o) {
+      grenade_explode: { d: 1.35, peak: 0.95, make(o) { // deep boom with its weight where a phone speaker still plays it
         boom(o, 0.75);
-        for (let i = 0; i < 3; i++) tone(o, { t: i * 0.05, d: 0.35, f: 1700 - i * 420, f2: 160, w: 'saw', lp: 5000, lp2: 500, g: 0.4 });
+        tone(o, { d: 0.5, f: 430, f2: 170, sweep: 1.5, g: 1.6, k: 3.4, drive: 2.6 });
+        noise(o, { d: 0.8, f: 340, m: 'bp', q: 0.9, g: 2.6, k: 3.6, drive: 2 });
         room(o, 0.3, 1.2);
       } },
       // Crack, then the ringing ears. The player also muffles everything else for a moment.
@@ -339,12 +344,7 @@
         noise(o, { t: 0.05, d: 0.03, f: 1200, m: 'bp', q: 2, g: 0.8 });
         tone(o, { d: 0.07, f: 180, w: 'square', lp: 900, g: 0.3 });
       } },
-      reload: { d: 0.62, peak: 0.52, make(o) {
-        noise(o, { d: 0.04, f: 1700, m: 'bp', q: 2, g: 1 });
-        tone(o, { t: 0.08, d: 0.36, f: 320, f2: 1750, w: 'saw', lp: 1400, lp2: 4400, q: 2, a: 0.02, hold: 0.25, g: 0.35, k: 4 });
-        noise(o, { t: 0.45, d: 0.05, f: 2600, m: 'bp', q: 2, g: 1.1 });
-        tone(o, { t: 0.45, d: 0.1, f: 1760, w: 'tri', g: 0.5 });
-      } },
+      reload: { d: 1.45, peak: 0.34, make(o) { magazine(o, 1.45, 1, 0); } },
       pickup: { d: 0.5, peak: 0.56, make(o) {
         [659.3, 987.8, 1318.5].forEach((f, i) => tone(o, { t: i * 0.06, d: 0.3, f, w: 'tri', g: 0.7, fm: 0.2, fr: 2 }));
         room(o, 0.25, 0.8);
@@ -360,13 +360,10 @@
         room(o, 0.35, 1.2);
       } },
       // Machine gun: a heavy knock with a metal bolt. Short, so 14 a second stays clean.
-      mg_shot: { d: 0.17, peak: 0.62, takes: 3, make(o, v) {
-        const r = 1 + (v - 1) * 0.06;
-        tone(o, { d: 0.11, f: 340 * r, f2: 70, sweep: 2.4, g: 1, k: 4, drive: 3 });
-        noise(o, { d: 0.09, f: 3200 * r, f2: 500, g: 1.1, k: 5, drive: 2.4 });
-        noise(o, { d: 0.05, f: 1150 * r, m: 'bp', q: 1.4, g: 1.1, k: 4 });
-        tone(o, { t: 0.045, d: 0.05, f: 1830 * r, w: 'square', lp: 4200, g: 0.16, k: 5 });
-        noise(o, { t: 0.045, d: 0.02, f: 2900, m: 'bp', q: 3, g: 0.5 });
+      // Machine gun: a hard knock, short enough that 14 a second stays clean. The tail is only heard after the last one.
+      mg_shot: { d: 0.6, peak: 0.6, takes: 3, make(o, v) {
+        gunshot(o, { r: 1 + (v - 1) * 0.05, thump: 400, thumpG: 0.4, body: 0.022, crack: 1050, crackG: 1.35, crackD: 0.16, late: 0.002, tail: 0.58, tailF: 230, tailG: 0.42 });
+        noise(o, { t: 0.04, d: 0.018, f: 2700, m: 'bp', q: 3, g: 0.3 }); // bolt
       } },
       mg_spin_down: { d: 1.0, peak: 0.4, make(o) {
         tone(o, { d: 0.95, f: 620, f2: 70, sweep: 0.9, w: 'saw', lp: 2600, lp2: 350, q: 1.5, a: 0.02, g: 0.4, k: 2.2 });
@@ -418,44 +415,25 @@
         room(o, 0.3, 1.4);
       } },
       // Four rifles and pistols. Each is short enough to stay clear at its own rate of fire.
-      deagle_shot: { d: 0.62, peak: 0.92, takes: 2, make(o, v) { // one huge pistol boom
-        const r = 1 - v * 0.05;
-        noise(o, { d: 0.02, f: 5200, m: 'hp', g: 1.2, drive: 2.5 });
-        tone(o, { d: 0.26, f: 300 * r, f2: 46, sweep: 2.6, g: 1.3, k: 3.6, drive: 3.4 });
-        noise(o, { d: 0.32, f: 4200 * r, f2: 260, sweep: 1.7, g: 1.4, k: 5, drive: 2.8 });
-        noise(o, { d: 0.14, f: 720 * r, m: 'bp', q: 1.1, g: 1.4, k: 4, drive: 2 });
-        tone(o, { t: 0.12, d: 0.09, f: 1480, w: 'square', lp: 3800, g: 0.12, k: 5 }); // slide
-        room(o, 0.3, 1.25);
+      deagle_shot: { d: 1, peak: 0.92, takes: 2, make(o, v) { // one huge pistol boom
+        gunshot(o, { r: 1 - v * 0.05, thump: 320, thumpG: 1.6, body: 0.085, crack: 1250, crackG: 1.2, crackD: 0.7, late: 0.035, snap: 0.9, tail: 0.95, tailF: 520, tailG: 0.6 });
+        room(o, 0.26, 1.25);
       } },
-      ar15_shot: { d: 0.2, peak: 0.74, takes: 3, make(o, v) { // light, sharp crack
-        const r = 1 + (v - 1) * 0.05;
-        noise(o, { d: 0.022, f: 6200, m: 'hp', g: 1.5, drive: 2.2 });
-        noise(o, { d: 0.09, f: 7800 * r, f2: 1300, sweep: 1.8, g: 1.2, k: 5, drive: 2.2 });
-        noise(o, { d: 0.07, f: 2300 * r, m: 'bp', q: 1.3, g: 1.1, k: 4.5 });
-        tone(o, { d: 0.07, f: 420 * r, f2: 120, sweep: 2.4, g: 0.7, k: 4, drive: 2.4 });
-        tone(o, { t: 0.055, d: 0.07, f: 3150 * r, g: 0.11, k: 5 }); // buffer spring
+      ar15_shot: { d: 0.6, peak: 0.72, takes: 3, make(o, v) { // light, sharp crack
+        gunshot(o, { r: 1 + (v - 1) * 0.04, thump: 440, thumpG: 0.55, body: 0.026, crack: 1500, crackG: 1.2, crackD: 0.17, late: 0.003, snap: 0.7, tail: 0.58, tailF: 260, tailG: 0.4 });
+        tone(o, { t: 0.055, d: 0.06, f: 3150, g: 0.06, k: 5 }); // buffer spring
       } },
-      ak47_shot: { d: 0.26, peak: 0.82, takes: 3, make(o, v) { // deep and rough, with the wooden stock
-        const r = 1 + (v - 1) * 0.06;
-        noise(o, { d: 0.018, f: 3800, m: 'hp', g: 1, drive: 2 });
-        tone(o, { d: 0.14, f: 270 * r, f2: 58, sweep: 2.2, g: 1.2, k: 3.8, drive: 3.6 });
-        noise(o, { d: 0.14, f: 3000 * r, f2: 340, g: 1.3, k: 4.6, drive: 3 });
-        noise(o, { d: 0.08, f: 820 * r, m: 'bp', q: 1.2, g: 1.3, k: 4 });
-        tone(o, { t: 0.05, d: 0.06, f: 610 * r, f2: 480, w: 'tri', g: 0.55, k: 5 }); // wood
-        noise(o, { t: 0.075, d: 0.022, f: 1900, m: 'bp', q: 2.5, g: 0.7 }); // bolt rattle
+      ak47_shot: { d: 0.65, peak: 0.82, takes: 3, make(o, v) { // deeper and rough
+        gunshot(o, { r: 1 + (v - 1) * 0.05, thump: 330, thumpG: 0.95, body: 0.04, crack: 900, crackG: 1.3, crackD: 0.18, late: 0.004, snap: 0.6, tail: 0.63, tailF: 230, tailG: 0.55 });
+        noise(o, { t: 0.075, d: 0.022, f: 1900, m: 'bp', q: 2.5, g: 0.4 }); // bolt rattle
       } },
-      scar_shot: { d: 0.27, peak: 0.84, takes: 3, make(o, v) { // heavy, tight thump
-        const r = 1 + (v - 1) * 0.045;
-        noise(o, { d: 0.016, f: 5000, m: 'hp', g: 1.1, drive: 2 });
-        tone(o, { d: 0.17, f: 360 * r, f2: 62, sweep: 3, g: 1.4, k: 4.4, drive: 3 });
-        noise(o, { d: 0.12, f: 4600 * r, f2: 420, sweep: 1.5, g: 1.1, k: 5.4, drive: 2.4 });
-        noise(o, { d: 0.09, f: 1250 * r, m: 'bp', q: 1.5, g: 1.2, k: 4.4 });
-        tone(o, { t: 0.07, d: 0.05, f: 2250 * r, w: 'square', lp: 5000, g: 0.1, k: 5 });
+      scar_shot: { d: 0.65, peak: 0.84, takes: 3, make(o, v) { // heavy, tight thump
+        gunshot(o, { r: 1 + (v - 1) * 0.04, thump: 370, thumpG: 0.9, body: 0.04, crack: 1150, crackG: 1.25, crackD: 0.19, late: 0.005, snap: 0.8, tail: 0.63, tailF: 250, tailG: 0.55 });
       } },
-      deagle_reload: { d: 2, peak: 0.55, make(o) { magazine(o, 2, 0.9, 1); } },
-      ar15_reload: { d: 2.2, peak: 0.5, make(o) { magazine(o, 2.2, 1.25, 0); } },
-      ak47_reload: { d: 2.5, peak: 0.55, make(o) { magazine(o, 2.5, 0.75, 2); } },
-      scar_reload: { d: 2.4, peak: 0.55, make(o) { magazine(o, 2.4, 0.95, 2); } },
+      deagle_reload: { d: 2, peak: 0.34, make(o) { magazine(o, 2, 0.9, 1); } },
+      ar15_reload: { d: 2.2, peak: 0.34, make(o) { magazine(o, 2.2, 1.25, 0); } },
+      ak47_reload: { d: 2.5, peak: 0.34, make(o) { magazine(o, 2.5, 0.75, 2); } },
+      scar_reload: { d: 2.4, peak: 0.34, make(o) { magazine(o, 2.4, 0.95, 2); } },
       // Doom hits under the announcer: one to open, one on the word "dead".
       lucas_dead: { d: 3.4, peak: 0.8, make(o) {
         [[0, 0.8], [1.6, 1.1]].forEach(([t, g]) => {
