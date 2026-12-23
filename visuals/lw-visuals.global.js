@@ -184,7 +184,7 @@ function createVisuals(THREE, opts = {}) {
   const top = (pts, thick, bevel) => plate(pts, thick, bevel).rotateX(-Math.PI / 2);
   // Solid of revolution about Z. Profile is [radius, forward], listed back to front.
   function turn(profile, seg = 12, a0 = 0, a1 = TAU) {
-    if (seg >= 12 && !LOW) seg = Math.round(seg * 1.5);
+    if (LOW) seg = Math.min(seg, 14); else if (seg >= 12 && seg < 20) seg = Math.round(seg * 1.4);
     const g = new THREE.LatheGeometry(profile.map((p) => new THREE.Vector2(p[0], p[1])), seg, a0, a1 - a0).toNonIndexed();
     g.computeVertexNormals(); // faces only: Kit works out which edges are smooth
     const big = Math.max(...profile.map((p) => p[0])), P = g.attributes.position;
@@ -414,7 +414,7 @@ function createVisuals(THREE, opts = {}) {
   // Rough 3D picture of a finished model: which space is filled. Shading reads it for dirt, contact shadow and self shadow.
   function bakeVolume(spec) {
     const items = [], lo = new V3(1e9, 1e9, 1e9), hi = lo.clone().negate(), mats = {}, p = new V3(), one = new V3(1, 1, 1);
-    const place = (name) => mats[name] ||= (() => { const q = spec[name], m = new THREE.Matrix4().compose(new V3(...(q.p || [0, 0, 0])), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(q.r || [0, 0, 0]))), one); return q.in ? m.premultiply(place(q.in)) : m; })();
+    const place = (name) => mats[name] ||= (() => { const q = spec[name], m = new THREE.Matrix4().compose(new V3(...(q.bake || q.p || [0, 0, 0])), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(q.r || [0, 0, 0]))), one); return q.in ? m.premultiply(place(q.in)) : m; })();
     for (const name of Object.keys(spec)) for (const g of [spec[name].geo.hull, spec[name].geo.glow]) {
       if (!g) continue; if (spec[name].count) { g.setAttribute('cell', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)); continue; }
       const P = g.attributes.position, out = new Float32Array(P.count * 3), m = place(name);
@@ -958,113 +958,135 @@ function createVisuals(THREE, opts = {}) {
   }
   const K = (fn) => { const k = new Kit(); fn(k); return k.done(); };
 
+  // Small hardware shared by the guns. x is the side face it sits on; both sides get one unless one is given.
+  const screw = (k, x, y, z, r = 0.004, o = {}) => {
+    const M = new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(x, y, z);
+    k.add(turn([[0, -0.001], [r, -0.001], [r, 0.0004], [r * 0.82, 0.001], [0, 0.001]], 10), o.c || C.steel, { m: M, mirror: !o.one }); k.add(turn([[0, 0], [r * 0.5, 0], [r * 0.5, 0.00115], [0, 0.00115]], 6), C.bore, { m: M, mirror: !o.one });
+  };
+  const railTop = (k, y, z0, z1, w = 0.02, c = C.black) => { // the slotted mounting rail real sights clamp to
+    k.add(box(w * 0.78, 0.005, z1 - z0, 0.0008), c, { p: [0, y + 0.0015, (z0 + z1) / 2] });
+    for (let z = z0 + 0.004; z < z1 - 0.003; z += 0.0105) k.add(plate([[-w * 0.4, 0], [w * 0.4, 0], [w / 2, 0.0025], [w * 0.38, 0.005], [-w * 0.38, 0.005], [-w / 2, 0.0025]], 0.0056, 0.0006), c, { p: [0, y + 0.0035, z] });
+  };
+  const slab = (w, h, len, cut, b = 0.002) => plate([[-w / 2 + cut * 0.4, -h / 2], [w / 2 - cut * 0.4, -h / 2], [w / 2, -h / 2 + cut * 0.4], [w / 2, h / 2 - cut], [w / 2 - cut, h / 2], [-w / 2 + cut, h / 2], [-w / 2, h / 2 - cut], [-w / 2, -h / 2 + cut * 0.4]], len, b);
+  const lamps = (k, x, y, z, w, h, c) => { k.add(box(x * 2, h * 2.1, w + h * 1.4, 0.0008), C.bore, { p: [0, y, z] }); k.light(box(x * 2 + 0.0006, h, w, 0.0003), c, { p: [0, y, z] }); }; // light sunk in a black slot
   /* ---------- drones ---------- */
+  const lift = (p, n = 16) => turn(p, n).rotateX(Math.PI / 2); // solid of revolution about Y, profile listed bottom to top
+  // Round bar between two points.
+  const rod = (k, a, b, r, c = C.black, o = {}) => {
+    const A = new V3(...a), B = new V3(...b), l = A.distanceTo(B), M = new THREE.Matrix4().compose(A.clone().lerp(B, 0.5), new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, -1), B.clone().sub(A).normalize()), new V3(1, 1, 1));
+    k.add(turn([[0, -l / 2], [r, -l / 2], [r * (o.taper || 1), l / 2], [0, l / 2]], o.seg || 10), c, { m: M, mirror: o.mirror });
+  };
+  const bolts = (k, n, r, z, size, c = C.steel, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + i * TAU / n; k.add(turn([[0, 0], [size, 0], [size, size * 0.6], [0, size * 0.6]], 6), c, { p: [Math.cos(a) * r, Math.sin(a) * r, z] }); } };
+  const bolt = (k, x, y, z, r, o = {}) => k.add(turn([[0, 0], [r, 0], [r, r * 0.55], [0, r * 0.55]], 6), C.steel, { p: [x, y, z], ...o });
+  const motor = (k, p, s = 1, o = {}) => {
+    const q = { ...o, p, s };
+    k.add(lift([[0, -0.022], [0.017, -0.022], [0.019, -0.018], [0.019, -0.012], [0, -0.012]]), C.black, q); k.add(lift([[0, -0.012], [0.0145, -0.012], [0.0145, -0.004], [0, -0.004]]), C.copper, q);
+    k.add(lift([[0, -0.004], [0.019, -0.004], [0.0195, 0.008], [0.016, 0.013], [0.006, 0.014], [0.0045, 0.022], [0, 0.022]]), C.frame, q);
+  };
+  const blades = (r, n = 2, w = 1) => K((k) => {
+    for (let i = 0; i < n; i++) k.add(top(soft([[0.004, -0.007 * w], [r * 0.3, -0.0125 * w], [r * 0.85, -0.0085 * w], [r, 0], [r * 0.95, 0.005 * w], [r * 0.4, 0.0095 * w], [0.004, 0.006 * w]], r * 0.04), 0.0026, 0.0009), C.dark, { r: [0, i * TAU / n, 0] });
+    k.add(lift([[0, -0.004], [0.0085, -0.004], [0.009, 0.004], [0.005, 0.0075], [0, 0.008]], 12), C.steel);
+  });
+  // Camera eye: glass in a machined barrel, thin lit ring, small bright pupil. Looks down -Z.
+  const eye = (k, p, r, c) => {
+    k.add(turn([[0, -r * 0.9], [r, -r * 0.9], [r * 1.05, -r * 0.6], [r * 1.05, r * 0.35], [r * 0.98, r * 0.45], [r * 0.82, r * 0.45], [r * 0.78, r * 0.2], [0, r * 0.2]], 22), C.black, { p });
+    k.light(hoop(r * 0.71, r * 0.05, 32, 6), c, { p: [p[0], p[1], p[2] - r * 0.27] }); k.add(ball(r * 0.64, 20, 12), 0x10141c, { p: [p[0], p[1], p[2] - r * 0.02], s: [1, 1, 0.55], surf: [POLISHED, 0.05, 1] }); k.light(ball(r * 0.17, 12, 8), c, { p: [p[0], p[1], p[2] - r * 0.34], s: [1, 1, 0.5] });
+  };
   const DRONES = {
-    // Wisp: small, quick, one curious eye between two fans.
+    // A quadcopter with a camera on a gimbal.
     scout: {
-      color: C.scout, radius: 0.34,
+      color: C.scout, radius: 0.34, tile: 3, wear: 0.7,
       parts: () => {
-        const rotor = K((k) => {
-          for (let i = 0; i < 3; i++) k.add(top([[-0.012, 0.01], [0.016, 0.01], [0.02, 0.082], [-0.004, 0.086]], 0.006, 0.002), C.steel, { r: [0, i * TAU / 3, 0] });
-          k.add(ball(0.016, 8, 6), C.dark);
-        });
-        return {
-          body: { geo: K((k) => {
-            k.add(turn([[0, -0.15], [0.03, -0.15], [0.075, -0.09], [0.1, 0], [0.088, 0.07], [0.062, 0.105], [0, 0.105]], 12), C.frame);
-            const sh = [[0.05, -0.155], [0.095, -0.09], [0.122, 0], [0.11, 0.085], [0.094, 0.118], [0.084, 0.108], [0.1, 0]];
-            k.add(turn(sh, 6, Math.PI * 0.62, Math.PI * 1.38), C.shell);
-            k.add(turn(sh, 4, -Math.PI * 0.24, Math.PI * 0.24), C.shell2);
-            k.add(turn([[0.05, 0.08], [0.078, 0.095], [0.074, 0.13], [0.056, 0.134], [0.052, 0.11]], 16), C.dark);
-            k.light(ball(0.05, 14, 8), C.scout, { p: [0, 0, -0.103], s: [1, 1, 0.55] });
-            k.add(disc(0.019, 0.006, 10), C.dark, { p: [0, 0, -0.131] });
-            k.add(side([[-0.2, 0.05], [-0.09, 0.05], [-0.06, 0.09], [-0.19, 0.155]], 0.016, 0.005), C.shell);
-            k.add(box(0.1, 0.022, 0.05), C.frame, { p: [0.14, 0.006, 0.01], r: [0, 0, 0.1], mirror: true });
-            const duct = turn([[0.094, -0.022], [0.112, -0.026], [0.12, 0], [0.11, 0.026], [0.096, 0.022], [0.094, -0.022]], 18).rotateX(-Math.PI / 2);
-            k.add(duct, C.shell, { p: [0.262, 0.02, 0.01], r: [0, 0, -0.16], mirror: true });
-            k.light(hoop(0.119, 0.0045, 24, 4).rotateX(Math.PI / 2), C.scout, { p: [0.262, 0.02, 0.01], r: [0, 0, -0.16], mirror: true });
-            k.add(box(0.014, 0.012, 0.2), C.frame, { p: [0.262, 0.012, 0.01], r: [0, 0, -0.16], mirror: true });
-          }) },
-          rotorL: { geo: rotor, p: [-0.262, 0.024, 0.01] }, rotorR: { geo: rotor, p: [0.262, 0.024, 0.01] },
-        };
+        const out = { body: { geo: K((k) => {
+          k.add(side(soft([[-0.135, -0.014], [-0.125, 0.03], [-0.05, 0.05], [0.07, 0.046], [0.135, 0.016], [0.13, -0.016], [0.06, -0.03], [-0.1, -0.03]], 0.022), 0.098, 0.016), C.shell);
+          k.add(side(soft([[-0.095, 0.036], [-0.045, 0.06], [0.05, 0.057], [0.09, 0.036]], 0.014), 0.062, 0.01), C.slate); for (const z of [-0.02, 0.0, 0.02]) k.add(box(0.036, 0.004, 0.006, 0.001), C.bore, { p: [0, 0.0605, z] });
+          k.add(slab(0.06, 0.04, 0.02, 0.01, 0.004), C.dark, { p: [0, 0.006, 0.136] }); for (const x of [-0.015, -0.005, 0.005, 0.015]) k.light(box(0.006, 0.0028, 0.003, 0.0006), C.scout, { p: [x, 0.012, 0.1465] });
+          for (const z of [-0.075, 0.075]) screw(k, 0.0495, 0.012, z, 0.0045, { c: C.black }); k.add(box(0.1, 0.0016, 0.21, 0.0004), C.bore, { p: [0, 0.007, 0.0] });
+          for (const z of [-0.16, 0.16]) { rod(k, [0.04, 0.012, z * 0.45], [0.19, 0.022, z], 0.0125, C.dark, { mirror: true, taper: 0.8 }); k.add(slab(0.036, 0.026, 0.032, 0.007, 0.003), C.slate, { p: [0.058, 0.0135, z * 0.55], mirror: true }); motor(k, [0.19, 0.043, z], 1, { mirror: true }); k.light(ball(0.005, 10, 6), C.scout, { p: [0.19, 0.012, z], mirror: true }); }
+          const leg = soft([[-0.09, -0.02], [0.05, -0.02], [0.075, -0.1], [-0.115, -0.1]], 0.02); leg.holes.push(soft([[-0.08, -0.018], [0.042, -0.018], [0.062, -0.091], [-0.101, -0.091]], 0.014)); k.add(side(leg, 0.009, 0.003), C.dark, { p: [0.052, 0, 0], r: [0, 0, 0.3], mirror: true });
+          k.add(slab(0.012, 0.05, 0.03, 0.003, 0.002), C.black, { p: [0.05, -0.04, -0.105], mirror: true }); k.add(slab(0.08, 0.012, 0.03, 0.003, 0.002), C.black, { p: [0, -0.022, -0.105] }); eye(k, [0, -0.048, -0.112], 0.041, C.scout);
+          for (const x of [-0.03, 0.03]) rod(k, [x, 0.03, 0.12], [x * 1.5, 0.115, 0.145], 0.0032, C.rubber, { seg: 8 });
+        }) } };
+        const p = blades(0.105); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z], i) => { out['rotor' + i] = { geo: p, p: [x * 0.19, 0.066, z * 0.16] }; }); return out;
       },
-      anchors: [{ in: 'body', p: [0, 0, -0.13], size: 0.13 }], muzzles: [{ in: 'body', p: [0, 0, -0.15] }],
+      anchors: [{ in: 'body', p: [0, -0.048, -0.135], size: 0.075, b: 0.45 }], muzzles: [{ in: 'body', p: [0, -0.048, -0.145] }],
       tick(m, dt) {
-        m.part.rotorL.rotation.y += dt * 34; m.part.rotorR.rotation.y -= dt * 34;
+        for (let i = 0; i < 4; i++) m.part['rotor' + i].rotation.y += dt * (i === 0 || i === 3 ? 41 : -41);
         m.rig.rotation.set(Math.sin(m.t * 1.7) * 0.07, Math.sin(m.t * 0.9) * 0.16, Math.sin(m.t * 2.3) * 0.1); m.rig.position.y = Math.sin(m.t * 3.1) * 0.012;
       },
     },
-    // Lancer: a hawk with forward-swept wings and two guns.
+    // A gunship: lift fans in the wings, two jet pipes, a gun under each wing.
     striker: {
-      color: C.striker, radius: 0.44, scale: 0.95,
+      color: C.striker, radius: 0.44, scale: 0.95, tile: 2.4, wear: 0.7,
       parts: () => {
         const wing = (sx) => K((k) => {
-          const M = new THREE.Matrix4().makeScale(sx, 1, 1);
-          k.add(top([[0, -0.16], [0.13, -0.13], [0.4, 0.16], [0.43, 0.34], [0.36, 0.25], [0.15, 0.07], [0, 0.08]], 0.032, 0.012), C.shell, { m: M });
-          k.add(top([[0.02, -0.12], [0.11, -0.1], [0.3, 0.1], [0.14, 0.02], [0.02, 0.03]], 0.046, 0.008), C.frame, { m: M });
-          k.light(top([[0.17, 0.082], [0.36, 0.262], [0.43, 0.352], [0.352, 0.278]], 0.014, 0.003), C.striker, { m: M });
-          k.add(barrel(0.022, 0.26, 0.55, 10), C.dark, { p: [0.19, -0.045, -0.06], m: M });
-          k.add(box(0.045, 0.045, 0.11), C.frame, { p: [0.19, -0.04, 0.05], m: M });
-          k.light(disc(0.013, 0.003, 8), C.striker, { p: [0.19, -0.045, -0.174], m: M });
+          const M = new THREE.Matrix4().makeScale(sx, 1, 1), w = soft([[0, -0.17], [0.16, -0.15], [0.38, 0.05], [0.42, 0.2], [0.39, 0.22], [0.22, 0.12], [0, 0.13]], 0.02), h = new THREE.Path(); h.absarc(0.142, -0.015, 0.082, 0, TAU, true); w.holes.push(h);
+          k.add(top(w, 0.026, 0.008), C.shell, { m: M });
+          k.add(lift([[0.082, -0.02], [0.088, -0.022], [0.091, -0.016], [0.091, 0.016], [0.086, 0.021], [0.08, 0.017], [0.078, 0], [0.082, -0.02]], 26), C.black, { p: [0.142, 0, 0.015], m: M }); for (let i = 0; i < 3; i++) k.add(box(0.162, 0.006, 0.006, 0.0015), C.black, { p: [0.142, -0.012, 0.015], r: [0, i * TAU / 6, 0], m: M });
+          k.add(top([[0.03, -0.115], [0.14, -0.105], [0.142, -0.109], [0.03, -0.119]], 0.0275, 0.0004), C.bore, { m: M }); k.light(top([[0.3, 0.171], [0.385, 0.2245], [0.387, 0.2215], [0.302, 0.167]], 0.018, 0.0006), C.striker, { m: M });
+          k.add(plate(soft([[-0.004, 0], [0.004, 0], [0.004, -0.045], [-0.004, -0.045]], 0.002), 0.07, 0.002), C.frame, { p: [0.265, -0.005, -0.02], m: M });
+          k.add(slab(0.04, 0.036, 0.13, 0.009, 0.004), C.slate, { p: [0.265, -0.056, 0.0], m: M }); k.add(turn([[0, -0.09], [0.0095, -0.09], [0.0095, 0.04], [0.0135, 0.046], [0.0135, 0.084], [0.011, 0.088], [0.0065, 0.088], [0.006, 0.07], [0, 0.07]], 14), C.black, { p: [0.265, -0.056, -0.125], m: M }); k.add(turn([[0.0095, -0.004], [0.0125, -0.003], [0.0125, 0.003], [0.0095, 0.004]], 14), C.steel, { p: [0.265, -0.056, -0.1], m: M }); k.light(disc(0.006, 0.001, 10), C.striker, { p: [0.265, -0.056, -0.198], m: M });
         });
+        const fan = blades(0.075, 6, 1.7);
         return {
           body: { geo: K((k) => {
-            k.add(top([[0, 0.42], [0.05, 0.3], [0.1, 0.05], [0.12, -0.2], [0.07, -0.3], [-0.07, -0.3], [-0.12, -0.2], [-0.1, 0.05], [-0.05, 0.3]], 0.1, 0.034), C.frame);
-            k.add(top([[0, 0.36], [0.036, 0.24], [0.066, 0], [0.04, -0.26], [-0.04, -0.26], [-0.066, 0], [-0.036, 0.24]], 0.05, 0.02), C.shell, { p: [0, 0.056, 0] });
-            k.add(side([[-0.3, 0.06], [-0.1, 0.07], [-0.17, 0.12], [-0.33, 0.2]], 0.016, 0.005), C.shell, { p: [0.07, 0, 0], r: [0, 0, -0.45], mirror: true });
-            k.light(top([[0.012, 0.35], [0.052, 0.2], [0.062, 0.2], [0.02, 0.39]], 0.03, 0.006), C.striker, { p: [0, 0.03, 0], mirror: true });
-            k.add(turn([[0, -0.06], [0.04, -0.07], [0.052, 0], [0.04, 0.07], [0, 0.07]], 10), C.dark, { p: [0.06, 0, 0.28], mirror: true });
-            k.light(disc(0.033, 0.004, 10), C.striker, { p: [0.06, 0, 0.352], r: [0, Math.PI, 0], mirror: true });
-            k.add(side([[0.18, -0.04], [0.02, -0.04], [-0.12, -0.1], [-0.02, -0.11]], 0.03, 0.01), C.shell2);
+            k.add(top(soft([[0, 0.43], [0.045, 0.36], [0.085, 0.14], [0.1, -0.12], [0.075, -0.31], [-0.075, -0.31], [-0.1, -0.12], [-0.085, 0.14], [-0.045, 0.36]], 0.03), 0.09, 0.03), C.shell);
+            k.add(top(soft([[0, 0.3], [0.032, 0.23], [0.05, 0.02], [0.034, -0.24], [-0.034, -0.24], [-0.05, 0.02], [-0.032, 0.23]], 0.02), 0.05, 0.018), C.slate, { p: [0, 0.05, 0] });
+            for (const z of [-0.16, 0.05]) k.add(top([[-0.09, z], [0.09, z], [0.09, z + 0.0025], [-0.09, z + 0.0025]], 0.0905, 0.0003), C.bore); for (let i = 0; i < 5; i++) k.add(box(0.04, 0.003, 0.006, 0.0008), C.bore, { p: [0, 0.0755, 0.03 + i * 0.016] });
+            k.add(side(soft([[-0.31, 0.03], [-0.17, 0.03], [-0.25, 0.15], [-0.31, 0.17]], 0.012), 0.012, 0.004), C.shell2, { p: [0.062, 0, 0], r: [0, 0, -0.42], mirror: true });
+            k.add(slab(0.05, 0.045, 0.16, 0.012, 0.006), C.shell2, { p: [0.098, 0.0, -0.05], mirror: true }); k.add(slab(0.038, 0.032, 0.01, 0.008, 0.002), C.bore, { p: [0.098, 0.0, -0.132], mirror: true }); // intakes
+            k.add(turn([[0.03, -0.07], [0.036, -0.072], [0.041, -0.03], [0.046, 0.04], [0, 0.04]].map(([r, z]) => [r, z]), 20), C.black, { p: [0.044, 0, 0.3], mirror: true }); bolts(k, 8, 0.0385, 0.33, 0.003); k.light(disc(0.03, 0.002, 16), 0xffb08a, { p: [0.044, 0, 0.352], r: [0, Math.PI, 0], mirror: true });
+            k.add(slab(0.03, 0.03, 0.05, 0.006, 0.003), C.black, { p: [0, -0.052, -0.29] }); eye(k, [0, -0.068, -0.31], 0.034, C.striker);
+            k.light(top([[0.0445, 0.33], [0.074, 0.19], [0.0765, 0.19], [0.0475, 0.333]], 0.006, 0.0006), C.striker, { p: [0, 0.012, 0], mirror: true });
           }) },
-          wingL: { geo: wing(-1), p: [-0.08, 0, 0] }, wingR: { geo: wing(1), p: [0.08, 0, 0] },
+          wingL: { geo: wing(-1), p: [-0.085, 0, 0] }, wingR: { geo: wing(1), p: [0.085, 0, 0] }, fanL: { geo: fan, in: 'wingL', p: [-0.142, 0.002, 0.015] }, fanR: { geo: fan, in: 'wingR', p: [0.142, 0.002, 0.015] },
         };
       },
-      anchors: [{ in: 'body', p: [0.06, 0, 0.37], size: 0.12, charge: 0 }, { in: 'body', p: [-0.06, 0, 0.37], size: 0.12, charge: 0 }, { in: 'body', p: [0, 0.03, -0.34], size: 0.1, charge: 0.1 },
-        { in: 'wingL', p: [-0.19, -0.045, -0.18], size: 0.05, charge: 2, b: 0.6 }, { in: 'wingR', p: [0.19, -0.045, -0.18], size: 0.05, charge: 2, b: 0.6 }],
-      muzzles: [{ in: 'wingL', p: [-0.19, -0.045, -0.2] }, { in: 'wingR', p: [0.19, -0.045, -0.2] }],
-      tick(m) {
-        const f = 0.12 + Math.sin(m.t * 2.2) * 0.07 - m.chargeNow * 0.3;
+      anchors: [{ in: 'body', p: [0.044, 0, 0.37], size: 0.11, charge: 0, b: 0.5 }, { in: 'body', p: [-0.044, 0, 0.37], size: 0.11, charge: 0, b: 0.5 }, { in: 'body', p: [0, -0.068, -0.335], size: 0.07, charge: 0.1, b: 0.45 },
+        { in: 'wingL', p: [-0.265, -0.056, -0.21], size: 0.04, charge: 2.6, b: 0.45 }, { in: 'wingR', p: [0.265, -0.056, -0.21], size: 0.04, charge: 2.6, b: 0.45 }],
+      muzzles: [{ in: 'wingL', p: [-0.265, -0.056, -0.22] }, { in: 'wingR', p: [0.265, -0.056, -0.22] }],
+      tick(m, dt) {
+        const f = 0.1 + Math.sin(m.t * 2.2) * 0.05 - m.chargeNow * 0.2; m.part.fanL.rotation.y += dt * 37; m.part.fanR.rotation.y -= dt * 37;
         m.part.wingL.rotation.z = -f; m.part.wingR.rotation.z = f; m.rig.rotation.set(Math.sin(m.t * 1.3) * 0.05, 0, Math.sin(m.t * 1.1) * 0.12);
       },
     },
     // Bulwark: a flying door. Loses an armour plate at 75%, 50% and 25% health.
     tank: {
-      color: C.tank, radius: 0.46, scale: 0.85,
+      color: C.tank, radius: 0.46, scale: 0.85, tile: 2, wear: 0.8,
       parts: () => {
         const armour = K((k) => {
-          k.add(plate([[-0.2, -0.13], [0.2, -0.13], [0.27, 0.02], [0.17, 0.15], [-0.17, 0.15], [-0.27, 0.02]], 0.07, 0.022), C.shell);
-          k.add(box(0.2, 0.05, 0.03), C.frame, { p: [0, 0.03, -0.035] });
-          k.light(box(0.15, 0.014, 0.01), C.tank, { p: [0, 0.03, -0.052] });
+          k.add(plate(soft([[-0.2, -0.13], [0.2, -0.13], [0.27, 0.02], [0.17, 0.15], [-0.17, 0.15], [-0.27, 0.02]], 0.018), 0.06, 0.013), C.olive); k.add(plate(soft([[-0.14, -0.09], [0.14, -0.09], [0.19, 0.02], [0.12, 0.105], [-0.12, 0.105], [-0.19, 0.02]], 0.014), 0.074, 0.006), C.olive);
+          for (const [x, y] of [[-0.175, -0.108], [0.175, -0.108], [0.225, 0.02], [-0.225, 0.02], [0.15, 0.128], [-0.15, 0.128]]) k.add(turn([[0, 0], [0.011, 0], [0.011, 0.006], [0, 0.006]], 6), C.steel, { p: [x, y, -0.029] });
+          k.add(slab(0.12, 0.022, 0.01, 0.004, 0.002), C.bore, { p: [0, 0.03, -0.036] }); k.light(box(0.1, 0.006, 0.006, 0.001), C.tank, { p: [0, 0.03, -0.04] });
         });
         const shieldDoor = (sx) => K((k) => {
           const M = new THREE.Matrix4().makeScale(sx, 1, 1);
-          k.add(plate([[0.012, -0.33], [0.2, -0.33], [0.36, -0.06], [0.36, 0.1], [0.23, 0.33], [0.012, 0.33]], 0.05, 0.018), C.shell, { m: M });
-          k.add(plate([[0.06, -0.24], [0.16, -0.24], [0.27, -0.03], [0.27, 0.06], [0.18, 0.22], [0.06, 0.22]], 0.066, 0.01), C.frame, { m: M });
-          k.light(plate([[0.1, -0.17], [0.135, -0.17], [0.225, 0.015], [0.15, 0.155], [0.1, 0.155], [0.18, 0.015]], 0.076, 0.004), C.tank, { m: M });
+          k.add(plate(soft([[0.012, -0.33], [0.2, -0.33], [0.36, -0.06], [0.36, 0.1], [0.23, 0.33], [0.012, 0.33]], 0.016), 0.045, 0.011), C.olive, { m: M }); k.add(plate(soft([[0.06, -0.25], [0.165, -0.25], [0.285, -0.04], [0.285, 0.07], [0.19, 0.24], [0.06, 0.24]], 0.016), 0.06, 0.007), C.shell2, { m: M });
+          for (const y of [-0.16, 0, 0.16]) k.add(slab(0.17, 0.03, 0.012, 0.005, 0.003), C.black, { p: [0.15, y, -0.034], m: M }); for (const [x, y] of [[0.035, -0.29], [0.035, 0.29], [0.035, 0.1], [0.035, -0.1], [0.185, -0.29], [0.325, -0.04], [0.325, 0.08], [0.21, 0.285]]) k.add(turn([[0, 0], [0.01, 0], [0.01, 0.006], [0, 0.006]], 6), C.steel, { p: [x, y, -0.022], m: M });
+          k.light(box(0.004, 0.44, 0.006, 0.001), C.tank, { p: [0.052, 0, -0.024], m: M });
         });
         const at = (a) => ({ geo: armour, p: [Math.sin(a) * 0.33, Math.cos(a) * 0.33, -0.2], r: [-0.42 * Math.cos(a), 0.42 * Math.sin(a), -a] });
         return {
           body: { geo: K((k) => {
-            k.add(turn([[0, -0.32], [0.17, -0.32], [0.3, -0.2], [0.33, 0], [0.27, 0.15], [0, 0.17]], 6), C.frame);
-            k.add(turn([[0.2, -0.33], [0.3, -0.26], [0.36, -0.12], [0.34, -0.06], [0.2, -0.2]], 6), C.shell2);
+            k.add(turn([[0, -0.32], [0.17, -0.32], [0.29, -0.21], [0.32, -0.19], [0.32, 0], [0.27, 0.13], [0.24, 0.15], [0, 0.17]], 8), C.slate); k.add(turn([[0.3, -0.12], [0.335, -0.12], [0.335, -0.07], [0.3, -0.07]], 8), C.frame);
+            for (let i = 0; i < 8; i++) k.add(slab(0.09, 0.012, 0.1, 0.002, 0.002), C.bore, { p: [0, 0.292, 0.145], r: [0.5, 0, 0], m: new THREE.Matrix4().makeRotationZ((i + 0.5) * TAU / 8) });
             for (const y of [0.3, -0.3]) {
-              k.add(box(0.26, 0.06, 0.09), C.dark, { p: [0.32, y * 0.72, 0.08], r: [0, 0, y > 0 ? 0.6 : -0.6], mirror: true });
-              k.add(turn([[0, -0.13], [0.075, -0.14], [0.1, -0.03], [0.085, 0.1], [0.04, 0.14], [0, 0.14]], 8), C.shell, { p: [0.45, y, 0.08], mirror: true });
-              k.add(turn([[0, -0.03], [0.09, -0.03], [0.09, 0.02], [0, 0.02]], 8), C.dark, { p: [0.45, y, 0.15], mirror: true });
-              k.light(disc(0.06, 0.006, 12), C.tank, { p: [0.45, y, 0.222], r: [0, Math.PI, 0], mirror: true });
-              k.light(hoop(0.099, 0.006, 16, 4), C.tank, { p: [0.45, y, 0.09], mirror: true });
+              rod(k, [0.2, y * 0.5, 0.06], [0.45, y, 0.06], 0.032, C.frame, { mirror: true }); rod(k, [0.22, y * 0.75, 0.11], [0.42, y * 1.05, 0.1], 0.012, C.steel, { mirror: true });
+              k.add(turn([[0.078, -0.12], [0.088, -0.13], [0.1, -0.09], [0.1, 0.08], [0.09, 0.12], [0.078, 0.11], [0.074, 0], [0.078, -0.12]], 22), C.shell2, { p: [0.45, y, 0.08], mirror: true }); k.add(turn([[0.1, -0.012], [0.105, -0.008], [0.105, 0.008], [0.1, 0.012]], 22), C.black, { p: [0.45, y, 0.03], mirror: true });
+              for (let i = 0; i < 7; i++) k.add(box(0.066, 0.004, 0.026, 0.001), C.black, { p: [0.038, 0, 0], r: [0.7, 0, 0], m: new THREE.Matrix4().makeRotationZ(i * TAU / 7).setPosition(0.45, y, 0.02), mirror: true }); k.add(turn([[0, -0.1], [0.02, -0.08], [0.024, 0.05], [0, 0.075]], 14), C.steel, { p: [0.45, y, 0.05], mirror: true });
+              k.light(hoop(0.062, 0.004, 28, 6), C.tank, { p: [0.45, y, 0.17], mirror: true });
             }
           }) },
           gun: { geo: K((k) => {
-            k.add(turn([[0, -0.1], [0.17, -0.1], [0.18, 0], [0.13, 0.08], [0.115, 0.2], [0.14, 0.21], [0.14, 0.28], [0.1, 0.29], [0.085, 0.2], [0, 0.2]], 14), C.dark);
-            for (let i = 0; i < 3; i++) k.light(hoop(0.125 - i * 0.004, 0.007, 20, 4), C.tank, { p: [0, 0, -0.1 - i * 0.035] });
-            k.light(disc(0.082, 0.006, 14), C.tank, { p: [0, 0, -0.21] });
+            k.add(turn([[0, -0.1], [0.17, -0.1], [0.18, -0.08], [0.18, 0.0], [0.14, 0.05], [0.11, 0.06], [0.11, 0.17], [0.128, 0.18], [0.134, 0.19], [0.134, 0.265], [0.128, 0.275], [0.095, 0.275], [0.085, 0.25], [0.08, 0.12], [0, 0.12]], 26), C.black); bolts(k, 12, 0.158, -0.03, 0.009);
+            for (let i = 0; i < 3; i++) { k.add(turn([[0.11, -0.008], [0.122, -0.006], [0.122, 0.006], [0.11, 0.008]], 24), C.frame, { p: [0, 0, -0.075 - i * 0.035] }); k.light(hoop(0.1108, 0.0022, 32, 5), C.tank, { p: [0, 0, -0.0925 - i * 0.035] }); }
+            for (let i = 0; i < 8; i++) { const a = i * TAU / 8; k.add(box(0.02, 0.004, 0.045, 0.001), C.bore, { p: [Math.cos(a) * 0.134, Math.sin(a) * 0.134, -0.228], r: [0, 0, a + TAU / 4] }); } k.light(disc(0.05, 0.004, 18), C.tank, { p: [0, 0, -0.13] }); k.add(turn([[0.048, -0.01], [0.082, -0.01], [0.082, 0.004], [0.05, 0.01]], 20), C.steel, { p: [0, 0, -0.13] });
           }), p: [0, 0, -0.12] },
-          doorL: { geo: shieldDoor(-1), p: [0, 0, -0.52] }, doorR: { geo: shieldDoor(1), p: [0, 0, -0.52] },
+          doorL: { geo: shieldDoor(-1), p: [0, 0, -0.52], bake: [-0.55, 0, -0.35] }, doorR: { geo: shieldDoor(1), p: [0, 0, -0.52], bake: [0.55, 0, -0.35] },
           plate0: at(0), plate1: at(TAU / 3), plate2: at(-TAU / 3),
         };
       },
-      anchors: [{ in: 'gun', p: [0, 0, -0.29], size: 0.2, charge: 1 }, ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => ({ in: 'body', p: [0.45 * x, 0.3 * y, 0.24], size: 0.12, charge: 0 }))],
+      anchors: [{ in: 'gun', p: [0, 0, -0.24], size: 0.15, charge: 1.4, b: 0.5 }, ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => ({ in: 'body', p: [0.45 * x, 0.3 * y, 0.2], size: 0.1, charge: 0, b: 0.45 }))],
       muzzles: [{ in: 'gun', p: [0, 0, -0.32] }],
       init(m) { m.off = [0, 0, 0]; m.shut = 0; },
       tick(m, dt) {
@@ -1081,70 +1103,75 @@ function createVisuals(THREE, opts = {}) {
         }
       },
     },
-    // Cinder: a cracked shell over a bomb. Opens and spins up as setCharge rises.
+    // Cinder: a contact mine that flies. The casing opens and spins up as setCharge rises.
     kamikaze: {
-      color: C.kamikaze, radius: 0.36, scale: 1.12,
+      color: C.kamikaze, radius: 0.36, scale: 1.12, tile: 2.6, wear: 0.7,
       parts: () => ({
-        core: { geo: K((k) => k.light(new THREE.IcosahedronGeometry(0.12, 1), C.kamikaze)) },
+        core: { geo: K((k) => k.light(ball(0.118, 20, 14), C.kamikaze)) },
         shell: { geo: K((k) => {
-          k.add(shards(0.17, 0, 0.8, 0.07), C.frame);
-          const p = new THREE.IcosahedronGeometry(1, 0).attributes.position, seen = new Set(), v = new V3();
-          const spike = new THREE.ConeGeometry(0.034, 0.17, 4).translate(0, 0.085, 0);
-          for (let i = 0; i < p.count; i++) {
-            v.fromBufferAttribute(p, i); const id = v.toArray().map((x) => x.toFixed(2)).join(); if (seen.has(id)) continue; seen.add(id);
-            const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), v));
-            k.add(spike, C.shell, { p: v.clone().multiplyScalar(0.15).toArray(), r: [e.x, e.y, e.z] });
+          k.add(shards(0.178, 1, 0.94, 0.05), C.slate); const g = new THREE.IcosahedronGeometry(1, 0).attributes.position, seen = new Set(), v = new V3();
+          for (let i = 0; i < g.count; i++) {
+            v.fromBufferAttribute(g, i); const id = v.toArray().map((x) => x.toFixed(2)).join(); if (seen.has(id)) continue; seen.add(id);
+            const M = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, -1), v)), n = seen.size;
+            k.add(turn([[0, 0.15], [0.05, 0.15], [0.052, 0.176], [0.044, 0.186], [0.028, 0.19], [0, 0.19]], 18), n % 3 ? C.frame : C.red, { m: M }); for (let j = 0; j < 6; j++) { const a = j * TAU / 6; k.add(turn([[0, 0], [0.0055, 0], [0.0055, 0.004], [0, 0.004]], 6), C.steel, { p: [Math.cos(a) * 0.0385, Math.sin(a) * 0.0385, -0.1865], m: M }); }
+            k.add(turn([[0, 0.185], [0.017, 0.185], [0.0155, 0.235], [0.011, 0.24], [0.011, 0.262], [0.008, 0.272], [0, 0.275]], 14), C.black, { m: M }); k.add(turn([[0, 0.266], [0.0125, 0.266], [0.0125, 0.278], [0.0085, 0.287], [0, 0.29]], 14), C.brass, { m: M }); k.light(hoop(0.0172, 0.0013, 20, 5), C.kamikaze, { p: [0, 0, -0.196], m: M });
           }
         }) },
       }),
-      anchors: [{ in: 'core', p: [0, 0, 0], size: 0.26, charge: 0.5 }], muzzles: [{ in: 'core', p: [0, 0, 0] }],
+      anchors: [{ in: 'core', p: [0, 0, 0], size: 0.26, charge: 0.5, b: 0.4 }], muzzles: [{ in: 'core', p: [0, 0, 0] }],
       tick(m, dt) {
         const s = m.part.shell, sp = 1.3 + m.chargeNow * 13; s.rotation.x += dt * sp; s.rotation.y += dt * sp * 0.7;
-        s.scale.setScalar(1 + m.chargeNow * 0.35 + Math.sin(m.t * (4 + m.chargeNow * 22)) * 0.03);
+        s.scale.setScalar(1 + m.chargeNow * 0.35 + Math.sin(m.t * (4 + m.chargeNow * 22)) * 0.02);
         m.part.core.scale.setScalar(1 + m.chargeNow * 0.35 + Math.sin(m.t * 9) * 0.05);
       },
     },
-    // Needle: a long barrel through a floating lens. The lens closes in as it charges.
+    // Needle: a flying rifle on three rotors. The ring slides up the barrel as it charges.
     sniper: {
-      color: C.sniper, radius: 0.38,
-      parts: () => ({
-        body: { geo: K((k) => {
-          k.add(turn([[0, -0.26], [0.04, -0.27], [0.085, -0.17], [0.08, -0.02], [0.045, 0.06], [0, 0.07]], 8), C.frame);
-          k.add(turn([[0.05, -0.27], [0.1, -0.17], [0.096, -0.02], [0.082, -0.03], [0.085, -0.16]], 8, Math.PI * 0.6, Math.PI * 1.4), C.shell);
-          k.add(barrel(0.02, 0.4, 0.55, 10), C.dark, { p: [0, 0, -0.22] }); k.add(turn([[0.02, -0.03], [0.034, -0.02], [0.034, 0.02], [0.026, 0.035], [0.02, 0.03]], 8), C.shell, { p: [0, 0, -0.4] });
-          for (let i = 0; i < 3; i++) {
-            const M = new THREE.Matrix4().makeRotationZ(i * TAU / 3);
-            k.add(side([[-0.2, 0.07], [-0.02, 0.07], [-0.1, 0.18], [-0.34, 0.34], [-0.26, 0.17]], 0.02, 0.007), C.shell, { m: M });
-            k.light(side([[-0.2, 0.17], [-0.12, 0.17], [-0.325, 0.315]], 0.024, 0.002), C.sniper, { m: M });
-          }
-          k.add(barrel(0.026, 0.11, 0.7, 10), C.dark, { p: [0, 0.118, -0.03] }); k.light(disc(0.018, 0.003, 10), C.sniper, { p: [0, 0.118, -0.077] });
-          k.light(disc(0.034, 0.005, 12), C.sniper, { p: [0, 0, 0.27], r: [0, Math.PI, 0] });
-        }) },
-        lens: { p: [0, 0, -0.3], geo: K((k) => { for (let i = 0; i < 3; i++) { const a = i * TAU / 3; k.add(arc(0.12, 0.155, a + 0.14, a + TAU / 3 - 0.14, 0.035, 0.01, 6), C.shell2); k.light(arc(0.112, 0.12, a + 0.2, a + TAU / 3 - 0.2, 0.02, 0.001, 6), C.sniper); } }) },
-      }),
-      anchors: [{ in: 'body', p: [0, 0, -0.44], size: 0.08, charge: 2, b: 0.6 }, { in: 'body', p: [0, 0.118, -0.08], size: 0.07, charge: 0.2 }, { in: 'body', p: [0, 0, 0.29], size: 0.12, charge: 0 }],
-      muzzles: [{ in: 'body', p: [0, 0, -0.46] }],
+      color: C.sniper, radius: 0.38, tile: 3, wear: 0.7,
+      parts: () => {
+        const out = {
+          body: { geo: K((k) => {
+            k.add(turn([[0, -0.24], [0.035, -0.24], [0.06, -0.215], [0.066, -0.18], [0.066, 0.0], [0.05, 0.035], [0.032, 0.05], [0, 0.05]], 20), C.slate); k.add(turn([[0.066, -0.1], [0.0685, -0.098], [0.0685, -0.03], [0.066, -0.028]], 20), C.shell); k.add(turn([[0.066, -0.17], [0.0685, -0.168], [0.0685, -0.15], [0.066, -0.148]], 20), C.shell);
+            for (let i = 0; i < 6; i++) k.add(box(0.011, 0.004, 0.07, 0.0015), C.bore, { p: [0, 0.0665, 0.11], m: new THREE.Matrix4().makeRotationZ((i + 0.5) * TAU / 6) });
+            k.add(turn([[0, -0.1], [0.021, -0.1], [0.021, -0.03], [0.0165, -0.02], [0.0135, 0.2], [0, 0.2]], 16), C.steel, { p: [0, 0, -0.12] }); // barrel, then brake
+            k.add(turn([[0.0135, -0.05], [0.021, -0.048], [0.022, -0.044], [0.022, 0.046], [0.02, 0.05], [0.0105, 0.05], [0.0095, 0.02], [0, 0.02]], 18), C.black, { p: [0, 0, -0.38] }); for (let i = 0; i < 3; i++) k.add(box(0.0455, 0.011, 0.012, 0.0015), C.bore, { p: [0, 0, -0.355 - i * 0.022] });
+            for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + TAU / 12, x = Math.cos(a), y = Math.sin(a); rod(k, [x * 0.06, y * 0.06, -0.02], [x * 0.137, y * 0.137, -0.1], 0.005, C.steel); rod(k, [x * 0.137, y * 0.137, -0.09], [x * 0.137, y * 0.137, -0.46], 0.0042, C.steel); }
+            k.add(slab(0.018, 0.04, 0.09, 0.004, 0.002), C.frame, { p: [0, 0.08, 0.02] }); k.add(turn([[0, -0.1], [0.022, -0.1], [0.022, -0.07], [0.017, -0.05], [0.017, 0.03], [0.026, 0.055], [0.026, 0.1], [0.022, 0.102], [0.02, 0.085], [0, 0.085]], 20), C.black, { p: [0, 0.112, 0.0] }); k.add(ball(0.0205, 18, 10), 0x140c18, { p: [0, 0.112, -0.082], s: [1, 1, 0.3], surf: [POLISHED, 0.05, 1] }); k.light(hoop(0.0215, 0.0014, 28, 5), C.sniper, { p: [0, 0.112, -0.0985] }); k.light(ball(0.005, 10, 6), C.sniper, { p: [0, 0.112, -0.089], s: [1, 1, 0.4] });
+            for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + TAU / 4 + TAU / 6, x = Math.cos(a), y = Math.sin(a) * 0.35, e = [x * 0.24, y * 0.24 + 0.02, i === 1 ? 0.3 : 0.08]; if (i === 1) { e[0] = 0; e[1] = 0.03; } rod(k, [x * 0.04, 0.0, 0.1], e, 0.0125, C.dark, { taper: 0.8 }); motor(k, [e[0], e[1] + 0.024, e[2]], 1); k.light(ball(0.0045, 10, 6), C.sniper, { p: [e[0], e[1] - 0.013, e[2]] }); }
+          }) },
+          lens: { p: [0, 0, -0.3], geo: K((k) => {
+            k.add(turn([[0.126, -0.014], [0.146, -0.014], [0.15, -0.01], [0.15, 0.01], [0.146, 0.014], [0.126, 0.014], [0.123, 0], [0.126, -0.014]], 40), C.black); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + TAU / 12; k.add(slab(0.026, 0.03, 0.036, 0.005, 0.003), i % 2 ? C.shell2 : C.frame, { p: [Math.cos(a) * 0.143, Math.sin(a) * 0.143, 0], r: [0, 0, a + TAU / 4] }); }
+            k.light(hoop(0.1235, 0.002, 48, 5), C.sniper);
+          }) },
+        };
+        const p = blades(0.1); [[-0.208, -0.022, 0.08], [0, 0.03, 0.3], [0.208, -0.022, 0.08]].forEach((q0, i) => { out['rotor' + i] = { geo: p, p: [q0[0], q0[1] + 0.047, q0[2]] }; }); return out;
+      },
+      anchors: [{ in: 'body', p: [0, 0, -0.44], size: 0.06, charge: 2.6, b: 0.4 }, { in: 'body', p: [0, 0.112, -0.105], size: 0.055, charge: 0.2, b: 0.45 }],
+      muzzles: [{ in: 'body', p: [0, 0, -0.44] }],
       tick(m, dt) {
-        const c = m.chargeNow, l = m.part.lens; l.rotation.z += dt * (0.7 + c * 11); l.scale.setScalar(1 - c * 0.42); l.position.z = -0.3 - c * 0.13;
-        m.rig.rotation.z = Math.sin(m.t * 0.7) * 0.25 * (1 - c); m.rig.position.z = m.kick * 0.12;
+        const c = m.chargeNow, l = m.part.lens; l.position.z = -0.17 - c * 0.26; for (let i = 0; i < 3; i++) m.part['rotor' + i].rotation.y += dt * (i % 2 ? -41 : 41);
+        m.rig.rotation.z = Math.sin(m.t * 0.7) * 0.2 * (1 - c); m.rig.position.z = m.kick * 0.12;
       },
     },
-    // Node: the crystal that keeps a boss shielded.
+    // Node: the generator that keeps a boss shielded.
     node: {
-      color: C.node, radius: 0.3,
+      color: C.node, radius: 0.3, tile: 3, wear: 0.8,
       parts: () => ({
-        core: { geo: K((k) => k.light(new THREE.OctahedronGeometry(0.1, 0), C.node, { s: [1, 1.5, 1] })) },
+        core: { geo: K((k) => { k.light(lift([[0, -0.1], [0.028, -0.1], [0.04, -0.06], [0.04, 0.06], [0.028, 0.1], [0, 0.1]], 18), C.node); }) },
         cage: { geo: K((k) => {
+          for (const s of [1, -1]) { const S = [1, s, 1]; k.add(lift([[0, 0.1], [0.075, 0.1], [0.088, 0.112], [0.088, 0.14], [0.07, 0.155], [0.05, 0.16], [0.04, 0.2], [0.026, 0.215], [0.026, 0.25], [0.016, 0.265], [0, 0.268]], 22), C.frame, { s: S }); for (let i = 0; i < 4; i++) k.add(hoop(0.054, 0.0052, 26, 7).rotateX(Math.PI / 2), C.copper, { p: [0, s * (0.092 - i * 0.0105), 0] }); }
           for (let i = 0; i < 4; i++) {
-            const M = new THREE.Matrix4().makeRotationY(i * TAU / 4 + TAU / 8);
-            k.add(side([[0.13, -0.05], [0.2, 0], [0.13, 0.05], [0.03, 0.26], [0.015, 0.21], [0.1, 0], [0.015, -0.21], [0.03, -0.26]], 0.045, 0.012), C.shell, { m: M });
-            k.add(box(0.06, 0.05, 0.05), C.dark, { p: [0, 0, -0.18], m: M });
+            const M = new THREE.Matrix4().makeRotationY(i * TAU / 4 + TAU / 8); k.add(side(soft([[0.082, -0.15], [0.1, -0.15], [0.15, -0.05], [0.15, 0.05], [0.1, 0.15], [0.082, 0.15], [0.128, 0.045], [0.128, -0.045]], 0.012), 0.03, 0.005), C.shell2, { m: M });
+            for (const y of [-0.13, 0.13]) k.add(turn([[0, 0], [0.007, 0], [0.007, 0.004], [0, 0.004]], 6), C.steel, { p: [0, y, -0.104], m: M });
           }
         }) },
-        ring: { geo: K((k) => { k.light(hoop(0.245, 0.008, 32, 4).rotateX(Math.PI / 2), C.node); for (let i = 0; i < 3; i++) k.add(box(0.03, 0.045, 0.07), C.frame, { p: [0, 0, -0.245], m: new THREE.Matrix4().makeRotationY(i * TAU / 3) }); }) },
+        ring: { geo: K((k) => {
+          k.add(lift([[0.232, -0.009], [0.248, -0.009], [0.252, -0.005], [0.252, 0.005], [0.248, 0.009], [0.232, 0.009], [0.23, 0], [0.232, -0.009]], 40), C.black); k.light(hoop(0.2522, 0.0016, 56, 5).rotateX(Math.PI / 2), C.node);
+          for (let i = 0; i < 3; i++) { const M = new THREE.Matrix4().makeRotationY(i * TAU / 3); k.add(slab(0.05, 0.05, 0.045, 0.01, 0.004), C.slate, { p: [0, 0, -0.243], m: M }); k.light(box(0.02, 0.004, 0.004, 0.0008), C.node, { p: [0, 0, -0.2665], m: M }); }
+        }) },
       }),
-      anchors: [{ in: 'core', p: [0, 0, 0], size: 0.24, charge: 0.6 }], muzzles: [{ in: 'core', p: [0, 0, 0] }],
-      tick(m, dt) { m.part.cage.rotation.y += dt * 0.9; m.part.core.rotation.y -= dt * 2; m.part.core.scale.setScalar(1 + 0.08 * Math.sin(m.t * 4)); m.part.ring.rotation.set(Math.sin(m.t) * 0.35, m.part.ring.rotation.y - dt * 1.4, Math.cos(m.t * 0.8) * 0.3); },
+      anchors: [{ in: 'core', p: [0, 0, 0], size: 0.2, charge: 0.6, b: 0.45 }], muzzles: [{ in: 'core', p: [0, 0, 0] }],
+      tick(m, dt) { m.part.cage.rotation.y += dt * 0.6; m.part.core.scale.setScalar(1 + 0.04 * Math.sin(m.t * 4)); m.part.ring.rotation.set(Math.sin(m.t) * 0.3, m.part.ring.rotation.y - dt * 1.2, Math.cos(m.t * 0.8) * 0.26); },
     },
   };
 
@@ -1164,23 +1191,23 @@ function createVisuals(THREE, opts = {}) {
         for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + TAU / 8; pods['pod' + i] = { geo: pod, in: 'ring3', p: [Math.cos(a) * 1.08, Math.sin(a) * 1.08, 0] }; }
         return {
           core: { geo: K((k) => {
-            k.light(ball(0.33, 18, 12), 0x3a1470);
+            k.light(ball(0.33, 18, 12), 0x1c0a38);
             k.add(shards(0.4, 1, 0.9, 0.05, (c) => c.z > -0.74), C.shell);
-            k.add(turn([[0.2, 0.3], [0.31, 0.3], [0.29, 0.4], [0.24, 0.43], [0.19, 0.38]], 20), C.dark);
+            k.add(turn([[0.2, 0.3], [0.31, 0.3], [0.315, 0.33], [0.29, 0.4], [0.27, 0.425], [0.235, 0.43], [0.215, 0.42], [0.19, 0.37]], 36), C.black); bolts(k, 16, 0.262, -0.422, 0.008);
             k.add(turn([[0, 0.28], [0.2, 0.3], [0.2, 0.33], [0, 0.35]], 20), C.dark);
             for (let i = 0; i < 8; i++) k.add(side([[0.3, 0.27], [0.46, 0.27], [0.41, 0.36], [0.28, 0.42]], 0.04, 0.012), C.frame, { m: new THREE.Matrix4().makeRotationZ(i * TAU / 8) });
           }) },
           eye: { in: 'core', p: [0, 0, -0.36], geo: K((k) => {
-            k.light(hoop(0.15, 0.016, 28, 6), C.warden); k.light(ball(0.085, 16, 10), 0xe6d4ff, { s: [1, 1, 0.5] });
-            for (let i = 0; i < 6; i++) k.light(box(0.012, 0.045, 0.008, 0.002), C.warden, { p: [Math.cos(i * TAU / 6) * 0.115, Math.sin(i * TAU / 6) * 0.115, 0], r: [0, 0, i * TAU / 6 + TAU / 4] });
+            k.light(hoop(0.158, 0.007, 44, 6), C.warden); k.add(ball(0.148, 26, 16), 0x0d0a16, { p: [0, 0, 0.02], s: [1, 1, 0.45], surf: [POLISHED, 0.05, 1] }); k.light(ball(0.042, 18, 12), 0xe6d4ff, { p: [0, 0, -0.045], s: [1, 1, 0.4] }); k.light(hoop(0.066, 0.003, 32, 5), C.warden, { p: [0, 0, -0.05] });
+            for (let i = 0; i < 6; i++) k.light(box(0.004, 0.03, 0.006, 0.001), C.warden, { p: [Math.cos(i * TAU / 6) * 0.105, Math.sin(i * TAU / 6) * 0.105, -0.034], r: [0, 0, i * TAU / 6 + TAU / 4] });
           }) },
-          ring1: { geo: K((k) => { for (let i = 0; i < 6; i++) { const a = i * TAU / 6; k.add(arc(0.56, 0.66, a + 0.07, a + TAU / 6 - 0.07, 0.09, 0.02, 5), C.frame); k.light(arc(0.6, 0.62, a + 0.2, a + TAU / 6 - 0.2, 0.1, 0.002, 4), C.warden); } }) },
-          ring2: { geo: K((k) => { for (let i = 0; i < 4; i++) { const a = i * TAU / 4; k.add(arc(0.74, 0.87, a + 0.1, a + TAU / 4 - 0.1, 0.07, 0.022, 8), C.shell); k.add(arc(0.77, 0.84, a + 0.45, a + TAU / 4 - 0.45, 0.1, 0.012, 5), C.gold); } }) },
+          ring1: { geo: K((k) => { for (let i = 0; i < 6; i++) { const a = i * TAU / 6; k.add(arc(0.56, 0.66, a + 0.07, a + TAU / 6 - 0.07, 0.08, 0.011, 9), C.slate); k.add(arc(0.594, 0.626, a + 0.18, a + TAU / 6 - 0.18, 0.086, 0.002, 7), C.bore); k.light(arc(0.607, 0.613, a + 0.2, a + TAU / 6 - 0.2, 0.09, 0.001, 7), C.warden); for (const d of [0.12, TAU / 6 - 0.12]) for (const r of [0.58, 0.64]) bolt(k, Math.cos(a + d) * r, Math.sin(a + d) * r, -0.039, 0.008); } }) },
+          ring2: { geo: K((k) => { for (let i = 0; i < 4; i++) { const a = i * TAU / 4; k.add(arc(0.74, 0.87, a + 0.1, a + TAU / 4 - 0.1, 0.066, 0.012, 14), C.shell2); k.add(arc(0.765, 0.845, a + 0.4, a + TAU / 4 - 0.4, 0.08, 0.005, 9), C.black); for (let j = 0; j < 9; j++) k.add(box(0.066, 0.012, 0.096, 0.004), C.copper, { p: [Math.cos(a + 0.45 + j * 0.084) * 0.805, Math.sin(a + 0.45 + j * 0.084) * 0.805, 0], r: [0, 0, a + 0.45 + j * 0.084] }); for (const d of [0.17, 0.33, TAU / 4 - 0.17, TAU / 4 - 0.33]) bolt(k, Math.cos(a + d) * 0.805, Math.sin(a + d) * 0.805, -0.032, 0.012); } }) },
           ring3: { geo: K((k) => {
             for (let i = 0; i < 4; i++) {
               const a = i * TAU / 4 + TAU / 8;
-              k.add(arc(1.0, 1.15, a + 0.2, a + TAU / 4 - 0.2, 0.11, 0.028, 9), C.shell); k.add(arc(1.03, 1.12, a + 0.13, a + TAU / 4 - 0.13, 0.07, 0.01, 8), C.dark);
-              k.light(arc(1.066, 1.084, a + 0.3, a + TAU / 4 - 0.3, 0.12, 0.002, 7), C.warden);
+              k.add(arc(1.0, 1.15, a + 0.2, a + TAU / 4 - 0.2, 0.1, 0.015, 16), C.shell); k.add(arc(1.045, 1.105, a + 0.27, a + TAU / 4 - 0.27, 0.107, 0.003, 14), C.slate); for (const d of [0.235, TAU / 4 - 0.235]) for (const r of [1.03, 1.12]) bolt(k, Math.cos(a + d) * r, Math.sin(a + d) * r, -0.049, 0.013); k.add(arc(1.03, 1.12, a + 0.13, a + TAU / 4 - 0.13, 0.07, 0.01, 8), C.dark);
+              k.light(arc(1.071, 1.079, a + 0.3, a + TAU / 4 - 0.3, 0.112, 0.001, 14), C.warden);
               k.add(plate([[1.12, -0.12], [1.2, -0.05], [1.36, 0], [1.2, 0.05], [1.12, 0.12]], 0.05, 0.015), C.shell2, { m: new THREE.Matrix4().makeRotationZ(a + TAU / 8) });
             }
           }) }, ...pods,
@@ -1208,31 +1235,30 @@ function createVisuals(THREE, opts = {}) {
           k.add(top([[-0.1, -0.17], [0.1, -0.17], [0.16, -0.04], [0.1, 0.16], [0.035, 0.3], [-0.035, 0.3], [-0.1, 0.16], [-0.16, -0.04]], 0.1, 0.034), C.shell, { p: [0, 0.055, 0] });
           k.add(top([[-0.07, -0.14], [0.07, -0.14], [0.09, 0], [0.03, 0.2], [-0.03, 0.2], [-0.09, 0]], 0.05, 0.015), C.frame, { p: [0, 0.115, 0] });
           k.add(side([[-0.36, 0.2], [-0.02, 0.1], [0.08, 0.1], [-0.12, 0.17]], 0.035, 0.012), C.shell2, { p: [0.09, 0, 0], r: [0, 0, -0.35], mirror: true });
-          k.add(ball(0.1, 10, 8), C.dark, { p: [0, 0, 0.08] });
-          k.light(box(0.075, 0.022, 0.05, 0.005), C.hydra, { p: [0.103, 0.068, -0.1], r: [0.1, -0.42, -0.35], mirror: true });
+          k.add(ball(0.1, 16, 12), C.black, { p: [0, 0, 0.08] }); for (const z of [-0.06, 0.02, 0.1]) k.add(turn([[0, 0], [0.009, 0], [0.009, 0.005], [0, 0.005]], 6).rotateX(Math.PI / 2), C.steel, { p: [0.055, 0.139, z], mirror: true }); for (let i = 0; i < 4; i++) k.add(box(0.05, 0.004, 0.01, 0.001), C.bore, { p: [0, 0.1405, -0.05 + i * 0.022] });
+          k.light(box(0.06, 0.009, 0.045, 0.002), C.hydra, { p: [0.103, 0.068, -0.1], r: [0.1, -0.42, -0.35], mirror: true });
           k.light(ball(0.05, 10, 8), C.hydra, { p: [0, -0.005, -0.1], s: [1, 0.6, 1.5] });
-          for (const z of [-0.14, -0.2, -0.255]) k.add(new THREE.ConeGeometry(0.012, 0.05, 4), C.shell, { p: [0.05 - (z + 0.14) * -0.25, -0.012, z], r: [Math.PI, 0, 0], mirror: true });
+          for (const z of [-0.14, -0.2, -0.255]) k.add(new THREE.ConeGeometry(0.012, 0.05, 8), C.bright, { p: [0.05 - (z + 0.14) * -0.25, -0.012, z], r: [Math.PI, 0, 0], mirror: true });
         });
         const jaw = K((k) => {
           k.add(top([[-0.09, -0.02], [0.09, -0.02], [0.085, 0.12], [0.03, 0.27], [-0.03, 0.27], [-0.085, 0.12]], 0.045, 0.015), C.frame, { p: [0, -0.03, 0] });
-          for (const z of [-0.13, -0.19, -0.235]) k.add(new THREE.ConeGeometry(0.011, 0.045, 4), C.shell, { p: [0.042 + (z + 0.13) * 0.25, 0.012, z], mirror: true });
+          for (const z of [-0.13, -0.19, -0.235]) k.add(new THREE.ConeGeometry(0.011, 0.045, 8), C.bright, { p: [0.042 + (z + 0.13) * 0.25, 0.012, z], mirror: true });
         });
         const out = {
           body: { geo: K((k) => {
-            k.light(ball(0.31, 16, 12), 0x6e1c08, { s: [1, 1.12, 1] });
-            k.add(shards(0.4, 1, 0.9, 0.05, (c) => !(c.z < -0.55 && Math.abs(c.y) < 0.5)), C.frame, { s: [1, 1.15, 1.05] });
+            k.light(ball(0.3, 16, 12), 0x3c0f05, { s: [1, 1.12, 1] }); k.add(lift([[0.31, -0.03], [0.345, -0.026], [0.345, 0.026], [0.31, 0.03]], 30), C.steel, { p: [0, 0.1, 0] }); k.add(lift([[0.31, -0.03], [0.345, -0.026], [0.345, 0.026], [0.31, 0.03]], 30), C.steel, { p: [0, -0.1, 0] });
+            k.add(shards(0.4, 1, 0.9, 0.05, (c) => !(c.z < -0.55 && Math.abs(c.y) < 0.5)), C.slate, { s: [1, 1.15, 1.05] });
             k.add(shards(0.53, 0, 0.6, 0.045, (c) => c.z > -0.45), C.shell, { s: [1, 1.15, 1.05] });
-            k.add(plate([[0, -0.2], [0.15, -0.08], [0.15, 0.08], [0, 0.2], [-0.15, 0.08], [-0.15, -0.08]], 0.08, 0.02), C.dark, { p: [0, 0, -0.37] });
-            k.light(plate([[0, -0.12], [0.085, -0.045], [0.085, 0.045], [0, 0.12], [-0.085, 0.045], [-0.085, -0.045]], 0.04, 0.015), C.hydra, { p: [0, 0, -0.41] });
+            k.add(turn([[0, 0.28], [0.17, 0.28], [0.185, 0.3], [0.185, 0.37], [0.17, 0.4], [0.135, 0.41], [0.12, 0.39], [0.11, 0.35], [0, 0.35]], 32), C.black); bolts(k, 12, 0.158, -0.402, 0.009); k.light(hoop(0.116, 0.005, 40, 6), C.hydra, { p: [0, 0, -0.388] }); k.add(ball(0.108, 24, 14), 0x140805, { p: [0, 0, -0.355], s: [1, 1, 0.4], surf: [POLISHED, 0.06, 1] }); k.light(ball(0.05, 16, 10), C.hydra, { p: [0, 0, -0.385], s: [1, 1, 0.4] });
             for (let i = 0; i < 4; i++) k.add(side([[-0.3, 0.1 - i * 0.02], [-0.7 + i * 0.07, 0.3 - i * 0.22], [-0.42, -0.02 - i * 0.03]], 0.04, 0.012), C.shell2, { p: [0.12, 0.1 - i * 0.1, 0], r: [0, 0.4, 0], mirror: true });
           }) },
           neck: { count: neckN * 3, geo: K((k) => {
             k.add(turn([[0, -0.075], [0.07, -0.075], [0.095, -0.03], [0.095, 0.02], [0.06, 0.06], [0, 0.06]], 8), C.frame);
             k.add(turn([[0.08, -0.05], [0.112, -0.035], [0.118, 0.03], [0.085, 0.03]], 8, Math.PI * 0.55, Math.PI * 1.45), C.shell);
-            k.light(hoop(0.073, 0.009, 14, 4), C.hydra, { p: [0, 0, -0.058] });
+            k.light(hoop(0.07, 0.004, 22, 5), C.hydra, { p: [0, 0, -0.0585] }); for (let i = 0; i < 3; i++) { const a = i * TAU / 3 - TAU / 4, x = Math.cos(a) * 0.098, y = Math.sin(a) * 0.098; k.add(turn([[0, -0.06], [0.011, -0.06], [0.011, 0.02], [0.006, 0.022], [0.006, 0.07], [0, 0.07]], 10), C.steel, { p: [x, y, 0] }); }
           }) },
         };
-        for (let i = 0; i < 3; i++) { out['head' + i] = { geo: head }; out['jaw' + i] = { geo: jaw, in: 'head' + i, p: [0, -0.02, 0] }; }
+        for (let i = 0; i < 3; i++) { out['head' + i] = { geo: head, bake: [(i ? i * 2 - 3 : 0) * 0.86, i ? 0.12 : 0.85, -0.5] }; out['jaw' + i] = { geo: jaw, in: 'head' + i, p: [0, -0.02, 0] }; }
         return out;
       },
       anchors: [{ in: 'body', p: [0, 0, -0.43], size: 0.3, charge: 0.4 }, ...[0, 1, 2].map((i) => ({ in: 'head' + i, p: [0, -0.01, -0.2], size: 0.15, charge: 1.4, b: 0.65 }))],
@@ -1269,35 +1295,35 @@ function createVisuals(THREE, opts = {}) {
       parts: () => {
         const blade = K((k) => {
           k.add(plate([[-0.07, 0], [0.07, 0], [0.105, 0.2], [0.03, 0.62], [0, 0.7], [-0.03, 0.62], [-0.105, 0.2]], 0.05, 0.018), C.shell);
-          k.add(plate([[-0.04, 0.02], [0.04, 0.02], [0.05, 0.2], [0, 0.42], [-0.05, 0.2]], 0.066, 0.008), C.gold);
-          k.light(plate([[-0.008, 0.1], [0.008, 0.1], [0.004, 0.54], [-0.004, 0.54]], 0.074, 0.002), C.overlord);
+          k.add(plate([[-0.04, 0.02], [0.04, 0.02], [0.05, 0.2], [0, 0.42], [-0.05, 0.2]], 0.066, 0.006), C.black); for (const y of [0.05, 0.12]) bolt(k, 0, y, -0.034, 0.012);
+          k.light(plate([[-0.0035, 0.18], [0.0035, 0.18], [0.0025, 0.54], [-0.0025, 0.54]], 0.071, 0.001), C.overlord);
         });
         const gun = K((k) => {
-          k.add(box(0.13, 0.13, 0.26), C.frame); k.add(box(0.16, 0.06, 0.2), C.shell, { p: [0, 0.07, 0.01] });
-          k.add(barrel(0.04, 0.3, 0.6, 10), C.dark, { p: [0, -0.01, -0.22] }); k.light(hoop(0.043, 0.007, 14, 4), C.overlord, { p: [0, -0.01, -0.28] }); k.light(disc(0.024, 0.004, 10), C.overlord, { p: [0, -0.01, -0.345] });
+          k.add(slab(0.13, 0.13, 0.26, 0.026, 0.007), C.frame); k.add(slab(0.16, 0.05, 0.2, 0.014, 0.006), C.shell2, { p: [0, 0.075, 0.01] }); for (const z of [-0.06, 0.08]) screw(k, 0.0655, -0.01, z, 0.011); for (let i = 0; i < 4; i++) k.add(box(0.134, 0.05, 0.008, 0.002), C.bore, { p: [0, 0.0, -0.02 + i * 0.022] });
+          k.add(turn([[0, -0.15], [0.05, -0.15], [0.05, -0.08], [0.036, -0.07], [0.036, 0.06], [0.044, 0.07], [0.044, 0.142], [0.038, 0.15], [0.026, 0.15], [0.024, 0.12], [0, 0.12]], 22), C.black, { p: [0, -0.01, -0.22] }); k.light(hoop(0.0365, 0.0028, 28, 5), C.overlord, { p: [0, -0.01, -0.26] }); k.light(disc(0.024, 0.004, 10), C.overlord, { p: [0, -0.01, -0.345] });
         });
         const door = K((k) => {
-          k.add(arc(0.02, 0.24, -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05, 0.05, 0.016, 8), C.shell); k.add(box(0.1, 0.05, 0.03), C.gold, { p: [0.11, 0, -0.025] });
+          k.add(arc(0.02, 0.24, -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05, 0.045, 0.01, 14), C.shell); k.add(arc(0.06, 0.19, -Math.PI / 2 + 0.3, Math.PI / 2 - 0.3, 0.054, 0.005, 12), C.slate); k.add(slab(0.09, 0.034, 0.03, 0.008, 0.004), C.steel, { p: [0.12, 0, -0.03] }); for (const a of [-1.15, -0.6, 0.6, 1.15]) bolt(k, Math.cos(a) * 0.214, Math.sin(a) * 0.214, -0.022, 0.0095);
         });
         const out = {
           body: { geo: K((k) => {
-            k.add(turn([[0, -0.95], [0.03, -0.9], [0.1, -0.55], [0.26, -0.3], [0.33, 0], [0.27, 0.28], [0.2, 0.4], [0, 0.42]], 10).rotateX(Math.PI / 2), C.frame);
+            k.add(turn([[0, -0.95], [0.03, -0.9], [0.1, -0.55], [0.26, -0.3], [0.33, 0], [0.27, 0.28], [0.2, 0.4], [0, 0.42]], 28).rotateX(Math.PI / 2), C.frame);
             for (let i = 0; i < 5; i++) k.add(plate([[-0.07, -0.72], [0.07, -0.72], [0.13, -0.3], [0.13, 0.12], [0.06, 0.3], [-0.06, 0.3], [-0.13, 0.12], [-0.13, -0.3]], 0.05, 0.018), C.shell, { p: [0, 0, 0.3], m: new THREE.Matrix4().makeRotationY((i - 2) * 0.92) });
-            for (const y of [-0.5, -0.62, -0.74]) k.light(hoop(0.16 + (y + 0.5) * 0.35, 0.011, 18, 4).rotateX(Math.PI / 2), C.overlord, { p: [0, y, 0] });
+            for (const y of [-0.5, -0.62, -0.74]) { const r = 0.155 + (y + 0.5) * 0.35; k.add(lift([[r - 0.03, -0.022], [r + 0.012, -0.018], [r + 0.012, 0.018], [r - 0.03, 0.022]], 26), C.black, { p: [0, y, 0] }); k.light(hoop(r + 0.012, 0.0035, 36, 5).rotateX(Math.PI / 2), C.overlord, { p: [0, y, 0] }); }
             // crescent hull, horns reaching toward the player
             const cres = (r0, r1, t) => { const s = new THREE.Shape(); const a0 = -0.42, a1 = Math.PI + 0.42; s.absarc(0, 0, r1, a0, a1, false); s.absarc(0, -0.16, r0, a1 - 0.12, a0 + 0.12, true); s.closePath(); return plate(s, t, 0.035, 18).rotateX(Math.PI / 2); };
-            k.add(cres(0.92, 1.3, 0.13), C.frame); k.add(cres(0.97, 1.24, 0.2), C.shell);
-            k.light(new THREE.TorusGeometry(1.305, 0.014, 4, 40, Math.PI + 0.7).rotateZ(-0.35).rotateX(Math.PI / 2), C.overlord);
+            k.add(cres(0.92, 1.3, 0.12), C.slate); k.add(cres(0.97, 1.24, 0.18), C.shell2); for (let i = 0; i < 15; i++) { const a = -0.3 + i / 14 * (Math.PI + 0.6); k.add(lift([[0, 0], [0.017, 0], [0.017, 0.01], [0, 0.01]], 6), C.steel, { p: [Math.cos(a) * 1.195, 0.09, -Math.sin(a) * -1.195] }); if (i % 2) k.add(box(0.2, 0.004, 0.008, 0.001), C.bore, { p: [Math.cos(a) * 1.09, 0.0895, Math.sin(a) * 1.09], r: [0, -a, 0] }); }
+            k.light(new THREE.TorusGeometry(1.303, 0.006, 5, 60, Math.PI + 0.7).rotateZ(-0.35).rotateX(Math.PI / 2), C.overlord);
             for (const a of [0.35, 0.9, Math.PI / 2]) {
               const M = new THREE.Matrix4().makeRotationY(-a);
-              k.add(box(0.85, 0.07, 0.11), C.dark, { p: [0.68, 0, 0], m: M, mirror: a < 1.5 }); k.add(box(0.13, 0.12, 0.16), C.gold, { p: [1.1, 0.07, 0], m: M, mirror: a < 1.5 });
+              k.add(box(0.85, 0.07, 0.11), C.dark, { p: [0.68, 0, 0], m: M, mirror: a < 1.5 }); k.add(slab(0.15, 0.13, 0.17, 0.03, 0.01), C.frame, { p: [1.1, 0.07, 0], m: M, mirror: a < 1.5 });
               k.add(side([[-0.16, 0.06], [0.05, 0.06], [-0.05, 0.13], [-0.24, 0.3]], 0.035, 0.01).rotateY(Math.PI / 2), C.shell2, { p: [1.05, 0.05, 0], m: M, mirror: a < 1.5 });
             }
-            k.add(turn([[0.22, 0.24], [0.3, 0.22], [0.31, 0.34], [0.26, 0.37], [0.22, 0.35]], 20), C.dark); k.add(turn([[0, 0.24], [0.23, 0.26], [0, 0.27]], 20), C.dark);
+            k.add(turn([[0.22, 0.24], [0.3, 0.22], [0.315, 0.25], [0.315, 0.33], [0.3, 0.36], [0.255, 0.372], [0.235, 0.36], [0.22, 0.33]], 40), C.black); bolts(k, 16, 0.278, -0.366, 0.01); k.add(turn([[0, 0.24], [0.23, 0.26], [0, 0.27]], 24), C.bore);
           }) },
-          core: { p: [0, 0, -0.3], geo: K((k) => { k.light(ball(0.13, 16, 12), 0xffd0da); k.light(hoop(0.185, 0.014, 26, 5), C.overlord); }) },
+          core: { p: [0, 0, -0.3], geo: K((k) => { k.light(ball(0.09, 18, 12), 0xffd0da); k.light(hoop(0.185, 0.006, 40, 6), C.overlord); for (let i = 0; i < 8; i++) k.add(box(0.014, 0.07, 0.02, 0.003), C.copper, { p: [Math.cos(i * TAU / 8) * 0.14, Math.sin(i * TAU / 8) * 0.14, 0.01], r: [0, 0, i * TAU / 8 + TAU / 4] }); }) },
           doorL: { geo: door, p: [0, 0, -0.38], r: [0, 0, Math.PI] }, doorR: { geo: door, p: [0, 0, -0.38] },
-          crown: { p: [0, 0.36, 0], geo: K((k) => { k.add(turn([[0.16, -0.05], [0.25, -0.04], [0.27, 0.03], [0.2, 0.06], [0.16, 0.05]], 12).rotateX(-Math.PI / 2), C.gold); k.light(hoop(0.268, 0.01, 24, 4).rotateX(Math.PI / 2), C.overlord); }) },
+          crown: { p: [0, 0.36, 0], geo: K((k) => { k.add(turn([[0.16, -0.05], [0.25, -0.04], [0.27, 0.03], [0.2, 0.06], [0.16, 0.05]], 32).rotateX(-Math.PI / 2), C.brass); k.light(hoop(0.27, 0.004, 44, 5).rotateX(Math.PI / 2), C.overlord); }) },
         };
         for (let i = 0; i < 6; i++) { out['arm' + i] = { in: 'crown', r: [0, i * TAU / 6, 0], geo: { hull: null, glow: null } }; out['blade' + i] = { in: 'arm' + i, p: [0, 0.04, 0.21], geo: blade }; }
         [[-1.13, -0.13, -0.42], [-0.86, -0.13, 0.28], [0.86, -0.13, 0.28], [1.13, -0.13, -0.42]].forEach((p, i) => { out['gun' + i] = { geo: gun, p }; });
@@ -1320,17 +1346,6 @@ function createVisuals(THREE, opts = {}) {
   };
 
   /* ---------- blasters. Grip is under the origin, barrel points -Z ---------- */
-  // Small hardware shared by the guns. x is the side face it sits on; both sides get one unless one is given.
-  const screw = (k, x, y, z, r = 0.004, o = {}) => {
-    const M = new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(x, y, z);
-    k.add(turn([[0, -0.001], [r, -0.001], [r, 0.0004], [r * 0.82, 0.001], [0, 0.001]], 10), o.c || C.steel, { m: M, mirror: !o.one }); k.add(turn([[0, 0], [r * 0.5, 0], [r * 0.5, 0.00115], [0, 0.00115]], 6), C.bore, { m: M, mirror: !o.one });
-  };
-  const railTop = (k, y, z0, z1, w = 0.02, c = C.black) => { // the slotted mounting rail real sights clamp to
-    k.add(box(w * 0.78, 0.005, z1 - z0, 0.0008), c, { p: [0, y + 0.0015, (z0 + z1) / 2] });
-    for (let z = z0 + 0.004; z < z1 - 0.003; z += 0.0105) k.add(plate([[-w * 0.4, 0], [w * 0.4, 0], [w / 2, 0.0025], [w * 0.38, 0.005], [-w * 0.38, 0.005], [-w / 2, 0.0025]], 0.0056, 0.0006), c, { p: [0, y + 0.0035, z] });
-  };
-  const slab = (w, h, len, cut, b = 0.002) => plate([[-w / 2 + cut * 0.4, -h / 2], [w / 2 - cut * 0.4, -h / 2], [w / 2, -h / 2 + cut * 0.4], [w / 2, h / 2 - cut], [w / 2 - cut, h / 2], [-w / 2 + cut, h / 2], [-w / 2, h / 2 - cut], [-w / 2, -h / 2 + cut * 0.4]], len, b);
-  const lamps = (k, x, y, z, w, h, c) => { k.add(box(x * 2, h * 2.1, w + h * 1.4, 0.0008), C.bore, { p: [0, y, z] }); k.light(box(x * 2 + 0.0006, h, w, 0.0003), c, { p: [0, y, z] }); }; // light sunk in a black slot
   const grip = (k, x = -0.075, panel = C.rubber) => {
     k.add(side(soft([[x - 0.056, -0.132], [x + 0.004, -0.142], [x + 0.021, -0.062], [x + 0.034, -0.016], [x - 0.036, -0.004], [x - 0.031, -0.05]], 0.012), 0.031, 0.008), C.dark);
     k.add(side(soft([[x - 0.045, -0.12], [x - 0.004, -0.127], [x + 0.013, -0.05], [x - 0.022, -0.044]], 0.01), 0.0355, 0.004), panel);
@@ -1743,7 +1758,7 @@ function createVisuals(THREE, opts = {}) {
   const maker = (kind, table) => (type, o) => { if (!table[type]) throw new Error(`Lightwars visuals: no ${kind} called "${type}". Try: ${Object.keys(table).join(', ')}`); return new Model(kind, type, table[type], o); };
 
   return {
-    version: 5, colors: C, fx, setRoomLight, setRoomImage,
+    version: 6, colors: C, fx, setRoomLight, setRoomImage,
     // Height of the real floor, for soft shadows under drones and bosses. null turns them off.
     setFloor(y) { floorY = Number.isFinite(y) ? y : null; },
     types: { drone: Object.keys(DRONES), boss: Object.keys(BOSSES), blaster: Object.keys(BLASTERS), projectile: Object.keys(PROJECTILES), melee: Object.keys(MELEE), prop: Object.keys(PROPS) },

@@ -55,13 +55,15 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #hud{position:fixed;inset:0;z-index:3;pointer-events:none;text-shadow:0 1px 4px #000a}
 #hud button{pointer-events:auto}
 .top{position:absolute;top:var(--t);left:var(--l);right:var(--r);display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:10px}
-#score{font-size:44px}#combo{font-size:24px;color:var(--you);min-height:24px}
+#score{font-size:44px}#combo{white-space:nowrap;font-size:24px;color:var(--you);min-height:24px}
 .right{display:flex;justify-content:flex-end;gap:10px;align-items:center}
 #wave{font-size:26px;white-space:nowrap}
 #pbtn{flex:none;width:44px;height:44px;border-radius:50%;background:#0b110f99;display:grid;place-items:center}
 #radar{width:92px;height:92px;display:block}
 .bar{position:absolute;left:var(--l);right:var(--r);height:9px;background:#0b110f99;border-radius:5px;overflow:hidden}
 .bar i{display:block;height:100%;width:100%;background:var(--you);transform-origin:0 50%}
+#alive{position:absolute;top:calc(var(--t) + 126px);left:var(--l);right:var(--r);max-width:460px;display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:clamp(12.5px,3.9vw,15px);white-space:nowrap}#alive span:first-child{color:var(--you)}
+@media(max-height:480px){#alive{top:calc(var(--t) + 50px);left:0;right:0;max-width:none;justify-content:center;gap:24px;font-size:15px}}
 #hp{top:calc(var(--t) + 100px);max-width:460px}
 #sh{top:calc(var(--t) + 113px);max-width:460px;height:5px;opacity:0;transition:opacity .25s}#sh i{background:#e6eae2}
 .left{display:grid;gap:12px;justify-items:center}.side small{display:block;font-size:12px;font-weight:400}.side{width:84px;line-height:1.1;height:52px;border-radius:8px;background:#0b110f99;border:1.5px solid #ffffff66;font-size:15px;font-weight:600}
@@ -85,6 +87,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #wall,#mine{display:grid;place-items:center;align-content:center;font-size:14px}#wall svg,#mine svg{width:26px;height:22px}.side:disabled{opacity:.35}#wall.act{border:2.5px solid var(--you);color:var(--you)}
 .build{display:grid;gap:10px}@media(max-height:480px){.build{grid-auto-flow:column;justify-self:start;margin-right:-94px}}
 #fire.locked{background:#3a423e;border-color:#ffffff66;font-size:20px!important;color:#ffffffb3}.kit.locked button:not(#dodge){opacity:.35}
+#mic{position:absolute;right:var(--r);top:calc(var(--t) + 152px);width:52px;height:52px;border-radius:50%;background:#0b110f99;border:1.5px solid #ffffff66;display:grid;place-items:center}#mic.lwv-on{color:var(--you);border:2.5px solid var(--you)}#talk{position:absolute;right:var(--r);top:calc(var(--t) + 210px)}
+@media(max-height:480px){#mic{top:calc(var(--t) + 52px)}#talk{right:calc(var(--r) + 60px);top:calc(var(--t) + 58px)}#talk .lwv-chip:first-child{margin-top:0}}
 .down{transform:scale(.92);filter:brightness(1.25)}
 .kit{display:grid;gap:10px;justify-items:center}
 .kit>div{display:flex;gap:8px}
@@ -95,10 +99,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #slots{position:absolute;right:var(--r);bottom:calc(var(--b) + 122px);display:flex;gap:6px}
 #slots button{width:62px;height:52px;border-radius:8px;background:#0b110f99;border:1.5px solid #ffffff4d;color:#ffffffb3;display:grid;place-items:center;align-content:center;font-size:14px;line-height:1.1}
 #slots svg{width:48px;height:24px}#slots .on{border:2.5px solid var(--you);color:var(--you);background:#0b110fcc}@keyframes won{0%,60%{background:var(--you);color:#10160a}30%,100%{background:#0b110f99}}#slots .won{animation:won 1.2s 2}#slots .out{color:var(--foe);border-color:var(--foe)}#slots .empty{border-style:dashed;opacity:.45}#slots button:disabled{opacity:.3}
+#rmed{position:absolute;left:var(--l);top:calc(var(--t) + 152px)}@media(max-height:480px){#rmed{left:calc(var(--l) + 200px);top:calc(var(--t) + 98px)}}
 #buff{position:absolute;left:0;right:0;bottom:calc(var(--b) + 180px);font-weight:600;color:var(--you);font-size:15px;text-align:center}
 @media(max-width:400px){#wave{font-size:23px}}
 @media(max-width:389px){#slots{gap:5px}#slots button{width:calc((100vw - 32px - 84px - 21px)/4)}#slots svg{width:42px}}
-@media(max-width:350px){.left .side{width:56px;justify-self:start}#wave{font-size:20px}.kit button{width:44px}#fire{width:92px;height:92px}#aim{width:78px;height:78px}}
+@media(max-width:350px){.left .side{width:56px;justify-self:start}#wave{font-size:16px}.kit button{width:44px}#fire{width:92px;height:92px}#aim{width:78px;height:78px}}
 @media(max-width:350px),(max-height:620px) and (orientation:portrait){#hint{top:calc(50% - 108px)}}
 @media(max-height:480px){#slots{display:grid;grid-template-columns:1fr 1fr;gap:6px;bottom:calc(var(--b) + 116px)}#slots button{width:76px;height:42px;grid-auto-flow:column;gap:4px}#slots svg{width:32px;height:16px}#slots button{font-size:12px;padding:0}#buff{bottom:auto;top:calc(var(--t) + 120px)}#title h1{font-size:64px}#msg{top:calc(var(--t) + 92px);left:var(--l);right:52%;padding:0;text-align:left}#msg b{font-size:44px}#hint{top:calc(50% - 88px)}#title .foot{max-width:380px;gap:8px}#title p{font-size:15px;line-height:1.35}#hp,#sh{right:auto;width:30%;top:calc(var(--t) + 78px)}#sh{top:calc(var(--t) + 91px)}#boss{left:auto;width:34%;top:calc(var(--t) + 84px)}#bossn{left:auto;right:var(--r);top:calc(var(--t) + 54px)}.card h2{font-size:40px}#fs .num{font-size:56px}.card{gap:8px}}
 </style>
@@ -114,6 +119,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <div class="right"><div id="wave" class="num">Wave 1</div>
       <button id="pbtn" aria-label="Pause"><svg width="16" height="18" fill="#fff"><path d="M1 0h5v18H1zM10 0h5v18h-5z"/></svg></button></div>
   </div>
+  <div id="alive" hidden><span></span><span></span></div>
   <div class="bar" id="hp"><i></i></div>
   <div class="bar" id="sh"><i></i></div>
   <div id="bossn" class="num" hidden></div><div class="bar" id="boss" hidden><i></i></div>
@@ -126,7 +132,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <svg id="from" viewBox="-100 -100 200 200" fill="none"><path d="M-44-72A84 84 0 0 1 44-72" stroke="#0009" stroke-width="15"/><path d="M-42-72.500A84 84 0 0 1 42-72.500" stroke="#ff4260" stroke-width="10"/><path d="M-11-86L0-99 11-86z" fill="#ff4260"/></svg>
   <div id="msg"><b class="num"></b><span></span></div>
   <div id="hint"></div>
+  <button id="mic" data-ctl="Mic" aria-label="Turn mic on" hidden></button><div id="talk"></div>
   <div id="slots"></div><div id="buff"></div>
+  <button id="rmed" class="side" data-ctl="Med kit" hidden>Med kit</button>
   <div class="pad">
     <div class="left"><div class="build"><button id="mine" data-ctl="Mine" class="side" aria-label="Landmine"><svg viewBox="0 0 26 22" fill="currentColor"><path d="M10 4h6v4h-6zM5 9h16l4 7H1zM1 18h24v3H1z"/></svg><span>Mine</span></button><button id="wall" data-ctl="Wall" class="side" aria-label="Cover wall"><svg viewBox="0 0 26 22" fill="currentColor"><path d="M1 2l7-1v20l-7-1zM9.500 1h7v20h-7zM18 1l7 1v18l-7 1z"/></svg><span>Wall</span></button></div><button id="shield" data-ctl="Shield" class="side">Shield<small></small></button><button id="aim" data-ctl="Aim" class="round">AIM</button></div>
     <div class="kit">
@@ -153,7 +161,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   </div>
 </section>
 <div id="pvp" class="lob" hidden></div>
-<section id="pause" class="screen" hidden><div class="card"><h2>Paused</h2><small id="hands"></small>
+<section id="pause" class="screen" hidden><div class="card"><h2>Paused</h2><small id="hands"></small><small id="rate"></small>
   <button id="resume" class="big">Resume</button><button id="center" class="line">Set this direction as front</button>
   <button id="laser" class="line">Laser sight: on</button><button id="mute" class="line">Sound: on</button><button id="layout" class="line" hidden>Customize buttons</button><button id="quit" class="line">Quit to title</button></div></section>
 <section id="over" class="screen" hidden><div class="card"><h2>Lights out</h2><div id="fs"><div class="num"></div><span></span></div>
@@ -161,11 +169,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <button id="again" class="big">Play again</button><button id="home" class="line">Quit to title</button></div></section>
 
 <!-- Optional parts: the game falls back to simple built-in sounds and shapes if a file is missing -->
-<script src="audio/lightwars-audio.js?v=9"></script>
-<script src="shield/lw-shield.js?v=9"></script>
-<script src="controls/lw-controls.js?v=9"></script>
-<script src="cover/lw-cover.js?v=9"></script>
-<script src="visuals/lw-visuals.global.js?v=9"></script>
+<script src="audio/lightwars-audio.js?v=10"></script>
+<script src="shield/lw-shield.js?v=10"></script>
+<script src="voice/lw-voice.js?v=10"></script>
+<script src="controls/lw-controls.js?v=10"></script>
+<script src="cover/lw-cover.js?v=10"></script>
+<script src="visuals/lw-visuals.global.js?v=10"></script>
 <script type="module">
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
@@ -258,6 +267,7 @@ const swapGun = () => { let i = slots.indexOf(S.gun); do i = (i + 1) % 4; while 
 function lootGun(id) { slots[2] = id; fillGun(id); if (S.gun === 'scatter' || S.gun === 'rail') useGun(id); else pickSlot(2); }
 /* Earned, so it goes into the slot without pulling the gun out of your hands. */
 function unlock(why) {
+  if (S.mode === 'pvp' && pvp?.state?.round) return;
   const id = CONFIG.premium.gun; if (!canUse(id)) return; S.streak = 0; const held = S.gun === slots[2]; slots[2] = id; fillGun(id); if (held) useGun(id);
   say(CONFIG.guns[id].name + ' unlocked', why); snd.up(); buzz([40, 40, 40, 40, 120]); const b = $('slots').children[2]; b.classList.remove('won'); void b.offsetWidth; b.classList.add('won');
 }
@@ -665,7 +675,7 @@ function pull(end) {
   beam(from, end, S.dbl > 0 ? C.power : C.you, P.width, S.gun === 'mg' ? .05 : .1); if (!vis) beam(from, end, 0xffffff, .006, .08); snd.shot();
   if (P.loot) { buzz(35); S.shake = calm ? 0 : .08; }
   if (P.kick) { const k = P.kick * (S.aiming ? .4 : 1) * S.spin; S.kick.set(rnd(-k, k), rnd(-k * .5, k)); }
-  if (!a.mag) { if (P.loot && !a.reserve) { delete S.ammo[S.gun]; slots[2] = null; const back = [S.lastGun, 'pulse', 'mg', 'khukuri'].find(id => slots.includes(id) && canUse(id) && (CONFIG.guns[id].melee || left(id))) || 'khukuri'; pickSlot(slots.indexOf(back)); note(P.name + ' is empty'); } else startReload(); }
+  if (!a.mag) { if (P.loot && !a.reserve) { delete S.ammo[S.gun]; slots[slots.indexOf(S.gun)] = null; const back = [S.lastGun, 'pulse', 'mg', 'khukuri'].find(id => slots.includes(id) && canUse(id) && (CONFIG.guns[id].melee || left(id))) || 'khukuri'; pickSlot(slots.indexOf(back)); note(P.name + ' is empty'); } else startReload(); }
   return P;
 }
 /* Khukuri: the swing starts now and lands a moment later, at the point of contact. */
@@ -842,7 +852,15 @@ const showcase = new THREE.Group(); scene.add(showcase);
 function toTitle() { layout?.close(); S.mode = 'title'; $('name').value = store.get('lw-name') || ''; closePvp(); shield?.stop(); shield?.reset(); snd.quiet(); snd.music('menu'); clearField(); stopCam(); look.motion = false; setBackdrop(false); showcase.visible = true; $('hud').hidden = $('pause').hidden = $('over').hidden = true; $('title').hidden = false; const b = +store.get('lw-best'); $('best').textContent = b ? 'Best: ' + b.toLocaleString() : ''; }
 
 /* ---------- Player versus player: pvp/ owns rooms, health, score and hits; this page draws it ---------- */
-let pvp = null, unmount = null, pvpOffs = [];
+let voice = null, pvp = null, unmount = null, pvpOffs = [];
+const roundsBox = document.body.appendChild(document.createElement('div'));
+/* Rounds mode: carry exactly what the shop says, already less what was fired. Magazine first, the rest in reserve. */
+function takeLoadout() {
+  const load = pvp?.state?.players.find(p => p.id === pvp.state.me)?.load; if (!load) return; const kit = {};
+  for (const id of ['pulse', ...load.guns]) { const n = pvp.ammoLeft(id), mag = Math.min(n, CONFIG.guns[id].mag); kit[id] = { mag, reserve: n - mag }; }
+  setLoadout(kit); slots[1] = load.guns[0] || null; slots[2] = load.guns[1] || null; S.lastGun = 'pulse'; useGun(load.guns[0] || 'pulse');
+  S.kit = { rocket: pvp.ammoLeft('rocket'), grenade: pvp.ammoLeft('grenade'), flash: pvp.ammoLeft('flash') };
+}
 const pvpWeapon = id => ({ pulse: CONFIG.guns.pulse, mg: CONFIG.guns.mg, scatter: CONFIG.guns.scatter, rail: CONFIG.guns.rail, khukuri: CONFIG.guns.khukuri, rocket: { damage: 130, rate: 1 }, grenade: { damage: 60, rate: 1 }, flash: { damage: 0, rate: 1 } })[id];
 const who = id => pvp?.state?.players.find(p => p.id === id)?.name || 'Someone';
 async function openPvp() {
@@ -851,35 +869,44 @@ async function openPvp() {
   const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; };
   try {
     if (!await openCam(1920, 1080)) return fail('Playing with friends needs the camera. Open this page in Safari or Chrome on your phone and allow it.');
-    const [m, l] = await Promise.all([import('./pvp/pvp.js'), import('./pvp/lobby.js')]);
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js'), import('./pvp/lobby.js'), import('./pvp/shop.js')]);
     pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {});
+    voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
-    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); unmount = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle });
+    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, extra: voice?.panel }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { b.disabled = false; b.textContent = 'Play with friends'; }
 }
-function closePvp() { standUp(); drawStains([]); pvpOffs.forEach(f => f()); pvpOffs = []; unmount?.(); unmount = null; pvp?.leave(); pvp = null; $('pvp').hidden = true; $('radar').hidden = false; $('clock').hidden = true; sight(false); }
+function closePvp() { standUp(); drawStains([]); pvpOffs.forEach(f => f()); pvpOffs = []; unmount?.(); unmount = null; voice?.destroy(); voice = null; $('mic').hidden = true; pvp?.leave(); pvp = null; $('pvp').hidden = true; $('radar').hidden = false; $('clock').hidden = $('alive').hidden = true; sight(false); }
 const markOf = id => CONFIG.guns[id]?.model || id;
+/* Dead means out right now: until you respawn, or until the next round in Rounds. A phone that dropped out counts as neither until it is out. */
+function drawAlive(s, me) {
+  const say = (name, list) => { const up = list.filter(p => p.alive && p.online).length, out = list.filter(p => !p.alive).length; return `${name}${up} alive, ${out} dead`; }, ours = s.players.filter(p => p.team === me.team), them = s.players.filter(p => p.team !== me.team);
+  set('al0', s.teams ? say('You: ', ours) : say('', s.players), v => $('alive').children[0].textContent = v); set('al1', s.teams ? say('Enemy: ', them) : '', v => $('alive').children[1].textContent = v);
+}
 const sight = on => $('ticks').setAttribute('stroke', on ? '#ff4260' : '#fff');
 const restock = () => Object.assign(S, { seen: false, kit: { ...CONFIG.kit } });
 function beginMatch() {
   clearField(); Object.assign(S, { mode: 'pvp', t: 0, hp: 100, alive: true, side: 0, slideT: 0, cool: 0, spin: 0, lootN: 0, slash: 0, lootClock: undefined, dbl: 0, lamp: 0, lampT: 0, firing: false, aiming: false, bossE: null, told: {}, count: 0, hurtT: 0, white: 0, combo: 1, wave: 0, queue: [], mixT: 0, fakes: [] }); restock(); resetGuns(); shield?.reset(); shield?.setPlayer({ name: who(pvp?.state?.me) }); shield?.start().then(ok => ok && S.mode === 'pvp' && note('Hold up your left hand for a shield'));
-  $('pvp').className = 'lob off'; $('hud').hidden = false; $('dodge').hidden = true; layout?.refresh(); $('radar').hidden = true; $('clock').hidden = false; $('boss').hidden = $('bossn').hidden = true; for (const a of arrows) a.style.opacity = 0; eyeAt.set(0, 0, 0);
+  $('pvp').className = 'lob off'; $('hud').hidden = false; $('mic').hidden = !voice; $('dodge').hidden = true; $('alive').hidden = false; takeLoadout(); layout?.refresh(); $('radar').hidden = true; $('clock').hidden = false; $('boss').hidden = $('bossn').hidden = true; for (const a of arrows) a.style.opacity = 0; eyeAt.set(0, 0, 0);
 }
 function endMatch() { if (S.mode !== 'pvp') return; standUp(); layout?.close(); drawStains([]); S.mode = 'lobby'; S.firing = S.aiming = false; shield?.stop(); shield?.reset(); clearField(); snd.quiet(); snd.music('menu'); $('hud').hidden = $('pause').hidden = true; $('pvp').className = 'lob'; $('hurt').style.opacity = $('white').style.opacity = 0; sight(false); }
 const pvpEvents = {
   state: s => { if (S.mode === 'pvp' && s.phase !== 'live' && s.phase !== 'countdown') endMatch(); },
   rush: () => snd.fx('rush'),
   aim: a => { if (a.id && a.box) lastBox = { id: a.id, box: a.box, at: performance.now() }; S.seen = !!a.id && !rivalWall(a); sight(S.seen); const p = a.id && a.box && pvp?.state?.players.find(p => p.id === a.id); shield?.setRival(p && p.guardUp && p.alive ? { name: p.name, hp: p.health, energy: p.guardEnergy, box: a.box } : null); },
+  roundStart: d => { standUp(); takeLoadout(); S.firing = S.aiming = false; S.hurtT = 0; shield?.setHeld(false); shield?.repair?.(); say('Round ' + d.n, 'Last team standing takes it'); snd.fx('countdown_go'); },
+  roundEnd: d => { S.firing = S.aiming = false; const s = pvp?.state, me = s?.players.find(p => p.id === s.me); if (d.winner && me) snd.fx(d.winner === me.team ? 'win' : 'lose'); },
+  earned: d => { if (d.mine) say('Rail gun earned', 'Buy it in the next shop'); },
   matchStart: () => { say('Go', 'Find them and shoot'); snd.fx('countdown_go'); },
   damaged: d => { if (d.mine) { if (d.blocked) shield?.absorb(d.raw); if (d.damage) { vis?.fx.hurtSplat?.(markOf(d.weapon)); S.hurtT = 1; snd.hurt(); markHit(null, who(d.by), d.spot?.part); buzz(90); } } else if (d.byMe) { S.hitT = .16; snd.fx(d.blocked ? 'hit_armor' : 'hit');  vis?.fx.impact(new V3(0, 0, -5), { color: C.you, size: .5 }); buzz(20); } },
-  eliminated: d => { if (d.mine) { S.streak = 0; say('You are out', who(d.by) + ' got you. Back in 5 seconds'); S.firing = S.aiming = false; vis?.fx.goDown?.(gun); buzz([80, 60, 200]); snd.fx('lose'); } else if (d.byMe) { say('Tagged', who(d.id)); if (++S.streak >= CONFIG.premium.tagStreak) unlock(CONFIG.premium.tagStreak + ' tags in a row'); snd.fx('drone_die'); if (!dropFighter(d.id)) vis?.fx.explosion(new V3(0, 0, -5), { size: 1.4, color: C.foe }); buzz([40, 30, 80]); } },
+  eliminated: d => { if (who(d.id).trim().toLowerCase() === 'lucas') snd.fx('lucas_dead'); if (d.mine) { S.streak = 0; say('You are out', who(d.by) + ' got you. Back ' + (pvp?.state?.round ? 'next round' : 'in 5 seconds')); S.firing = S.aiming = false; vis?.fx.goDown?.(gun); buzz([80, 60, 200]); snd.fx('lose'); } else if (d.byMe) { say('Tagged', who(d.id)); if (++S.streak >= CONFIG.premium.tagStreak) unlock(CONFIG.premium.tagStreak + ' tags in a row'); snd.fx('drone_die'); if (!dropFighter(d.id)) vis?.fx.explosion(new V3(0, 0, -5), { size: 1.4, color: C.foe }); buzz([40, 30, 80]); } },
   respawn: d => { if (d.mine) { vis?.fx.rise?.(); restock(); if (!pvp?.state?.rules || pvp.state.rules.loot !== false) resetGuns(); shield?.setHeld(false); say('Back in', 'Shielded for a moment'); snd.fx('respawn'); } },
   blinded: d => { if (d.mine) { S.white = 2; snd.fx('flash_bang'); } else if (d.byMe) note(who(d.id) + ' is blinded'); },
   shotRefused: d => { const t = { friendly: 'That is your team', shielded: 'They are shielded for a moment' }[d.reason]; if (t) tell(t, true); },
   matchEnd: d => { const s = pvp.state, me = s?.players.find(p => p.id === s.me), won = d.winners.includes(me?.team || me?.id); endMatch(); snd.fx(won ? 'win' : 'lose'); },
   connection: c => note(c.ok ? 'Back online' : 'Connection lost. Reconnecting'),
-  error: endMatch,
+  error: d => { if (d?.code !== 'no_detector') return endMatch(); toTitle(); $('tell').textContent = 'The player finder did not load, so the match could not start. Check your connection and reload.'; },
 };
 /* Marks that stay on a player where they were hit. The friend battle module follows the body; this draws them over the picture. */
 const stainArt = [], stainPool = [];
@@ -919,8 +946,8 @@ function tickPvp(dt) {
   S.t += dt; for (const k of ['cool', 'dbl', 'hitT', 'hurtT', 'white']) S[k] = Math.max(0, (S[k] || 0) - dt * (k === 'hurtT' ? 1.8 : 1));
   S.alive = me.alive; S.hp = me.health; drawStains(live ? pvp.stains?.() || [] : []); camera.updateMatrixWorld(); camera.getWorldDirection(fwd); readLamp(dt);
 
-  if (s.phase === 'countdown') { const n = Math.ceil(s.msLeft / 1000); if (n !== S.count && n > 0) { S.count = n; say(String(n), 'Spread out'); snd.fx('countdown'); } }
-  handleGun(dt); if (live && S.firing && !S.reload && loaded(S.gun) && !S.cool && !guarding()) {
+  if (s.phase === 'countdown') { const n = Math.ceil(s.msLeft / 1000); if (n !== S.count && n > 0 && !(s.round && (n > 3 || s.round.stage !== 'shop'))) { S.count = n; say(String(n), 'Spread out'); snd.fx('countdown'); } }
+  drawAlive(s, me); handleGun(dt); if (live && S.firing && !S.reload && loaded(S.gun) && !S.cool && !guarding()) {
     if (CONFIG.guns[S.gun].melee) swing(); else {
     const id = S.gun; barrel(laser.dir); S.kick.set(0, 0); pull(new V3(0, 0, -30)); S.kick.set(0, 0); pvp.fire(id, { aimed: S.aiming }); }
   }
@@ -955,7 +982,16 @@ function step(dt) {
   set('zo', S.aiming && scope.range()[1] > 1 ? scope.zoom.toFixed(1).replace('.0', '') + '×' : 'AIM', v => $('aim').textContent = v); set('zs', now > 3.2, v => $('scope').style.opacity = v ? 1 : 0);
   if (S.mode === 'play') tick(dt); if (S.mode === 'pvp') tickPvp(dt); if (S.mode === 'play' || S.mode === 'pvp') coverTick(dt); if (S.mode === 'play' || S.mode === 'pvp') { shield?.setPlayer({ hp: S.hp }); shield?.update(dt); showHands(); } drawLaser(); vis?.update(dt); tipView(); fadeFx(dt); if (S.mode === 'play') hud();
 }
-function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; step(dt); renderer.render(scene, camera); }
+/* Keeps the game smooth: if frames take too long, draw the 3D picture with fewer pixels. If that does not help, the phone is
+   holding the rate down itself (low power mode), so go back to sharp and leave it. */
+const pace = { full: Math.min(devicePixelRatio, 2), n: 0, t: 0, ms: 0, was: 0, done: false };
+function keepPace(ms) {
+  if (S.mode !== 'play' && S.mode !== 'pvp' || ms > 250) { pace.n = pace.t = 0; return; }
+  pace.t += ms; if (++pace.n < 90) return; pace.ms = pace.t / pace.n; pace.n = pace.t = 0; if (pace.done) return;
+  const ratio = renderer.getPixelRatio(), low = Math.min(pace.full, 1.2);
+  if (pace.was && pace.ms > pace.was * .9) { pace.done = true; renderer.setPixelRatio(pace.full); } else if (pace.ms > 24 && ratio > low) { pace.was = pace.ms; renderer.setPixelRatio(Math.max(low, ratio * .75)); } else pace.was = 0;
+}
+function frame(now) { keepPace(now - last); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; step(dt); renderer.render(scene, camera); }
 
 /* ---------- Camera and motion access ---------- */
 let stream = null, perms = null; const pstate = {};
@@ -996,7 +1032,7 @@ hold($('fire'), () => { S.firing = true; if (guarding()) note('Lower your shield
 $('aim').addEventListener('pointermove', e => { if (!drags.has(e.pointerId)) return; scope.slide(2 ** ((scope.y - e.clientY) / 60)); scope.y = e.clientY; }); addEventListener('wheel', e => scope.slide(2 ** (-e.deltaY / 400)), { passive: true });
 for (const k of ['rocket', 'grenade', 'flash']) hold($(k), () => launch(k)); hold($('dodge'), () => dodge()); hold($('wall'), useWall); hold($('mine'), useMine); [...$('slots').children].forEach((b, i) => hold(b, () => pickSlot(i)));
 const laserText = () => $('laser').textContent = 'Laser sight: ' + (laser.on ? 'on' : 'off'); laserText(); $('laser').onclick = () => { laser.on = !laser.on; store.set('lw-laser', laser.on ? '1' : '0'); laserText(); };
-const pause = () => { if (S.mode === 'pvp') { S.firing = S.aiming = false; $('center').hidden = true; $('pause').hidden = false; $('pause').querySelector('h2').textContent = 'Match still running'; return; } if (S.mode !== 'play') return; $('center').hidden = false; $('pause').querySelector('h2').textContent = 'Paused'; S.mode = 'pause'; shield?.setHeld(false); snd.quiet(); S.firing = S.aiming = false; look.keys = {}; document.exitPointerLock?.(); $('pause').hidden = false; $('hud').hidden = true; };
+const pause = () => { if (S.mode === 'pvp') { S.firing = S.aiming = false; $('center').hidden = true; $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('pause').querySelector('h2').textContent = 'Match still running'; return; } if (S.mode !== 'play') return; $('center').hidden = false; $('pause').querySelector('h2').textContent = 'Paused'; S.mode = 'pause'; shield?.setHeld(false); snd.quiet(); S.firing = S.aiming = false; look.keys = {}; document.exitPointerLock?.(); $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('hud').hidden = true; };
 const resume = () => { if (S.mode === 'pvp') { $('pause').hidden = true; $('cam').play().catch(() => {}); return; } S.mode = 'play'; snd.start(); $('pause').hidden = true; $('hud').hidden = false; $('cam').srcObject && $('cam').play().catch(() => {}); };
 $('pbtn').onclick = pause; $('resume').onclick = resume; $('center').onclick = () => { recenter(); resume(); }; $('quit').onclick = $('home').onclick = toTitle; $('again').onclick = () => { snd.start(); newGame(); };
 const showMute = () => $('mute').textContent = 'Sound: ' + (snd.on ? 'on' : 'off'); $('mute').onclick = () => { snd.on = !snd.on; store.set('lw-mute', snd.on ? '0' : '1'); snd.start(); showMute(); }; showMute();
@@ -1009,7 +1045,7 @@ addEventListener('keydown', e => { if (S.mode === 'pvp') { if (e.key === ' ') S.
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
 toTitle();
-if (location.hash === '#test') window.lw = { drawStains, cover, useWall, useMine, wallAct, startReload, setLoadout, addAmmo, left, scope, steady, markHit, bearing, hurt, unlock, LOOT, placeLoot, take, look2: look, get gun() { return gun }, get stream() { return stream }, set stream(v) { stream = v }, view, fitView, laser, room, roomLight, swapGun, useGun, pickSlot, slots, lootGun, firstHit, barrel, get pvp() { return pvp }, shield, S, lampLevel, readLamp, step, look, camera, CONFIG, spawn, spawnBoss, nextWave, newGame, launch, dodge, drop, kill, scene, fx, render: () => renderer.render(scene, camera) }; else renderer.setAnimationLoop(frame);
+if (location.hash === '#test') window.lw = { pace, keepPace, renderer, drawStains, cover, useWall, useMine, wallAct, startReload, setLoadout, addAmmo, left, scope, steady, markHit, bearing, hurt, unlock, LOOT, placeLoot, take, look2: look, get gun() { return gun }, get stream() { return stream }, set stream(v) { stream = v }, view, fitView, laser, room, roomLight, swapGun, useGun, pickSlot, slots, lootGun, firstHit, barrel, get pvp() { return pvp }, shield, S, lampLevel, readLamp, step, look, camera, CONFIG, spawn, spawnBoss, nextWave, newGame, launch, dodge, drop, kill, scene, fx, render: () => renderer.render(scene, camera) }; else renderer.setAnimationLoop(frame);
 </script>
 </body>
 </html>

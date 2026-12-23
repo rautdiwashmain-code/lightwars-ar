@@ -45,6 +45,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       emit(type, { ...data, mine, byMe });
       if (type === 'damaged' && byMe) emit('hitConfirmed', data);
     } else if (msg.t === 'cover') emit('cover', { id: msg.id, wall: msg.wall });
+    else if (msg.t === 'voice') emit('voice', { from: msg.from, data: msg.data });
     else if (msg.t === 'refused') emit('shotRefused', { reason: msg.reason });
   }
 
@@ -57,7 +58,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       prepare().catch(() => emit('error', { code: 'no_detector' }));
       getShield()?.setHands?.(2); // a friend's hand must not take the only tracking slot
       // A sleeping screen would drop the player, so hold it awake. Not every phone allows it.
-      try { wake = await navigator.wakeLock?.request('screen'); } catch { /* plays on without it */ }
+      try { const old = wake; wake = await navigator.wakeLock?.request('screen'); old?.release?.().catch(() => {}); } catch { /* plays on without it */ }
     }
     if (phase === 'ended') wake?.release?.().catch(() => {});
   }
@@ -178,6 +179,10 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       const id = r.seats.get(link), p = match.players.get(id);
       if (!p) return;
       p.seen = Date.now();
+      if (msg.t === 'voice') { // only introduces two phones; the sound itself never passes through here
+        for (const [other, seat] of r.seats) if (seat === msg.to && seat !== id) tell(other, { t: 'voice', from: id, data: msg.data });
+        return;
+      }
       if (msg.t === 'shot') {
         const reason = match.claim(id, msg);
         if (reason) tell(link, { t: 'refused', reason });
@@ -185,6 +190,11 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       } else if (msg.t === 'colour') match.setColour(id, msg.colour);
       else if (msg.t === 'guard') match.setGuard(id, msg.up, msg.energy);
       else if (msg.t === 'heal') match.heal(id, msg.amount);
+      else if (msg.t === 'spent') match.rounds?.report(id, msg.n, msg.shots);
+      else if (['buy', 'sell', 'ready', 'med'].includes(msg.t)) {
+        const r = match.rounds, reason = !r ? 'not_rounds' : msg.t === 'buy' ? r.buy(id, msg.item) : msg.t === 'sell' ? r.sell(id, msg.item) : msg.t === 'ready' ? r.setReady(id, msg.ready) : r.med(id);
+        if (reason) tell(link, { t: 'refused', reason });
+      }
       else if (msg.t === 'rush') match.rush(msg.who ?? id, id);
       else if (msg.t === 'see') {
         const mines = match.cover.mines.length;
@@ -200,7 +210,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       } else if (msg.t === 'walked') match.cover.leave(id);
       else if (msg.t === 'team') match.setTeam(id, msg.team);
       else if (msg.t === 'bye') { r.seats.delete(link); match.leave(id); }
-      if (!['ping', 'guard', 'rush', 'shot', 'see'].includes(msg.t)) r.sync();
+      if (!['ping', 'guard', 'rush', 'shot', 'see', 'spent'].includes(msg.t)) r.sync();
     };
     const hooks = {
       open() {},
@@ -309,12 +319,32 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     }, 100);
   }
 
+  /** Rounds mode: rounds of this weapon still in hand, magazine and spare together. null in the other modes. */
+  function ammoLeft(weapon) {
+    const load = me()?.load, n = room?.state?.round?.n;
+    if (!load || weapon === 'khukuri') return null;
+    const given = weapon in load.kit ? load.kit[weapon] : weapon === 'pulse' || load.guns.includes(weapon) ? load.ammo[weapon] || 0 : 0;
+    const mine = room.shots?.n === n ? room.shots.by[weapon] || 0 : 0;
+    return Math.max(0, given - (room.state.phase === 'live' ? Math.max(mine, load.used[weapon] || 0) : 0));
+  }
+  /** Count a shot, hit or miss, and tell the host the totals a few times a second. */
+  function spend(weapon) {
+    const r = room, n = r.state.round.n;
+    // After a reconnect the host may know of more shots than this phone does.
+    if (r.shots?.n !== n) r.shots = { n, by: { ...me().load.used } };
+    r.shots.by[weapon] = (r.shots.by[weapon] || 0) + 1;
+    r.telling ??= setTimeout(() => { r.telling = null; if (r === room) r.send({ t: 'spent', ...{ n: r.shots.n, shots: r.shots.by } }); }, 300);
+  }
+
   /** Call when FIRE is pressed. Returns straight away what this phone saw; the host's verdict arrives as an event. */
   function fire(weapon, { aimed = false } = {}) {
     if (!weaponIds.includes(weapon)) throw new Error('unknown weapon: ' + weapon);
     if (room?.state?.phase !== 'live' || !me()?.alive) return { id: null, reason: 'not_live' };
     shareGuard(); // before the shot, so the host never sees a lowered shield as still up
     if (getShield()?.state?.up) return { id: null, reason: 'shield_up' };
+    const left = ammoLeft(weapon);
+    if (left === 0) return { id: null, reason: 'no_ammo' };
+    if (left !== null) spend(weapon);
     let seen;
     const recent = room.aim && performance.now() - room.aim.at < (weapon === 'mg' ? 450 : 180);
     try { seen = weapon === 'khukuri' ? eyes.slash(others()) : REACH[weapon] || !recent ? look(REACH[weapon]) : room.aim.seen; } catch { return { id: null, reason: 'no_detector' }; }
@@ -335,6 +365,13 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     dropWall: () => room?.send({ t: 'drop', ...facing() }),
     layMine: () => room?.send({ t: 'mine', ...facing() }),
     walkedAway: () => room?.send({ t: 'walked' }),
+    // Rounds mode. Refusals come back as `shotRefused`.
+    ammoLeft,
+    buy: (item) => room?.send({ t: 'buy', item }),
+    sell: (item) => room?.send({ t: 'sell', item }),
+    ready: (ready = true) => room?.send({ t: 'ready', ready }),
+    useMed: () => room?.send({ t: 'med' }),
+    voice: (to, data) => room?.send({ t: 'voice', to, data }),
     start: hostOnly(() => room.match.start()),
     rematch: hostOnly(() => room.match.backToLobby()),
     kick: hostOnly((id) => {

@@ -30,7 +30,7 @@ function el(tag, props = {}, ...kids) {
   return n;
 }
 
-export function mountLobby(root, pvp, { onPlay = () => {}, onClose } = {}) {
+export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra } = {}) {
   let mode = 'ffa', busy = false, playing = false, name = '';
   try { name = localStorage.getItem('lw-name') || ''; } catch { /* private browsing */ }
   const box = el('section', { className: 'lwl' });
@@ -60,6 +60,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose } = {}) {
       }))),
       el('button', { className: 'go', textContent: 'Host a room', onclick: () => attempt(() => pvp.host(name, mode)) }),
       el('label', {}, 'Or enter a friend’s room code', el('div', { className: 'row' }, codeIn, el('button', { textContent: 'Join', onclick: joinIt }))),
+      mode === 'rounds' && el('p', { textContent: 'Two teams of 1 to 3. First to 4 rounds. Buy guns and ammo before each round, and once you are out you wait for the next one.' }),
       err, onClose && el('button', { textContent: 'Back', onclick: onClose }),
     ];
   }
@@ -79,6 +80,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose } = {}) {
       el('h2', { textContent: MODES[s.mode].name }),
       el('div', {}, el('p', { textContent: 'Room code' }), el('p', { className: 'code', textContent: s.code })),
       el('ul', {}, ...s.players.map((p) => person(p, s))),
+      extra,
       s.teams && el('div', { className: 'row' }, ...Object.keys(TEAM).map((t) => el('button', { textContent: `${TEAM[t]} team`, 'aria-pressed': String(mine?.team === t), onclick: () => pvp.setTeam(t) }))),
       many && el('p', { textContent: `Wear a bright ${mine?.colour} top. With 3 or more players, that is how the phones tell you apart.` }),
       many && el('div', { className: 'wrap' }, ...Object.entries(COLOURS).map(([c, v]) => el('button', {
@@ -95,8 +97,9 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose } = {}) {
   function results(s) {
     const w = s.result.winners, title = w.length > 1 ? 'Draw' : s.teams ? `${TEAM[w[0]]} team wins` : w[0] === s.me ? 'You win' : `${s.players.find((p) => p.id === w[0])?.name ?? 'Nobody'} wins`;
     return [
-      el('h2', { textContent: title }), s.teams && el('p', { textContent: `Sun ${s.teams.sun}, Moon ${s.teams.moon}` }),
+      el('h2', { textContent: title }), s.teams && el('p', { textContent: `Sun ${s.teams.sun}, Moon ${s.teams.moon}${s.round ? ' in rounds' : ''}` }),
       el('ul', {}, ...[...s.players].sort((a, b) => b.tags - a.tags).map((p) => person(p, s))),
+      extra,
       s.isHost ? el('button', { className: 'go', textContent: 'Play again', onclick: () => pvp.rematch() }) : el('p', { textContent: 'The host can start another match.' }),
       err, el('button', { textContent: 'Leave room', onclick: async () => { await pvp.leave(); draw(); } }),
     ];
