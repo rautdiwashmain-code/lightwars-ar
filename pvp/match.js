@@ -1,12 +1,14 @@
 // Match rules. Runs only on the host's phone, which referees every hit. No DOM, no network.
 import { COLOURS } from './vision.js';
 import { Field } from './cover.js';
+import { Rounds, ROUNDS } from './rounds.js';
 
 export const MODES = {
   ffa: { name: 'Free For All', maxPlayers: 4, teams: false, scoreLimit: 10, seconds: 300 },
   teams: { name: 'Teams', maxPlayers: 6, perTeam: 3, teams: true, scoreLimit: 20, seconds: 480 },
+  rounds: { name: 'Rounds', maxPlayers: 6, perTeam: 3, teams: true, rounds: true, scoreLimit: ROUNDS.firstTo, seconds: 0 },
 };
-export const RULES = { health: 100, countdownMs: 5000, respawnMs: 5000, shieldMs: 2500, blindMs: 2000, silentMs: 8000, guardDamage: 60, rushEveryMs: 12000, raiseGraceMs: 250, healMax: 35, healEveryMs: 15000 };
+export const RULES = { health: 100, countdownMs: 5000, respawnMs: 5000, shieldMs: 2500, blindMs: 2000, silentMs: 8000, guardDamage: 60, rushEveryMs: 12000, raiseGraceMs: 250, healMax: 35, healEveryMs: 15000, markMs: 6000, markEveryMs: 700 };
 const FALLBACK = {
   pulse: { damage: 10, rate: 6.5 }, mg: { damage: 5, rate: 14 }, scatter: { damage: 40, rate: 1.4 }, rail: { damage: 60, rate: 0.8 }, khukuri: { damage: 50, rate: 1.6 }, rocket: { damage: 130, rate: 1 },
   grenade: { damage: 60, rate: 1 }, flash: { damage: 0, rate: 1 },
@@ -33,6 +35,7 @@ export class Match {
     Object.assign(this, { mode, emit, now, getWeapon, conf: { ...MODES[mode], ...RULES, ...rules } });
     this.players = new Map();
     this.cover = new Field(this); // walls and landmines
+    this.rounds = this.conf.rounds ? new Rounds(this) : null; // shop, ammo and rounds
     this.phase = 'lobby';
     this.nextId = 1;
     this.result = null;
@@ -95,7 +98,7 @@ export class Match {
   /** A health crate. One per interval, and one may be saved up, because players reach crates at uneven times. */
   heal(id, amount) {
     const p = this.players.get(id), now = this.now(), every = this.conf.healEveryMs;
-    if (this.phase !== 'live' || !p?.alive || !(amount > 0) || p.health >= this.conf.health) return false;
+    if (this.rounds || this.phase !== 'live' || !p?.alive || !(amount > 0) || p.health >= this.conf.health) return false;
     if (now < p.healAt - every) return false;
     p.healAt = Math.max(now, p.healAt) + every;
     const gained = Math.min(this.conf.health - p.health, this.conf.healMax, Math.round(amount));
@@ -114,6 +117,22 @@ export class Match {
     return true;
   }
 
+  /**
+   * `by` points out an opponent. Their own team sees it for a few seconds, or until the opponent is out.
+   * `size` and `yaw` say how big and in which direction the opponent looked from the phone that marked them.
+   */
+  mark(by, id, { size, yaw, north } = {}) {
+    const s = this.players.get(by), t = this.players.get(id), now = this.now();
+    if (this.phase !== 'live' || !s?.alive) return 'not_live';
+    if (!t?.alive || !t.online || t === s) return 'no_target';
+    if (this.conf.teams && t.team === s.team) return 'friendly';
+    if (now < (s.markAt ?? 0)) return 'too_fast';
+    s.markAt = now + this.conf.markEveryMs;
+    const from = north === true && Number.isFinite(yaw) && Number.isFinite(size) ? { yaw, size } : null;
+    this.emit({ type: 'marked', id, by, team: s.team, ms: this.conf.markMs, from });
+    return null;
+  }
+
   /** null when the match can start, else why not. */
   blocker() {
     if (this.phase !== 'lobby') return 'match_running';
@@ -130,6 +149,7 @@ export class Match {
     this.nextRush = 0;
     this.phase = 'countdown';
     this.liveAt = this.now() + this.conf.countdownMs;
+    this.rounds?.open();
     return null;
   }
   backToLobby() {
@@ -146,6 +166,8 @@ export class Match {
     if (!Object.hasOwn(FALLBACK, weapon)) return 'bad_weapon';
     // Shots fired just before the shield went up may still be on their way.
     if (s.guard.up && now - s.guard.since > this.conf.raiseGraceMs) return 'shield_up';
+    const dry = this.rounds?.refuse(s.id, weapon);
+    if (dry) return dry;
     const w = { ...FALLBACK[weapon], ...this.getWeapon?.(weapon) };
     const gap = 1000 / (w.rate || FALLBACK[weapon].rate) / (weapon === 'pulse' && aimed ? 0.7 : 1);
     // Shots are paced with a small credit, so network jitter does not eat honest shots.
@@ -158,6 +180,7 @@ export class Match {
       hits++;
     }
     if (!hits) return 'too_fast';
+    if (this.rounds) hits = this.rounds.take(s.id, weapon, hits);
     if (!t || t === s || !t.online) return 'no_target';
     if (this.conf.teams && t.team === s.team) return 'friendly';
     if (!t.alive) return 'target_out';
@@ -177,26 +200,28 @@ export class Match {
     const now = this.now();
     const blocked = t.guard.up ? Math.min(raw, Math.round(t.guard.energy * this.conf.guardDamage)) : 0;
     t.guard.energy = Math.max(0, t.guard.energy - blocked / this.conf.guardDamage);
-    const damage = Math.min(t.health, raw - blocked);
+    const vest = this.rounds?.wear(t.id, raw - blocked) || 0;
+    const damage = Math.min(t.health, raw - blocked - vest);
     t.health -= damage;
     const mark = cleanSpot(spot);
     if (mark && damage > 0) {
       this.stainCount = (this.stainCount || 0) + 1;
       t.stains = [...t.stains, { n: this.stainCount, weapon, u: mark.u, v: mark.v }].slice(-MAX_STAINS);
     }
-    this.emit({ type: 'damaged', id: t.id, by: s.id, weapon, hits, raw, blocked, damage, health: t.health, spot: mark });
+    this.emit({ type: 'damaged', id: t.id, by: s.id, weapon, hits, raw, blocked, vest, damage, health: t.health, spot: mark });
     if (t.health <= 0) {
       Object.assign(t, { alive: false, health: 0, respawnAt: now + this.conf.respawnMs });
       t.outs++;
       s.tags++;
       this.cover.leave(t.id);
-      this.emit({ type: 'eliminated', id: t.id, by: s.id, weapon, respawnMs: this.conf.respawnMs });
-      if (this.scoreOf(s) >= this.conf.scoreLimit) this.finish('score');
+      this.emit({ type: 'eliminated', id: t.id, by: s.id, weapon, respawnMs: this.rounds ? 0 : this.conf.respawnMs });
+      if (this.rounds) this.rounds.tagged(s, t);
+      else if (this.scoreOf(s) >= this.conf.scoreLimit) this.finish('score');
     }
   }
 
   scoreOf(p) { return this.conf.teams ? this.teamScore(p.team) : p.tags; }
-  teamScore(team) { return this.teamOf(team).reduce((n, p) => n + p.tags, 0); }
+  teamScore(team) { return this.rounds ? this.rounds.wins[team] : this.teamOf(team).reduce((n, p) => n + p.tags, 0); }
 
   /** Call a few times a second. Returns true when something changed. */
   tick() {
@@ -206,15 +231,17 @@ export class Match {
       this.leave(p.id);
       changed = true;
     }
+    if (this.rounds?.tick()) changed = true;
     if (this.phase === 'countdown' && now >= this.liveAt) {
       this.phase = 'live';
       this.endsAt = now + this.conf.seconds * 1000;
-      this.emit({ type: 'matchStart' });
+      if (this.rounds) this.rounds.begin();
+      else this.emit({ type: 'matchStart' });
       changed = true;
     }
     if (this.phase !== 'live') return changed;
     if (this.cover.tick()) changed = true;
-    for (const p of this.players.values()) if (!p.alive && now >= p.respawnAt) {
+    for (const p of this.players.values()) if (!this.rounds && !p.alive && now >= p.respawnAt) {
       Object.assign(p, { alive: true, health: this.conf.health, stains: [], shieldUntil: now + this.conf.shieldMs });
       this.emit({ type: 'respawn', id: p.id, shieldMs: this.conf.shieldMs });
       changed = true;
@@ -226,7 +253,7 @@ export class Match {
       this.aloneSince ??= now;
       if (now - this.aloneSince > 15000) { this.finish('opponents_left'); changed = true; }
     } else this.aloneSince = undefined;
-    if (this.phase === 'live' && now >= this.endsAt) { this.finish('time'); changed = true; }
+    if (!this.rounds && this.phase === 'live' && now >= this.endsAt) { this.finish('time'); changed = true; }
     return changed;
   }
 
@@ -249,9 +276,10 @@ export class Match {
       scoreLimit: this.conf.scoreLimit, maxPlayers: this.conf.maxPlayers,
       msLeft: this.phase === 'live' ? left(this.endsAt) : this.phase === 'countdown' ? left(this.liveAt) : 0,
       teams: this.conf.teams ? { sun: this.teamScore('sun'), moon: this.teamScore('moon') } : null,
+      round: this.rounds?.view() ?? null, rules: { loot: !this.rounds },
       players: [...this.players.values()].map((p) => ({
         id: p.id, name: p.name, colour: p.colour, team: p.team, online: p.online, health: p.health, alive: p.alive,
-        tags: p.tags, outs: p.outs, respawnMs: p.alive ? 0 : left(p.respawnAt), shieldMs: left(p.shieldUntil), guardUp: p.guard.up, guardEnergy: p.guard.energy, stains: p.stains, ...this.cover.stateOf(p.id),
+        tags: p.tags, outs: p.outs, respawnMs: p.alive || this.rounds ? 0 : left(p.respawnAt), shieldMs: left(p.shieldUntil), guardUp: p.guard.up, guardEnergy: p.guard.energy, stains: p.stains, ...this.cover.stateOf(p.id), ...this.rounds?.stateOf(p.id),
       })),
     };
   }
