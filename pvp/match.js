@@ -8,11 +8,22 @@ export const MODES = {
 };
 export const RULES = { health: 100, countdownMs: 5000, respawnMs: 5000, shieldMs: 2500, blindMs: 2000, silentMs: 8000, guardDamage: 60, rushEveryMs: 12000, raiseGraceMs: 250, healMax: 35, healEveryMs: 15000 };
 const FALLBACK = {
-  pulse: { damage: 10, rate: 6.5 }, mg: { damage: 5, rate: 14 }, scatter: { damage: 40, rate: 1.4 }, rail: { damage: 60, rate: 0.8 }, rocket: { damage: 130, rate: 1 },
+  pulse: { damage: 10, rate: 6.5 }, mg: { damage: 5, rate: 14 }, scatter: { damage: 40, rate: 1.4 }, rail: { damage: 60, rate: 0.8 }, khukuri: { damage: 50, rate: 1.6 }, rocket: { damage: 130, rate: 1 },
   grenade: { damage: 60, rate: 1 }, flash: { damage: 0, rate: 1 },
 };
 export const weaponIds = Object.keys(FALLBACK);
 const COLOUR_NAMES = Object.keys(COLOURS);
+const MAX_STAINS = 6;
+
+/** Where on the body a hit landed. u: sideways from the middle, v: down from the top, both as shares of body height. */
+function cleanSpot(spot) {
+  const [u, v] = Array.isArray(spot) ? spot.map(Number) : [];
+  if (!Number.isFinite(u) || !Number.isFinite(v)) return null;
+  const s = { u: Math.max(-0.2, Math.min(0.2, u)), v: Math.max(0.03, Math.min(0.97, v)) };
+  // No left or right: the camera cannot tell whether it sees someone's front or back.
+  s.part = s.v < 0.15 ? 'head' : s.v > 0.55 ? 'leg' : Math.abs(s.u) > 0.12 ? 'arm' : s.v < 0.4 ? 'chest' : 'stomach';
+  return s;
+}
 const cleanName = (s) => String(s ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 14) || 'Player';
 
 export class Match {
@@ -45,7 +56,7 @@ export class Match {
   }
 
   fresh() {
-    return { health: this.conf.health, alive: true, tags: 0, outs: 0, respawnAt: 0, shieldUntil: 0, shots: {}, healAt: 0, guard: { up: false, energy: 0, since: 0 } };
+    return { health: this.conf.health, alive: true, tags: 0, outs: 0, respawnAt: 0, shieldUntil: 0, shots: {}, healAt: 0, stains: [], guard: { up: false, energy: 0, since: 0 } };
   }
   wearing(colour) { return [...this.players.values()].find((p) => p.colour === colour); }
   teamOf(t) { return [...this.players.values()].filter((p) => p.team === t); }
@@ -128,7 +139,7 @@ export class Match {
   }
 
   /** A phone says its shot landed on `target`; `count` bundles machine gun rounds. The host decides. Returns why it was refused, or null. */
-  claim(shooterId, { weapon, target, aimed, count = 1, yaw, north } = {}) {
+  claim(shooterId, { weapon, target, aimed, count = 1, yaw, north, spot } = {}) {
     const now = this.now(), s = this.players.get(shooterId), t = this.players.get(target);
     if (this.phase !== 'live') return 'not_live';
     if (!s || !s.alive) return 'shooter_out';
@@ -157,18 +168,23 @@ export class Match {
     }
     const raw = Math.round((Number(w.damage) || 0) * (weapon === 'pulse' && aimed ? 1.5 : 1)) * hits;
     if (this.cover.stops(s.id, t.id, weapon, raw, { yaw, north })) return null;
-    this.harm(s, t, weapon, raw, hits);
+    this.harm(s, t, weapon, raw, hits, spot);
     return null;
   }
 
   /** `raw` damage reaches t from s: hand shield first, then health. */
-  harm(s, t, weapon, raw, hits = 1) {
+  harm(s, t, weapon, raw, hits = 1, spot = null) {
     const now = this.now();
     const blocked = t.guard.up ? Math.min(raw, Math.round(t.guard.energy * this.conf.guardDamage)) : 0;
     t.guard.energy = Math.max(0, t.guard.energy - blocked / this.conf.guardDamage);
     const damage = Math.min(t.health, raw - blocked);
     t.health -= damage;
-    this.emit({ type: 'damaged', id: t.id, by: s.id, weapon, hits, raw, blocked, damage, health: t.health });
+    const mark = cleanSpot(spot);
+    if (mark && damage > 0) {
+      this.stainCount = (this.stainCount || 0) + 1;
+      t.stains = [...t.stains, { n: this.stainCount, weapon, u: mark.u, v: mark.v }].slice(-MAX_STAINS);
+    }
+    this.emit({ type: 'damaged', id: t.id, by: s.id, weapon, hits, raw, blocked, damage, health: t.health, spot: mark });
     if (t.health <= 0) {
       Object.assign(t, { alive: false, health: 0, respawnAt: now + this.conf.respawnMs });
       t.outs++;
@@ -199,7 +215,7 @@ export class Match {
     if (this.phase !== 'live') return changed;
     if (this.cover.tick()) changed = true;
     for (const p of this.players.values()) if (!p.alive && now >= p.respawnAt) {
-      Object.assign(p, { alive: true, health: this.conf.health, shieldUntil: now + this.conf.shieldMs });
+      Object.assign(p, { alive: true, health: this.conf.health, stains: [], shieldUntil: now + this.conf.shieldMs });
       this.emit({ type: 'respawn', id: p.id, shieldMs: this.conf.shieldMs });
       changed = true;
     }
@@ -235,7 +251,7 @@ export class Match {
       teams: this.conf.teams ? { sun: this.teamScore('sun'), moon: this.teamScore('moon') } : null,
       players: [...this.players.values()].map((p) => ({
         id: p.id, name: p.name, colour: p.colour, team: p.team, online: p.online, health: p.health, alive: p.alive,
-        tags: p.tags, outs: p.outs, respawnMs: p.alive ? 0 : left(p.respawnAt), shieldMs: left(p.shieldUntil), guardUp: p.guard.up, guardEnergy: p.guard.energy, ...this.cover.stateOf(p.id),
+        tags: p.tags, outs: p.outs, respawnMs: p.alive ? 0 : left(p.respawnAt), shieldMs: left(p.shieldUntil), guardUp: p.guard.up, guardEnergy: p.guard.energy, stains: p.stains, ...this.cover.stateOf(p.id),
       })),
     };
   }

@@ -9,7 +9,7 @@ Phone-versus-phone laser tag for the Lightwars page. Plain ES modules, no build 
     mountLobby(div, pvp, { onPlay, onClose });      // hides itself while a match runs
     pvp.fire('pulse', { aimed });                   // on FIRE, after the ammo check
 
-Weapon ids, also in `pvp.weaponIds`: `pulse`, `mg`, `scatter`, `rail`, `rocket`, `grenade`, `flash`. The hand shield is read from `window.LWShield`, or pass `getShield: () => ({state, busy, setHands})`.
+Weapon ids, also in `pvp.weaponIds`: `pulse`, `mg`, `scatter`, `rail`, `khukuri`, `rocket`, `grenade`, `flash`. The hand shield is read from `window.LWShield`, or pass `getShield: () => ({state, busy, setHands})`.
 
 Import both only when the player opens PvP: the detector files are about 18 MB. Call `pvp.prepare()` when the lobby opens.
 Camera: ask for `facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }`. Resolution sets the range.
@@ -37,6 +37,13 @@ Host only: `start()`, `rematch()`, `kick(id)`. `pvp.state` has mode, phase (`lob
 
 Every `box` is `{x, y, w, h}` from 0 to 1 of the camera picture itself, before `object-fit: cover` crops it, or null.
 Players in the state carry `guardUp` and `guardEnergy` (0 to 1) for the hand shield. `fire()` is refused while it is up.
+
+`fire('khukuri')` lands at roughly 1.4 to 2.6 m. Outside that it returns reason `too_close` or `too_far` and sends nothing.
+
+`pvp.stains()`, called once per drawn frame, returns the marks to draw: `[{id, n, weapon, x, y, size, alpha}]`. `x` and `y` are
+0 to 1 of the camera picture, `size` is the body's height as a share of the picture's height, and `n` never changes for one
+stain, so use it to pick the splatter shape. Every phone gets the same stains, at most 6 per player, cleared on respawn.
+`damaged` carries `spot: {u, v, part}` or null. `part` is `head`, `chest`, `stomach`, `arm` or `leg`.
 
 ## How a hit is decided
 A person detector looks at the picture around the crosshair. With two players, any person counts as the opponent, so

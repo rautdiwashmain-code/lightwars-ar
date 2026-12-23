@@ -8,14 +8,13 @@
 
 export const COVER = {
   walls: 4, mines: 2,          // per player, per match
-  wallHp: 200, wallMs: 20000,
+  wallHp: 200, wallMs: 30000,
   half: 0.6,                   // radians either side of a wall's middle that it covers: 1.3 m wide, 0.95 m away
   slack: 0.12, compassSlack: 0.35, // extra for shots coming in, because headings are not exact
   near: 0.85,                  // person's height as a share of the picture's short side
   mineDamage: 90, mineArmMs: 2000, mineHalf: 0.7,
   freshMs: 1000, pairMs: 800, gapMs: 700,
 };
-const OVER_THE_TOP = new Set(['grenade', 'flash']);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const near = (a, b, half) => Math.abs(wrap(a - b)) < half;
 const okYaw = (y) => typeof y === 'number' && Number.isFinite(y);
@@ -109,9 +108,9 @@ export class Field {
     return null;
   }
 
-  fall(w, why) {
+  fall(w, why, by = null) {
     this.walls = this.walls.filter((x) => x !== w);
-    this.m.emit({ type: 'wallDown', id: w.owner, n: w.n, why });
+    this.m.emit({ type: 'wallDown', id: w.owner, n: w.n, why, by });
   }
 
   /** The player walked away, was tagged or dropped out. Mines they had not used come back to them. */
@@ -138,15 +137,23 @@ export class Field {
 
   /** Call for a shot that would hit. True when a wall took it instead. */
   stops(s, t, weapon, raw, { yaw, north } = {}) {
-    if (OVER_THE_TOP.has(weapon)) return false;
+    if (weapon === 'flash') return false;
+    if (weapon === 'grenade') { // goes over, but the blast still wears the wall down
+      const w = this.wallFor(s, t, yaw, north)?.wall;
+      if (w) this.wear(w, s, t, raw);
+      return false;
+    }
     const own = okYaw(yaw) && this.walls.find((w) => w.behind.has(s) && near(w.behind.get(s), yaw, COVER.half));
     if (own) { this.m.emit({ type: 'wallHit', id: own.owner, by: s, n: own.n, target: t, own: true, hp: own.hp }); return true; }
     const hit = this.wallFor(s, t, yaw, north);
     if (!hit) return false;
-    hit.wall.hp = Math.max(0, hit.wall.hp - raw);
-    this.m.emit({ type: 'wallHit', id: hit.wall.owner, by: s, n: hit.wall.n, target: t, own: false, hp: hit.wall.hp });
-    if (!hit.wall.hp) this.fall(hit.wall, 'broken');
+    this.wear(hit.wall, s, t, raw);
     return true;
+  }
+  wear(w, s, t, raw) {
+    w.hp = Math.max(0, w.hp - raw);
+    this.m.emit({ type: 'wallHit', id: w.owner, by: s, n: w.n, target: t, own: false, hp: w.hp });
+    if (!w.hp) this.fall(w, 'broken', s);
   }
 
   /** What viewer v should see in front of t: {hp 0..1, off} or null. */

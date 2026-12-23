@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lightwars room tracking test</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--ink:#f4f7ef;--you:#d2ff3c;--foe:#ff4260;--bg:#0b110f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+[hidden]{display:none!important}
+canvas{position:fixed;inset:0;width:100%!important;height:100%!important}
+button{font:600 17px/1.2 system-ui,sans-serif;min-height:52px;border-radius:8px;border:1.5px solid #ffffff66;background:#0b110fcc;color:var(--ink);padding:0 14px}
+button:disabled{opacity:.4}.go{background:var(--you);color:#10160a;border:0;width:100%;min-height:60px}
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));background:var(--bg);overflow-y:auto;z-index:3;touch-action:pan-y}
+h1{font-size:34px;line-height:1.1;margin:0}p,ol{margin:0}ol{padding-left:22px;display:grid;gap:8px}small,small a{color:#a9b5ab}
+#hud{position:fixed;left:16px;right:16px;top:max(14px,env(safe-area-inset-top));z-index:2;text-shadow:0 1px 4px #000}
+#dist{font-size:44px;font-weight:800;line-height:1}#say{margin-top:8px;font-weight:600;min-height:24px}#info{font-size:14px}
+#pad{position:fixed;left:16px;right:16px;bottom:max(18px,env(safe-area-inset-bottom));z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#boom{position:fixed;inset:0;background:var(--foe);opacity:0;pointer-events:none;z-index:1;transition:opacity .6s}
+#dot{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;z-index:2}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas><div id="boom"></div><div id="dot" hidden></div>
+<div id="hud" hidden><div id="dist">0.0 m</div><div id="info"></div><div id="say" role="status"></div></div>
+<div id="pad" hidden><button id="wall">Place wall</button><button id="mine">Place mine</button><button id="zero">Measure from here</button><button id="people">Add player finder</button></div>
+<section id="intro">
+  <h1>Room tracking test</h1>
+  <p>This checks whether your phone can keep a wall and a mine in one spot while you walk.</p>
+  <ol>
+    <li>Tap start, then move the phone slowly forward and back for a few seconds.</li>
+    <li>Place a wall and walk all the way around it. Does it stay put?</li>
+    <li>Tap “Measure from here”, walk 5 big steps, and see if the distance looks right.</li>
+    <li>Place a mine, then walk over it.</li>
+    <li>Tap “Add player finder”, move around, and note the frames per second.</li>
+  </ol>
+  <p id="err" role="alert"></p>
+  <button id="go" class="go" disabled>Loading…</button>
+  <small>Good light and a floor with some pattern help. Room tracking by 8th Wall, © 2026 Niantic Spatial, Inc., used under the <a href="https://github.com/8thwall/engine/blob/main/LICENSE">XR Engine License Agreement</a>, which includes a disclaimer of warranties.</small>
+</section>
+<script src="../cover/lw-cover.js"></script>
+<script type="module">
+import * as three from '../vendor/three.module.min.js';
+const THREE = window.THREE = { ...three }, $ = id => document.getElementById(id), COLORS = { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f };
+const fail = t => { $('err').textContent = t; $('go').hidden = true; };
+const engine = document.createElement('script'); engine.src = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js'; engine.crossOrigin = 'anonymous'; engine.dataset.preloadChunks = 'slam';
+engine.onerror = () => fail('The tracking engine did not load. Check your connection and reload.');
+addEventListener('xrloaded', () => { $('go').disabled = false; $('go').textContent = 'Start'; }); document.head.append(engine);
+
+let scene, camera, video = null, tracking = '', walls = [], mines = [], from = null, frames = 0, stamp = performance.now(), fps = 0, eyes = null, look = 0, looks = 0, seen = false, clock = 0, last = 0;
+const make = window.LWCover.models(THREE, COLORS), at = new THREE.Vector3(), dir = new THREE.Vector3();
+let sayT; const say = t => { $('say').textContent = t; clearTimeout(sayT); sayT = setTimeout(() => $('say').textContent = '', 4000); };
+// A point on the floor this far ahead of the phone
+function ahead(d) { camera.getWorldPosition(at); camera.getWorldDirection(dir); dir.y = 0; if (dir.lengthSq() < 1e-4) dir.set(0, 0, -1); dir.normalize(); return new THREE.Vector3(at.x + dir.x * d, 0, at.z + dir.z * d); }
+
+const game = {
+  name: 'lightwars-roomtest',
+  onStart: () => {
+    ({ scene, camera } = XR8.Threejs.xrScene());
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5a50, 2.1)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 6, 4); scene.add(sun);
+    camera.position.set(0, 1.45, 0); XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
+    $('intro').hidden = true; $('hud').hidden = $('pad').hidden = $('dot').hidden = false; say('Move the phone slowly forward and back');
+  },
+  onCameraStatusChange: ({ status, video: v }) => { if (v) video = v; if (status === 'failed') { $('intro').hidden = false; fail('The camera or motion sensor was not allowed. Reload and tap Allow for both.'); } },
+  onException: e => { console.error(e); $('intro').hidden = false; fail(e?.type === 'permission' ? 'The camera or motion sensor was not allowed. Reload and tap Allow for both.' : 'Room tracking stopped: ' + (e?.message || JSON.stringify(e))); },
+  onUpdate: () => {
+    if (!camera) return; const now = performance.now(), dt = Math.min(.1, (now - last) / 1000 || 0); last = now; clock += dt; frames++;
+    if (now - stamp > 1000) { fps = Math.round(frames * 1000 / (now - stamp)); frames = 0; stamp = now; $('info').textContent = `${fps} frames per second · tracking ${tracking || 'starting'}` + (eyes ? ` · finder ${looks} looks/s, ${seen ? 'sees a person' : 'nobody in sight'}` : ''); looks = 0; }
+    camera.getWorldPosition(at); if (!from) from = at.clone(); $('dist').textContent = Math.hypot(at.x - from.x, at.z - from.z).toFixed(1) + ' m';
+    for (const w of walls) { w.t += dt; w.m.set(1, Math.min(1, w.t / .28), 0); }
+    for (const x of mines) { x.t += dt; x.m.blink(x.t, x.t > 1.5); if (x.t > 1.5 && Math.hypot(at.x - x.p.x, at.z - x.p.z) < .5) { scene.remove(x.m.g); x.gone = true; $('boom').style.transition = 'none'; $('boom').style.opacity = .7; requestAnimationFrame(() => { $('boom').style.transition = ''; $('boom').style.opacity = 0; }); say('Boom. You stepped on the mine'); } } mines = mines.filter(x => !x.gone);
+    if (eyes?.model && now > look) { const t = performance.now(); try { seen = !!eyes.look(); looks++; } catch {} look = performance.now() + Math.max(60, performance.now() - t); }
+  },
+  listeners: [{ event: 'reality.trackingstatus', process: ({ detail }) => { tracking = (detail.status || '').toLowerCase() + (detail.reason && detail.reason !== 'UNSPECIFIED' ? ' (' + detail.reason.toLowerCase().replace(/_/g, ' ') + ')' : ''); } }],
+};
+$('go').onclick = () => {
+  $('go').disabled = true; $('go').textContent = 'Starting…';
+  if (!XR8.XrDevice.isDeviceBrowserCompatible({ allowedDevices: XR8.XrConfig.device().MOBILE })) return fail('This test needs a phone. Open this link in Safari on your iPhone.');
+  XR8.XrController.configure({ scale: 'absolute', disableWorldTracking: false });
+  XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(), XR8.Threejs.pipelineModule(), XR8.XrController.pipelineModule(), game]);
+  XR8.run({ canvas: $('view'), allowedDevices: XR8.XrConfig.device().MOBILE });
+};
+$('wall').onclick = () => { const m = make.wall(true); m.g.position.copy(ahead(1.6)); m.g.rotation.y = Math.atan2(-dir.x, -dir.z); scene.add(m.g); walls.push({ m, t: 0 }); say('Walk around it. Does it stay in one spot?'); };
+$('mine').onclick = () => { const m = make.mine(), p = ahead(2); m.g.position.copy(p); scene.add(m.g); mines.push({ m, p, t: 0 }); say('Now walk over the mine'); };
+$('zero').onclick = () => { from = null; say('Walk in a straight line'); };
+$('people').onclick = async () => { $('people').disabled = true; $('people').textContent = 'Loading…'; try { const { HitDetector } = await import('../pvp/vision.js'); const e = new HitDetector(video); await e.load(); eyes = e; $('people').textContent = 'Finder is on'; } catch (e) { console.error(e); $('people').textContent = 'Finder failed'; } };
+if (location.hash === '#test') window.rt = { get scene() { return scene; }, get camera() { return camera; }, get walls() { return walls; }, get mines() { return mines; } };
+</script>
+</body>
+</html>
