@@ -1,10 +1,10 @@
 // Match rules. Runs only on the host's phone, which referees every hit. No DOM, no network.
-import { COLOURS } from './vision.js?v=36';
-import { Field } from './cover.js?v=36';
-import { EXTRA_MODES, makeTwist } from './modes.js?v=36';
-import { Rounds, ROUNDS } from './rounds.js?v=36';
-import { Meds, MED } from './med.js?v=36';
-import { Loot } from './loot.js?v=36';
+import { COLOURS } from './vision.js?v=37';
+import { Field } from './cover.js?v=37';
+import { EXTRA_MODES, makeTwist } from './modes.js?v=37';
+import { Rounds, ROUNDS } from './rounds.js?v=37';
+import { Meds, MED } from './med.js?v=37';
+import { Loot } from './loot.js?v=37';
 
 export const MODES = {
   ffa: { name: 'Free For All', maxPlayers: 4, teams: false, scoreLimit: 10, seconds: 300 },
@@ -36,8 +36,13 @@ function cleanSpot(spot) {
   s.part = s.v < 0.15 ? 'head' : s.v > 0.55 ? 'leg' : Math.abs(s.u) > 0.12 ? 'arm' : s.v < 0.4 ? 'chest' : 'stomach';
   return s;
 }
+/** What each barrel or trigger part does to damage or fire rate. */
+const PART = [1, 1.04, 1.08, 1.12];
+/** Health is shown out of 500, so a part may add fifths of a point. */
+const HEAL = { untilMs: 120000, waitMs: 1200, perSecond: 11, top: 70 };
+const fifth = (n, up) => up ? Math.round(n * 5) / 5 : Math.round(n);
 /** How a player's fighter looks: a few plain words. The page knows which ones exist and falls back for the rest. */
-const LOOK = ['skin', 'hair', 'hairColor', 'beard', 'shirt', 'gun'];
+const LOOK = ['skin', 'hair', 'hairColor', 'beard', 'shirt', 'gun', 'parts'];
 function cleanLook(look) {
   const out = {};
   for (const k of LOOK) if (typeof look?.[k] === 'string' && /^[a-zA-Z0-9]{1,12}$/.test(look[k])) out[k] = look[k];
@@ -66,6 +71,8 @@ export class Match {
 
   /** Is this extra on? The modes beyond Free For All and Teams are built on the extras and always have them. */
   on(extra) { return !this.extras || !['ffa', 'teams'].includes(this.mode) || !!this.extras[extra]; }
+  /** One life each, as in the original: only when the host's switches say so. */
+  get oneLife() { return !this.on('respawn'); }
   get firstMeds() { return this.on('meds') ? MED.start : 0; }
 
   /** Returns {player} or {error}. `key` is private to one phone and lets it rejoin after a dropout. */
@@ -204,7 +211,7 @@ export class Match {
     if (barred) return barred;
     const dry = this.rounds?.refuse(s.id, weapon);
     if (dry) return dry;
-    const w = { ...FALLBACK[weapon], ...this.getWeapon?.(weapon) };
+    const w = this.boost(s, weapon, { ...FALLBACK[weapon], ...this.getWeapon?.(weapon) });
     const gap = 1000 / (w.rate || FALLBACK[weapon].rate) / (weapon === 'pulse' && aimed ? 0.7 : 1);
     // Shots are paced with a small credit, so network jitter does not eat honest shots.
     // Fast weapons get more, because a late packet holds up more rounds. The long-run rate stays the same.
@@ -217,7 +224,7 @@ export class Match {
     }
     if (!hits) return 'too_fast';
     if (this.rounds) hits = this.rounds.take(s.id, weapon, hits);
-    const raw = Math.round((Number(w.damage) || 0) * (weapon === 'pulse' && aimed ? 1.5 : 1)) * hits;
+    const raw = fifth((Number(w.damage) || 0) * (weapon === 'pulse' && aimed ? 1.5 : 1), w.up) * hits;
     const hit = { s, target, weapon, raw, hits, yaw, north, spot };
     if (!FUSED.includes(weapon) || !(delay > 0)) return this.strike(hit);
     // A thrown bomb is paced and paid for now. Who it hits is settled when it goes off.
@@ -225,6 +232,13 @@ export class Match {
     if (foul) return foul;
     this.thrown.push({ ...hit, at: now + Math.min(MAX_FUSE, delay) });
     return null;
+  }
+
+  /** Barrel and trigger parts of the player's own gun, when the host allows them. `look.parts` is two digits, 0 to 3. */
+  boost(s, weapon, w) {
+    if (this.rounds || this.twist || !this.extras?.upgrades || s.look?.gun !== weapon || !/^[0-3]{2}$/.test(s.look.parts || '')) return w;
+    const [barrel, trigger] = s.look.parts;
+    return { ...w, damage: w.damage * PART[barrel], rate: w.rate * PART[trigger], up: true };
   }
 
   /** Why s may never hit t, or null. */
@@ -268,7 +282,8 @@ export class Match {
     t.guard.energy = Math.max(0, t.guard.energy - blocked / this.conf.guardDamage);
     const vest = this.rounds?.wear(t.id, raw - blocked) || 0;
     const damage = Math.min(t.health, raw - blocked - vest);
-    t.health -= damage;
+    t.hurtAt = now;
+    t.health = Math.round((t.health - damage) * 5) / 5;
     if (mark && damage > 0) {
       this.stainCount = (this.stainCount || 0) + 1;
       t.stains = [...t.stains, { n: this.stainCount, weapon, u: mark.u, v: mark.v }].slice(-MAX_STAINS);
@@ -280,11 +295,34 @@ export class Match {
       s.tags++;
       this.cover.leave(t.id);
       this.meds.stop(t.id);
-      this.emit({ type: 'eliminated', id: t.id, by: s.id, weapon, respawnMs: this.rounds ? 0 : this.conf.respawnMs });
+      this.emit({ type: 'eliminated', id: t.id, by: s.id, weapon, respawnMs: this.rounds || this.oneLife ? 0 : this.conf.respawnMs });
       if (this.rounds) this.rounds.tagged(s, t);
       else if (this.twist) this.twist.tagged(s, t, weapon);
+      else if (this.oneLife) this.lastOne();
       else if (this.scoreOf(s) >= this.conf.scoreLimit) this.finish('score');
     }
+  }
+
+  /** Ends the match when only one player, or one team, is still standing. */
+  lastOne() {
+    const up = [...this.players.values()].filter((p) => p.alive);
+    if (new Set(up.map((p) => (this.conf.teams ? p.team : p.id))).size < 2) this.finish('last');
+  }
+
+  /** For the first two minutes, health comes back by itself after a pause without a hit, but never past 70%. */
+  recover(now) {
+    const dt = Math.min(500, now - (this.healedAt ?? now)) / 1000, spent = this.conf.seconds * 1000 - (this.endsAt - now);
+    this.healedAt = now;
+    if (spent >= HEAL.untilMs) {
+      if (!this.sudden) { this.sudden = true; this.emit({ type: 'suddenDeath' }); return true; }
+      return false;
+    }
+    let changed = false;
+    for (const p of this.players.values()) if (p.alive && p.health < HEAL.top && now - (p.hurtAt || 0) > HEAL.waitMs) {
+      p.health = Math.min(HEAL.top, Math.round((p.health + HEAL.perSecond * dt) * 100) / 100);
+      changed = true;
+    }
+    return changed;
   }
 
   scoreOf(p) { return this.conf.teams ? this.teamScore(p.team) : p.tags; }
@@ -303,6 +341,7 @@ export class Match {
     if (this.phase === 'countdown' && now >= this.liveAt) {
       this.phase = 'live';
       this.endsAt = now + this.conf.seconds * 1000;
+      this.sudden = false; this.healedAt = undefined;
       if (this.rounds) this.rounds.begin();
       else this.emit({ type: 'matchStart' });
       if (this.on('crates')) this.loot?.begin();
@@ -314,7 +353,8 @@ export class Match {
     if (this.cover.tick()) changed = true;
     if (this.meds.tick()) changed = true;
     if (this.on('crates') && this.loot?.tick()) changed = true;
-    for (const p of this.players.values()) if (!this.rounds && !p.alive && now >= p.respawnAt) {
+    if (this.oneLife && this.recover(now)) changed = true;
+    if (!this.oneLife) for (const p of this.players.values()) if (!this.rounds && !p.alive && now >= p.respawnAt) {
       Object.assign(p, { alive: true, health: this.conf.health, meds: Math.max(p.meds, this.firstMeds), stains: [], shieldUntil: now + this.conf.shieldMs });
       this.emit({ type: 'respawn', id: p.id, shieldMs: this.conf.shieldMs });
       changed = true;
@@ -332,8 +372,8 @@ export class Match {
 
   finish(reason) {
     const sides = this.conf.teams
-      ? ['sun', 'moon'].map((t) => ({ id: t, score: this.teamScore(t), here: this.teamOf(t).some((p) => p.online) }))
-      : [...this.players.values()].map((p) => ({ id: p.id, score: this.twist?.score(p) ?? p.tags, here: p.online }));
+      ? ['sun', 'moon'].map((t) => ({ id: t, score: reason === 'last' ? +this.teamOf(t).some((p) => p.alive) : this.teamScore(t), here: this.teamOf(t).some((p) => p.online) }))
+      : [...this.players.values()].map((p) => ({ id: p.id, score: reason === 'last' ? +p.alive : this.twist?.score(p) ?? p.tags, here: p.online }));
     const pool = reason === 'opponents_left' ? sides.filter((s) => s.here) : sides;
     const top = Math.max(...pool.map((s) => s.score));
     this.phase = 'ended';

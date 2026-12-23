@@ -355,7 +355,7 @@
     let shown = '';
     return {
       group, body, u,
-      label(name, hp) { const key = name + '|' + Math.ceil(hp); if (key === shown) return; shown = key; mine ? drawTag(canvas, hp) : drawPlate(canvas, name, hp); plate.needsUpdate = true; },
+      label(name, hp) { const key = name + '|' + Math.ceil(hp * 5); if (key === shown) return; shown = key; mine ? drawTag(canvas, hp) : drawPlate(canvas, name, hp); plate.needsUpdate = true; },
       relabel() { shown = ''; },
       free() { for (const m of meshes) { m.geometry.dispose(); m.material.dispose(); } face.dispose(); plate.dispose(); },
     };
