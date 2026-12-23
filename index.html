@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#0b110f">
+<meta name="theme-color" content="#15213a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600;800&family=Saira:wght@400;600&display=swap">
@@ -131,6 +131,65 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 /* No double-tap or pinch zoom anywhere */
 html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lob button,.lob summary{touch-action:manipulation}
 </style>
+<style>
+/* ---------- the clean look: thin outlines, health down the left, ammo down the right, an empty middle ---------- */
+:root{--bg:#15213a;--panel:#1f3052;--edge:#ffffff2b;--blue:#2c5df0;--sky:#9cbcff;--glass:#0f1522a6;--rb:54px;--bh:120px;--cut:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.big{background:var(--blue);color:#fff;border-radius:0;clip-path:var(--cut);text-transform:uppercase;letter-spacing:.1em;font-size:18px}
+.line{border:1.5px solid var(--edge);border-radius:4px;background:#1f3052cc}
+.screen h1,.screen h2{letter-spacing:.02em}#title{background:linear-gradient(#15213a55,#15213a00 30%,#15213ae6 68%)}#name{background:#15213ab3;border-radius:4px;border-color:var(--edge)}
+#over,#pause{background:#15213ae8}#camhelp{background:var(--bg)}#fs .num{color:#fff}
+.lwx-me h2{color:#fff}.lwx-me i{background:var(--panel)}.lwx-me i::after{background:var(--blue)}
+#stage{transition:filter .35s}body.out #stage{filter:grayscale(1) contrast(1.08) brightness(1.08)}
+/* top row */
+#hud .top{grid-template-columns:1fr auto 1fr;gap:8px}#hud .top .tl{display:flex;align-items:flex-start;gap:9px}#pbtn{width:44px;height:44px;background:var(--glass);border:1.5px solid #ffffffcc}
+#score{font-size:26px;line-height:1.05}#combo{font-size:17px;min-height:0}#clock{position:static;transform:none;font-size:25px;line-height:26px;min-width:0;text-align:left}#hud .tl>div{flex:none;white-space:nowrap}#hud .tl.timed .pts{display:flex;gap:7px;align-items:baseline}#hud .tl.timed #score,#hud .tl.timed #combo{font-size:15px;line-height:17px}
+#wave{font:600 15px/1 Saira,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;background:var(--glass);padding:9px 14px;border-radius:99px;max-width:46vw;overflow:hidden;text-overflow:ellipsis}#wave.hot{background:#fff;color:#131a28;text-shadow:none}
+#radar{width:64px;height:64px;opacity:.9}#bossn{display:none!important}#boss{left:27%!important;right:27%!important;width:auto!important;top:calc(var(--t) + 48px)!important;height:6px}
+#alive{top:calc(var(--t) + 47px)!important;left:0;right:0;max-width:none;justify-content:center;gap:14px;font-size:clamp(11.5px,3.2vw,14px);line-height:1.3}#alive span:last-child:empty{display:none}.lwx-boss #boss{top:calc(var(--t) + 48px)!important}
+/* side bars */
+.gauge{position:absolute;top:calc(var(--t) + 66px);width:62px;font:600 17px/1 Saira,system-ui,sans-serif;font-variant-numeric:tabular-nums}.gauge small{font-size:12px;font-weight:600;opacity:.85}#hpn{left:var(--l)}#amn{right:var(--r);text-align:right}
+#hp,#sh{left:var(--l)!important;right:auto!important;width:var(--bh)!important;max-width:none;top:calc(var(--t) + 88px + var(--bh))!important;height:10px;transform:rotate(-90deg);transform-origin:0 0;border-radius:5px;background:var(--glass);box-shadow:inset 0 0 0 1.5px #ffffffb3}#hp i{background:#fff}
+#sh{left:calc(var(--l) + 14px)!important;height:5px;box-shadow:none}#sh i{background:var(--sky)}
+#mag{position:absolute;right:var(--r);top:calc(var(--t) + 88px);width:12px;height:var(--bh);border-radius:3px;background:var(--glass);box-shadow:inset 0 0 0 1.5px #ffffffb3;overflow:hidden}#mag i{position:absolute;left:0;right:0;bottom:0;height:100%;background:#fff;transform-origin:50% 100%}#mag::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 calc(100%/var(--n) - 1.5px),#131a28 0 calc(100%/var(--n)))}#mag.low i{background:var(--foe)}
+/* round buttons, all alike */
+#hud .side,.kit button:not(#dodge),#camera,#mic,#reload{width:var(--rb)!important;height:var(--rb)!important;border-radius:50%;background:var(--glass);border:2px solid #ffffffd9;display:grid;place-items:center;align-content:center;position:relative;padding:0;overflow:visible}
+#hud .side svg,.kit button svg,#camera svg,#reload svg{width:calc(var(--rb)*.46);height:calc(var(--rb)*.46);margin:0;display:block}#hud .side:disabled{opacity:.35}
+#hud [hidden]{display:none!important}
+#hud .side>span,.kit button:not(#dodge)>span{position:absolute;right:-5px;top:-5px;min-width:21px;height:21px;padding:0 5px;border-radius:11px;background:#fff;color:#131a28;font:600 13px/21px Saira,system-ui,sans-serif;text-shadow:none;text-align:center}
+#shield small{position:absolute;left:50%;top:100%;transform:translate(-50%,-62%);font-size:10px;line-height:1;white-space:nowrap;background:#fff;color:#131a28;text-shadow:none;padding:3px 6px;border-radius:9px}#shield small:empty{display:none}
+#camera{position:absolute;right:calc(var(--r) + 24px);top:calc(var(--t) + 92px)!important}#camera span{display:none}#camera.on{border-color:var(--you)}
+#mic{position:absolute;right:calc(var(--r) + 24px)!important;top:calc(var(--t) + 92px)!important}#talk{right:calc(var(--r) + 24px);top:calc(var(--t) + 156px)}
+#rmed{position:absolute;margin:0!important;left:calc(var(--l) + 26px)!important;top:calc(var(--t) + 92px)!important}#rmed.busy{background:conic-gradient(#3f9f55 var(--p),var(--glass) 0)}
+#map{left:calc(var(--l) + 20px);top:calc(var(--t) + 158px)}
+#fire,#aim{background:#0f152233;border:3px solid #fffffff2;font:600 15px/1 Saira,system-ui,sans-serif!important;letter-spacing:.04em}#fire{width:96px;height:96px}#aim{width:88px;height:88px}#fire.down,#aim.down{background:#ffffff59}#fire.locked{background:var(--glass);font-size:13px!important}
+#reload{position:absolute;right:calc(var(--r) + 21px);bottom:calc(var(--b) + 108px)}#reload.now svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.left{gap:10px}#dodge{border-radius:99px;height:40px;background:var(--glass)}.kit{gap:9px}.kit>div{gap:9px}
+.kit button:not(#dodge){--rb:46px}
+#slots{left:calc(var(--l) + 76px);right:calc(var(--r) + 84px);bottom:calc(var(--b) + 112px);justify-content:center;gap:5px}
+#slots button{flex:0 1 54px;width:auto;height:44px;border-radius:4px;background:var(--glass);border:1.5px solid #ffffff4d}#slots svg{width:84%;height:22px}#slots span{display:none}#slots .on{border:2px solid #fff;color:#fff}
+#buff{bottom:calc(var(--b) + 164px);color:#fff}#ret svg{opacity:.85}#ret{width:72px;height:72px;margin:-36px}
+#msg b{font-size:clamp(44px,13vw,72px)}
+/* who tagged you */
+#tagcard{position:absolute;left:50%;top:34%;width:min(88vw,430px);aspect-ratio:3.25;transform:translate(-50%,-50%) scale(.94);opacity:0;transition:.22s;border:5px solid #1b1f29;overflow:hidden;background:#c4502e;text-align:right;box-shadow:0 10px 40px #0008}#tagcard.on{opacity:1;transform:translate(-50%,-50%)}
+#tagcard>svg{position:absolute;inset:0;width:100%;height:100%}#tagcard div{position:absolute;right:6%;top:14%;left:36%}#tagcard small{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}#tagcard b{display:block;font-size:clamp(28px,9vw,42px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}#tagcard i{position:absolute;right:6%;bottom:9%;font:600 13px/1 Saira,system-ui,sans-serif}
+@media(max-height:700px) and (orientation:portrait){:root{--bh:104px;--rb:50px}#map{left:auto!important;right:calc(var(--r) + 18px)!important;top:calc(var(--t) + 152px)!important}}
+@media(max-height:620px) and (orientation:portrait){:root{--rb:46px;--bh:96px}#hud .side{height:var(--rb)!important}.left{gap:8px}}
+@media(max-width:350px){#fire{width:86px;height:86px}#aim{width:78px;height:78px}.kit button:not(#dodge){--rb:38px}.kit>div{gap:7px!important}#slots{left:calc(var(--l) + 60px);right:calc(var(--r) + 68px);gap:4px}#reload{right:calc(var(--r) + 18px);bottom:calc(var(--b) + 98px)}#amn,#hpn{font-size:15px}}
+@media(orientation:portrait){#msg{top:calc(var(--t) + 176px)!important;padding:0 84px!important}#hint{top:calc(50% + 58px)!important;padding:0 84px!important;line-height:1.25}}
+@media(max-height:620px) and (orientation:portrait){#msg{top:calc(var(--t) + 82px)!important}#msg b{font-size:34px}#hint{top:calc(50% + 46px)!important;font-size:14px}}
+/* sideways */
+@media(max-height:480px){:root{--bh:min(33vh,130px);--rb:50px}
+.pad{left:calc(var(--l) + 30px);right:calc(var(--r) + 30px)}#fire{width:92px;height:92px}#aim{width:84px;height:84px}
+#hpn,#amn{top:calc(var(--t) + 68px)}#hp,#sh{top:calc(var(--t) + 90px + var(--bh))!important}#mag{top:calc(var(--t) + 90px)}
+#mine{position:absolute!important;left:96px;bottom:8px}#mark{position:absolute!important;left:96px;bottom:66px}
+#reload{right:calc(var(--r) + 51px);bottom:calc(var(--b) + 102px)}#slots{left:auto;right:calc(var(--r) + 134px);bottom:calc(var(--b) + 62px);display:flex;gap:5px}#slots button{width:50px;flex:none;height:38px;display:grid}#slots svg{width:42px}
+#rmed{left:calc(var(--l) + 32px)!important;top:calc(var(--t) + 84px)!important;bottom:auto!important}#camera,#mic{right:calc(var(--r) + 34px)!important;top:calc(var(--t) + 86px)!important}#talk{right:calc(var(--r) + 96px);top:calc(var(--t) + 114px)}
+#map{top:var(--t)!important;left:auto;right:calc(var(--r) + 88px);bottom:auto;width:80px;height:90px}#dodge{height:36px}#msg{left:22%;right:22%;top:calc(var(--t) + 60px);text-align:center;padding:0}#msg b{font-size:36px}#hint{top:auto!important;bottom:calc(var(--b) + 156px);padding:0 24%}#buff{top:auto;bottom:calc(var(--b) + 136px)}#tagcard{top:40%;width:min(46vw,400px)}}
+@media(max-height:350px){:root{--rb:44px}#fire{width:84px;height:84px}#aim{width:76px;height:76px}#reload{bottom:calc(var(--b) + 92px)}}
+@media(max-height:350px){#alive{font-size:11px;gap:8px;transform:translateX(-24px)}}
+@media(max-width:350px){#wave{font-size:12px;padding:7px 10px;max-width:34vw}}
+@media(max-height:480px){#boss{left:30%!important;right:34%!important}#lwx-aim{top:auto!important;bottom:calc(var(--b) + 112px)!important}}
+</style>
 </head>
 <body>
 <div id="stage"><video id="cam" playsinline muted autoplay hidden></video>
@@ -140,11 +199,11 @@ html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lo
 <div id="hud" hidden>
   <div id="marks" style="position:absolute;inset:0;pointer-events:none"></div>
   <div class="top">
-    <div><div id="score" class="num">0</div><div id="combo" class="num"></div></div>
-    <div><canvas id="radar" width="184" height="184"></canvas><div id="clock" class="num" hidden></div></div>
-    <div class="right"><div id="wave" class="num">Wave 1</div>
-      <button id="pbtn" aria-label="Pause"><svg width="16" height="18" fill="#fff"><path d="M1 0h5v18H1zM10 0h5v18h-5z"/></svg></button></div>
+    <div class="tl"><button id="pbtn" aria-label="Pause"><svg width="16" height="18" fill="#fff"><path d="M1 0h5v18H1zM10 0h5v18h-5z"/></svg></button><div><div id="clock" class="num" hidden></div><div class="pts"><div id="score" class="num">0</div><div id="combo" class="num"></div></div></div></div>
+    <div id="wave">Wave 1</div>
+    <div class="right"><canvas id="radar" width="184" height="184"></canvas></div>
   </div>
+  <div id="hpn" class="gauge">100</div><div id="amn" class="gauge"><span></span><small></small></div><div id="mag"><i></i></div>
   <div id="alive" hidden><span></span><span></span></div>
   <div class="bar" id="hp"><i></i></div>
   <div class="bar" id="sh"><i></i></div>
@@ -163,8 +222,10 @@ html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lo
   <canvas id="map" data-ctl="Mini-map" width="224" height="252" aria-label="Mini-map" hidden></canvas>
   <div id="slots"></div><div id="buff"></div>
   <button id="rmed" class="side" data-ctl="Med kit" aria-label="Med kit"><svg viewBox="0 0 26 22" fill="currentColor" fill-rule="evenodd"><path d="M9 2h8v3h7v15H2V5h7zM11 4v1h4V4zM11 8v3H8v3h3v3h4v-3h3v-3h-3V8z"/></svg><span></span></button>
+  <button id="reload" data-ctl="Reload" aria-label="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7a9 9 0 1 0 2 6M20 2v6h-6"/></svg></button>
+  <div id="tagcard" aria-live="polite"><svg viewBox="0 0 390 120" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#e2682f"/><stop offset=".7" stop-color="#b43a3c"/><stop offset="1" stop-color="#5c2148"/></linearGradient></defs><path fill="url(#dusk)" d="M0 0h390v120H0z"/><circle cx="300" cy="78" r="26" fill="#ffd28a" opacity=".55"/><path fill="#7b2b4c" d="M0 96l44-34 22 16 40-46 30 34 26-16 48 44 40-30 36 22 38-38 66 46v26H0z"/><path fill="#fff" opacity=".75" d="M106 32l-13 15 9-3 5 6 6-7 9 7zM324 48l-11 11 8-1 5 5 6-5 9 1z"/><path fill="#2a1430" d="M0 112l60-14 70 12 80-16 90 14 90-10v22H0z"/><path d="M0 14Q190 46 390 8" stroke="#2a1430" stroke-width="1.200" fill="none"/><g id="flags"></g><path id="tagart" fill="#171b26" transform="translate(14 44) scale(2.100)"/></svg><div><small>Tagged by</small><b class="num"></b></div><i></i></div>
   <div class="pad">
-    <div class="left"><button id="mark" data-ctl="Mark" class="side" hidden>Mark</button><div class="build"><button id="mine" data-ctl="Mine" class="side" aria-label="Landmine"><svg viewBox="0 0 26 22" fill="currentColor"><path d="M10 4h6v4h-6zM5 9h16l4 7H1zM1 18h24v3H1z"/></svg><span>Mine</span></button></div><button id="shield" data-ctl="Shield" class="side">Shield<small></small></button><button id="aim" data-ctl="Aim" class="round">AIM</button></div>
+    <div class="left"><button id="mark" data-ctl="Mark" class="side" aria-label="Mark an enemy" hidden><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M12 1a8 8 0 0 1 8 8c0 6-8 14-8 14S4 15 4 9a8 8 0 0 1 8-8zm0 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button><div class="build"><button id="mine" data-ctl="Mine" class="side" aria-label="Landmine"><svg viewBox="0 0 26 22" fill="currentColor"><path d="M10 4h6v4h-6zM5 9h16l4 7H1zM1 18h24v3H1z"/></svg><span>Mine</span></button></div><button id="shield" data-ctl="Shield" class="side" aria-label="Shield"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4z"/></svg><small></small></button><button id="aim" data-ctl="Aim" class="round">AIM</button></div>
     <div class="kit">
       <div>
         <button id="rocket" data-ctl="Rocket" aria-label="Rocket"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 1c4 3 5 7 5 11l3 4v4l-5-2H9l-5 2v-4l3-4c0-4 1-8 5-11zM10 19h4l-2 4z"/></svg><span></span></button>
@@ -199,19 +260,19 @@ html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lo
   <button id="again" class="big">Play again</button><button id="camera3" class="line" hidden>Play again with camera</button><button id="home" class="line">Quit to title</button></div></section>
 
 <!-- Optional parts: the game falls back to simple built-in sounds and shapes if a file is missing -->
-<script src="audio/lightwars-audio.js?v=23"></script>
-<script src="audio/lw-mysong.js?v=23"></script>
-<script src="audio/lw-songshare.js?v=23"></script>
-<script src="shield/lw-shield.js?v=23"></script>
-<script src="map/lw-map.js?v=23"></script>
-<script src="voice/lw-voice.js?v=23"></script>
-<script src="controls/lw-controls.js?v=23"></script>
-<script src="cover/lw-cover.js?v=23"></script>
-<script src="visuals/lw-visuals.global.js?v=23"></script>
-<script src="visuals/lw-bombs.js?v=23"></script>
+<script src="audio/lightwars-audio.js?v=24"></script>
+<script src="audio/lw-mysong.js?v=24"></script>
+<script src="audio/lw-songshare.js?v=24"></script>
+<script src="shield/lw-shield.js?v=24"></script>
+<script src="map/lw-map.js?v=24"></script>
+<script src="voice/lw-voice.js?v=24"></script>
+<script src="controls/lw-controls.js?v=24"></script>
+<script src="cover/lw-cover.js?v=24"></script>
+<script src="visuals/lw-visuals.global.js?v=24"></script>
+<script src="visuals/lw-bombs.js?v=24"></script>
 <script type="module">
-import { MED, walkDetector } from './pvp/med.js?v=23';
-import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=23';
+import { MED, walkDetector } from './pvp/med.js?v=24';
+import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=24';
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
   colors: { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f, night: 0x0b110f, power: 0x59d8ff },
@@ -533,7 +594,7 @@ function coverTick(dt) {
   if (S.mode === 'play') for (const p of cover.tripped(S.foes.map(e => e.pos))) blast(p.setY(CONFIG.floor + .3), 3, 120, 'explosion');
   if (S.mode === 'pvp') { const s = pvp?.state, me = s?.players.find(p => p.id === s.me); if (me && me.walls) { if (look.seen) { look.sync(CONFIG.cameraLag); toPhone.copy(look.q).invert(); } cover.show(me, toPhone); } }
   cover.update(dt);
-  set('mn', cover.minesLeft, v => { $('mine').lastChild.textContent = 'Mine ' + v; $('mine').disabled = v < 1; });
+  set('mn', cover.minesLeft, v => { $('mine').lastChild.textContent = v; $('mine').disabled = v < 1; });
 }
 const coverEvents = {
   mine: d => { if (d.mine) { window.LWCover?.stay(); snd.play('square', 220, 140, .1, .25); buzz(25); note('Mine set. Stay close, it guards this side'); } },
@@ -910,20 +971,31 @@ function tell(t, again) { if (S.told[t] && (!again || S.t - S.told[t] < 6)) retu
 const set = (() => { const last = {}; return (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } }; })();
 const rc = $('radar').getContext('2d');
 function hud() {
-  hudCommon(); set('sc', S.score, v => $('score').textContent = v.toLocaleString()); set('co', S.combo, v => $('combo').textContent = v > 1 ? '×' + v : ''); set('wa', Math.max(1, S.wave), v => $('wave').textContent = 'Wave ' + v);
+  hudCommon(); set('sc', S.score, v => $('score').textContent = v.toLocaleString()); set('co', S.combo, v => $('combo').textContent = v > 1 ? '×' + v : ''); pillText(S.bossE ? S.bossName : 'Wave ' + Math.max(1, S.wave));
   hudSolo();
 }
 function hudCommon(dt = .016) {
   drawHit(dt);
   set('hp', clamp(S.hp / CONFIG.player.hp, 0, 1).toFixed(2), v => { const i = $('hp').firstChild; i.style.transform = `scaleX(${v})`; i.style.background = v < .3 ? 'var(--foe)' : ''; });
   for (const k of ['rocket', 'grenade', 'flash']) set(k, S.kit[k], v => { $(k).lastChild.textContent = v; $(k).disabled = v < 1; }); set('kg', guarding(), v => document.querySelector('.kit').classList.toggle('locked', v));
-  hudSlots(); const G = CONFIG.guns[S.gun], am = has(S.gun), low = am && !S.reload && am.mag <= G.mag * .2; set('ht', Math.round(100 * (S.med ? 1 - Math.max(0, S.med.t) * 1000 / MED.ms : !am ? 1 : S.reload > 0 ? 1 - S.reload : am.mag / G.mag)), v => $('heat').setAttribute('stroke-dasharray', Math.max(0, v) + ' 100')); set('hc', S.med ? '#7dff8f' : low ? '#ff4260' : S.reload > 0 ? '#ffffff' : '#d2ff3c', v => $('heat').setAttribute('stroke', v)); set('hw', S.reload > 0 && S.lamp > .3 ? 8 : 4, v => $('heat').setAttribute('stroke-width', v));
+  set('hn', Math.max(0, Math.ceil(S.hp)), v => $('hpn').textContent = v); hudAmmo(); hudSlots(); const G = CONFIG.guns[S.gun], am = has(S.gun), low = am && !S.reload && am.mag <= G.mag * .2; set('ht', Math.round(100 * (S.med ? 1 - Math.max(0, S.med.t) * 1000 / MED.ms : !am ? 1 : S.reload > 0 ? 1 - S.reload : am.mag / G.mag)), v => $('heat').setAttribute('stroke-dasharray', Math.max(0, v) + ' 100')); set('hc', S.med ? '#7dff8f' : low ? '#ff4260' : S.reload > 0 ? '#ffffff' : '#d2ff3c', v => $('heat').setAttribute('stroke', v)); set('hw', S.reload > 0 && S.lamp > .3 ? 8 : 4, v => $('heat').setAttribute('stroke-width', v));
   set('hm', S.hitT > 0, v => $('hitm').setAttribute('opacity', v ? 1 : 0)); set('hu', (S.hurtT || 0).toFixed(2), v => $('hurt').style.opacity = v); set('wh', (S.white || 0).toFixed(2), v => $('white').style.opacity = v);
   const mk = S.med ? 'busy' : S.meds < 1 || S.hp <= 0 || S.hp >= CONFIG.player.hp ? 'off' : S.hp <= 50 ? 'hot' : '';
-  set('md', mk + S.meds, () => { $('rmed').className = 'side ' + mk; $('rmed').lastChild.textContent = S.med ? 'Stop' : 'Med ' + S.meds; }); if (S.med) $('rmed').style.setProperty('--p', 100 - Math.max(0, S.med.t) * 1e5 / MED.ms + '%');
+  set('md', mk + S.meds, () => { $('rmed').className = 'side ' + mk; $('rmed').lastChild.textContent = S.med ? '×' : S.meds; }); if (S.med) $('rmed').style.setProperty('--p', 100 - Math.max(0, S.med.t) * 1e5 / MED.ms + '%');
   set('bf', [S.med && 'Healing ' + Math.max(0, S.med.t).toFixed(1), S.reload > 0 && 'Reloading', S.dbl > 0 && 'Double ' + Math.ceil(S.dbl)].filter(Boolean).join('  '), v => $('buff').textContent = v);
   if (shield) { const z = shield.state; set('se', z.energy.toFixed(2), v => $('sh').firstChild.style.transform = `scaleX(${v})`); set('so', z.up || z.energy < .99, v => $('sh').style.opacity = v ? 1 : 0); }
 }
+function hudAmmo() {
+  const G = CONFIG.guns[S.gun], a = has(S.gun), n = a ? a.mag : 0; set('am', a ? n + '/' + (a.reserve || 0) : '', v => { $('amn').firstChild.textContent = v ? n : ''; $('amn').lastChild.textContent = v ? '/' + (a.reserve || 0) : ''; $('mag').hidden = $('reload').hidden = !v; });
+  if (a) { set('an', Math.min(G.mag, 24), v => $('mag').style.setProperty('--n', v)); set('ag', (S.reload > 0 ? 1 - S.reload : n / G.mag).toFixed(2), v => $('mag').firstChild.style.transform = `scaleY(${v})`); set('al', !S.reload && n <= G.mag * .2, v => $('mag').classList.toggle('low', v)); set('ar', S.reload > 0, v => $('reload').classList.toggle('now', v)); }
+}
+/* The pill at the top shows the wave or your place, and for a moment who went down. */
+let pillT = 0; const pill = t => { pillT = performance.now() + 2200; $('wave').textContent = t; $('wave').classList.add('hot'); set('wa', null, () => {}); };
+const pillText = v => { if (performance.now() < pillT) return; $('wave').classList.remove('hot'); set('wa', v, v => $('wave').textContent = v); };
+/* The room turns black and white and a card says who got you, until you are back. */
+$('flags').innerHTML = Array.from({ length: 26 }, (_, i) => { const x = 6 + i * 15, y = 14 + 28 * (x / 390) * (1 - x / 390) * 2.1 - x / 390 * 6; return `<path d="M${x} ${y.toFixed(1)}l11 0-1 10-9 0z" fill="${['#2f63c9', '#f4f1e6', '#c8322b', '#3b8a4c', '#e9b52f'][i % 5]}"/>`; }).join('');
+function tagCard(name, gun) { const c = $('tagcard'); $('tagart').setAttribute('d', GUN_ART[gun] || GUN_ART.pulse); c.querySelector('b').textContent = name; c.classList.add('on'); }
+function outView(out, back) { set('ou', out, v => { document.body.classList.toggle('out', v); if (!v) $('tagcard').classList.remove('on'); }); set('ob', out ? back : '', v => $('tagcard').lastChild.textContent = v); }
 function hudSolo() {
   const b = S.bossE; set('bo', !!b, v => { $('boss').hidden = $('bossn').hidden = !v; $('bossn').textContent = S.bossName || ''; });
   if (b) { const all = b.nodes.concat(b); set('bh', (all.reduce((s, e) => s + Math.max(0, e.hp), 0) / all.reduce((s, e) => s + e.max, 0)).toFixed(3), v => $('boss').firstChild.style.transform = `scaleX(${v})`); }
@@ -970,13 +1042,13 @@ async function openPvp() {
   const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; }; vis?.loadHuman?.();
   try {
     if (!await openCam(1920, 1080)) { fail('Playing with friends needs the camera.'); return camHelp(openPvp); }
-    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=23'), import('./pvp/lobby.js?v=23'), import('./pvp/shop.js?v=23')]);
-    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=23')).mountMarks($('marks'), pvp, $('cam'));
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=24'), import('./pvp/lobby.js?v=24'), import('./pvp/shop.js?v=24')]);
+    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=24')).mountMarks($('marks'), pvp, $('cam'));
     voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     songs = window.LWSongShare?.create({ pvp, music, ...window.lwSongOptions }) ?? null; // the host's own song, played on friends' phones too
     map = window.LWMap?.create({ pvp, canvas: $('map'), heading: () => look.seen && window.LWCover ? window.LWCover.heading(look.q) : null, zoom: () => scope.hw, note: t => S.mode === 'pvp' && note(t), onChange: on => $('place').textContent = 'Share my location: ' + (on ? 'on' : 'off') }) ?? null; $('place').textContent = 'Share my location: off';
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
-    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=23'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, extra: both(lookPanel(), selfie.el, voice?.panel, map?.panel) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
+    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=24'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, gun: GUN_ART.pulse, extra: both(lookPanel(), selfie.el, voice?.panel, map?.panel) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { b.disabled = false; b.textContent = 'Play with friends'; }
 }
@@ -993,7 +1065,7 @@ function beginMatch() {
   clearField(); Object.assign(S, { mode: 'pvp', t: 0, hp: 100, alive: true, meds: MED.start, med: null, side: 0, slideT: 0, cool: 0, spin: 0, lootN: 0, slash: 0, lootClock: undefined, dbl: 0, lamp: 0, lampT: 0, firing: false, aiming: false, bossE: null, told: {}, count: 0, hurtT: 0, white: 0, combo: 1, wave: 0, queue: [], mixT: 0, fakes: [] }); restock(); resetGuns(); shield?.reset(); shield?.setPlayer({ name: who(pvp?.state?.me) }); shield?.start().then(ok => ok && S.mode === 'pvp' && note('Hold up your left hand for a shield'));
   $('pvp').className = 'lob off'; $('hud').hidden = false; camText(); $('mic').hidden = !voice; $('dodge').hidden = true; $('alive').hidden = false; takeLoadout(); layout?.refresh(); $('radar').hidden = true; $('map').hidden = $('place').hidden = !map; $('mark').hidden = false; $('clock').hidden = false; $('boss').hidden = $('bossn').hidden = true; for (const a of arrows) a.style.opacity = 0; eyeAt.set(0, 0, 0); extras?.begin();
 }
-function endMatch() { if (S.mode !== 'pvp') return; standUp(); photos?.clear(); layout?.close(); drawStains([]); S.mode = 'lobby'; S.firing = S.aiming = false; shield?.stop(); shield?.reset(); clearField(); snd.quiet(); snd.music('menu'); $('hud').hidden = $('pause').hidden = true; $('pvp').className = 'lob'; $('hurt').style.opacity = $('white').style.opacity = 0; sight(false); }
+function endMatch() { if (S.mode !== 'pvp') return; outView(false); standUp(); photos?.clear(); layout?.close(); drawStains([]); S.mode = 'lobby'; S.firing = S.aiming = false; shield?.stop(); shield?.reset(); clearField(); snd.quiet(); snd.music('menu'); $('hud').hidden = $('pause').hidden = true; $('pvp').className = 'lob'; $('hurt').style.opacity = $('white').style.opacity = 0; sight(false); }
 const pvpEvents = {
   marked: d => { snd.fx('aim_on'); buzz(20); if (!d.byMe) note(who(d.by) + ' marked ' + who(d.id)); },
   state: s => { if (S.mode === 'pvp' && s.phase !== 'live' && s.phase !== 'countdown') endMatch(); },
@@ -1008,7 +1080,7 @@ const pvpEvents = {
   looted, supplyDrop: () => { if (extras?.noLoot()) return; snd.fx('pickup', null, null, .5); note('Supply drop coming down. Look for the gold beam'); },
   matchStart: () => { say('Go', 'Find them and shoot'); snd.fx('countdown_go'); },
   damaged: d => { if (d.mine) { if (d.blocked) shield?.absorb(d.raw); if (d.damage) { vis?.fx.hurtSplat?.(markOf(d.weapon)); if (d.weapon === 'rocket' || d.weapon === 'grenade') { vis?.fx.explosion(new V3(rnd(-.5, .5), -.7, -1.7), { size: 1.6, color: C.foe, kind: d.weapon }); snd.boom(null, true, d.weapon === 'rocket' ? 'explosion' : 'grenade_explode'); } S.hurtT = 1; snd.hurt(); markHit(null, who(d.by), d.spot?.part); buzz(90); } } else if (d.byMe) { S.hitT = .16; snd.fx(d.blocked ? 'hit_armor' : 'hit');  vis?.fx.impact(new V3(0, 0, -5), { color: C.you, size: .5 }); buzz(20); } },
-  eliminated: d => { if (d.mine || d.byMe) photos?.tagged(d.id); if (d.mine) { S.streak = 0; say('You are out', who(d.by) + ' got you. Back ' + (pvp?.state?.round ? 'next round' : 'in 5 seconds')); S.firing = S.aiming = false; vis?.fx.goDown?.(gun); buzz([80, 60, 200]); snd.fx('lose'); } else if (d.byMe) { say('Tagged', who(d.id)); if (++S.streak >= CONFIG.premium.tagStreak) unlock(CONFIG.premium.tagStreak + ' tags in a row'); snd.fx('drone_die'); if (!dropFighter(d.id, d.box)) vis?.fx.explosion(new V3(0, 0, -5), { size: 1.4, color: C.foe }); buzz([40, 30, 80]); } },
+  eliminated: d => { if (d.mine || d.byMe) photos?.tagged(d.id); if (d.mine) { S.streak = 0; tagCard(who(d.by), d.weapon); S.firing = S.aiming = false; vis?.fx.goDown?.(gun); buzz([80, 60, 200]); snd.fx('lose'); } else if (d.byMe) { pill('Tagged ' + who(d.id)); if (++S.streak >= CONFIG.premium.tagStreak) unlock(CONFIG.premium.tagStreak + ' tags in a row'); snd.fx('drone_die'); if (!dropFighter(d.id, d.box)) vis?.fx.explosion(new V3(0, 0, -5), { size: 1.4, color: C.foe }); buzz([40, 30, 80]); } },
   respawn: d => { if (d.mine) { vis?.fx.rise?.(); restock(); if (!pvp?.state?.rules || pvp.state.rules.loot !== false) resetGuns(); shield?.setHeld(false); say('Back in', 'Shielded for a moment'); snd.fx('respawn'); } },
   blinded: d => { if (d.mine) { S.white = 2; snd.fx('flash_bang'); } else if (d.byMe) note(who(d.id) + ' is blinded'); },
   shotRefused: d => { const t = { friendly: 'That is your team', shielded: 'They are shielded for a moment' }[d.reason]; if (t) tell(t, true); },
@@ -1088,8 +1160,8 @@ function tickPvp(dt) {
   if ((S.mixT -= dt) <= 0) { S.mixT = .15; snd.mix(); window.LWAudio?.intensity(live ? .7 : .2); }
   const ms = s.msLeft, best = extras?.goal(s, me) || (s.teams ? `Sun ${s.teams.sun}  Moon ${s.teams.moon}` : 'First to ' + s.scoreLimit);
   const rest = Math.max(0, ...s.players.filter(p => p !== me).map(p => p.tags)), lead = me.tags > rest, place = 1 + s.players.filter(p => p.tags > me.tags).length; if (live && lead && !S.led && me.tags >= CONFIG.premium.leadTags) unlock('You lead the match'); S.led = lead;
-  hudCommon(); set('sc', me.dealt ?? me.tags, v => $('score').textContent = v); set('co', best, v => $('combo').textContent = v); set('wa', extras?.role(s, me) || (s.teams ? (me.team === 'sun' ? 'Sun team' : 'Moon team') : lead ? 'Leading' : ['1st', '2nd', '3rd', '4th'][place - 1] || ''), v => $('wave').textContent = v);
-  set('cl', s.phase === 'live' ? Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') : '', v => $('clock').textContent = v);
+  hudCommon(); set('sc', me.dealt ?? me.tags, v => $('score').textContent = v); set('co', best, v => $('combo').textContent = v); pillText(extras?.role(s, me) || (s.teams ? (me.team === 'sun' ? 'Sun team' : 'Moon team') : lead ? 'Leading' : ['1st', '2nd', '3rd', '4th'][place - 1] || '')); outView(live && !me.alive, s.round ? 'Back next round' : 'Back in ' + Math.max(1, Math.ceil((me.respawnMs || 0) / 1000)));
+  set('cl', s.phase === 'live' ? Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') : '', v => { $('clock').textContent = v; document.querySelector('.tl').classList.toggle('timed', !!v); });
 }
 function launchPvp(kind) {
   const s = pvp?.state, me = s?.players.find(p => p.id === s.me); if (s?.phase !== 'live' || !me?.alive) return; if (S.kit[kind] < 1) return snd.no(); S.kit[kind]--; buzz(40); pvp.fire(kind, { aimed: S.aiming });
@@ -1209,7 +1281,7 @@ hold($('rocket'), () => launch('rocket')); for (const k of ['grenade', 'flash'])
 const laserText = () => $('laser').textContent = 'Laser sight: ' + (laser.on ? 'on' : 'off'); laserText(); $('laser').onclick = () => { laser.on = !laser.on; store.set('lw-laser', laser.on ? '1' : '0'); laserText(); };
 const pause = () => { if (S.mode === 'pvp') { S.firing = S.aiming = false; $('center').hidden = true; $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('pause').querySelector('h2').textContent = 'Match still running'; return; } if (S.mode !== 'play') return; $('center').hidden = false; $('pause').querySelector('h2').textContent = 'Paused'; S.mode = 'pause'; shield?.setHeld(false); snd.quiet(); S.firing = S.aiming = false; look.keys = {}; document.exitPointerLock?.(); $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('hud').hidden = true; };
 const resume = () => { if (S.mode === 'pvp') { $('pause').hidden = true; $('cam').play().catch(() => {}); return; } S.mode = 'play'; snd.start(); $('pause').hidden = true; $('hud').hidden = false; reviveCam(); };
-$('pbtn').onclick = pause; $('resume').onclick = resume; $('center').onclick = () => { recenter(); resume(); }; $('quit').onclick = $('home').onclick = toTitle; $('again').onclick = () => { snd.start(); newGame(); };
+$('pbtn').onclick = pause; hold($('reload'), () => startReload(true)); $('resume').onclick = resume; $('center').onclick = () => { recenter(); resume(); }; $('quit').onclick = $('home').onclick = toTitle; $('again').onclick = () => { snd.start(); newGame(); };
 const showMute = () => $('mute').textContent = 'Sound: ' + (snd.on ? 'on' : 'off'); $('mute').onclick = () => { snd.on = !snd.on; store.set('lw-mute', snd.on ? '0' : '1'); snd.start(); showMute(); }; showMute();
 document.addEventListener('visibilitychange', () => document.hidden && pause());
 for (const t of ['contextmenu', 'dblclick', 'gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
@@ -1239,7 +1311,7 @@ addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { S.firing =
 addEventListener('keydown', e => { if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) k === 'rocket' ? launch(k) : pinOut(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') pinOut('grenade'); if (k === '3') pinOut('flash'); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === '2') throwOut('grenade'); if (e.key === '3') throwOut('flash'); if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
-try { extras = (await import('./extras/lw-extras.js?v=23')).create({ THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
+try { extras = (await import('./extras/lw-extras.js?v=24')).create({ THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
 catch (e) { console.warn('Extras not used', e); }
 const music = window.LWMySong?.create({ buttons: [$('song')] });
 toTitle();

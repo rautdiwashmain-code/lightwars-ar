@@ -1,10 +1,10 @@
 // Match rules. Runs only on the host's phone, which referees every hit. No DOM, no network.
-import { COLOURS } from './vision.js?v=23';
-import { Field } from './cover.js?v=23';
-import { EXTRA_MODES, makeTwist } from './modes.js?v=23';
-import { Rounds, ROUNDS } from './rounds.js?v=23';
-import { Meds, MED } from './med.js?v=23';
-import { Loot } from './loot.js?v=23';
+import { COLOURS } from './vision.js?v=24';
+import { Field } from './cover.js?v=24';
+import { EXTRA_MODES, makeTwist } from './modes.js?v=24';
+import { Rounds, ROUNDS } from './rounds.js?v=24';
+import { Meds, MED } from './med.js?v=24';
+import { Loot } from './loot.js?v=24';
 
 export const MODES = {
   ffa: { name: 'Free For All', maxPlayers: 4, teams: false, scoreLimit: 10, seconds: 300 },
@@ -14,11 +14,14 @@ export const MODES = {
 };
 export const RULES = { health: 100, countdownMs: 5000, respawnMs: 5000, shieldMs: 2500, blindMs: 2000, silentMs: 8000, guardDamage: 60, rushEveryMs: 12000, raiseGraceMs: 250, healMax: 35, healEveryMs: 15000, markMs: 6000, markEveryMs: 700 };
 const FALLBACK = {
+  deagle: { damage: 34, rate: 2.2 }, ar15: { damage: 11, rate: 9 }, ak47: { damage: 15, rate: 7 }, scar: { damage: 19, rate: 6 },
   pulse: { damage: 10, rate: 6.5 }, mg: { damage: 5, rate: 14 }, scatter: { damage: 40, rate: 1.4 }, rail: { damage: 60, rate: 0.8 }, khukuri: { damage: 50, rate: 1.6 }, rocket: { damage: 130, rate: 1 },
   grenade: { damage: 60, rate: 1 }, flash: { damage: 0, rate: 1 },
 };
 export const weaponIds = Object.keys(FALLBACK);
 const COLOUR_NAMES = Object.keys(COLOURS);
+/** Guns that keep firing while the button is held. Their rounds arrive in small bundles. */
+export const AUTOMATIC = ['mg', 'ar15', 'ak47', 'scar'];
 const MAX_STAINS = 6;
 const FUSED = ['grenade', 'flash'], MAX_FUSE = 3000; // milliseconds
 
@@ -182,7 +185,7 @@ export class Match {
     for (const p of [...this.players.values()]) if (!p.online) this.players.delete(p.id);
   }
 
-  /** A phone says its shot landed on `target`; `count` bundles machine gun rounds. The host decides. Returns why it was refused, or null. */
+  /** A phone says its shot landed on `target`; `count` bundles rounds of an automatic gun. The host decides. Returns why it was refused, or null. */
   claim(shooterId, { weapon, target, aimed, count = 1, yaw, north, spot, delay } = {}) {
     const now = this.now(), s = this.players.get(shooterId), t = this.players.get(target);
     if (this.phase !== 'live') return 'not_live';
@@ -198,8 +201,8 @@ export class Match {
     const gap = 1000 / (w.rate || FALLBACK[weapon].rate) / (weapon === 'pulse' && aimed ? 0.7 : 1);
     // Shots are paced with a small credit, so network jitter does not eat honest shots.
     // Fast weapons get more, because a late packet holds up more rounds. The long-run rate stays the same.
-    const credit = weapon === 'mg' ? 600 : 250;
-    const asked = weapon === 'mg' && Number.isInteger(count) ? Math.min(8, Math.max(1, count)) : 1;
+    const credit = AUTOMATIC.includes(weapon) ? 600 : 250;
+    const asked = AUTOMATIC.includes(weapon) && Number.isInteger(count) ? Math.min(8, Math.max(1, count)) : 1;
     let hits = 0;
     while (hits < asked && now >= (s.shots[weapon] ?? 0) - credit) {
       s.shots[weapon] = Math.max(now, s.shots[weapon] ?? 0) + gap;
