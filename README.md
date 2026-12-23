@@ -8,6 +8,7 @@ A light-blaster game that puts drones in your room through your phone camera. Am
 - Each gun has a magazine and a fixed reserve. Tap the active slot to reload. Ammo crates add rounds; light does not.
 - **Wall** puts up cover (4 per game) and **Mine** sets a landmine (2 per game). Shots wear a wall down until it shatters.
 - **Customize buttons** on the title and pause screens lets you drag, resize and fade every button, and save three presets.
+- **Mark** in friend battles points out an enemy to your team.
 - A red arc around the sight points to where a hit came from.
 - Rockets, grenades and flash bangs sit between the two buttons.
 - Tap a slot to switch guns: blaster, machine gun, a third slot for a gun you find or earn, and the khukuri, which reaches 3 metres. The laser dot marks where the next shot lands.

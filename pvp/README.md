@@ -28,9 +28,11 @@ Host only: `start()`, `rematch()`, `kick(id)`. `pvp.state` has mode, phase (`lob
 | `matchStart`, `matchEnd` | end: `{reason, winners}`, more than one winner is a draw |
 | `damaged` | `{id, by, weapon, hits, raw, blocked, damage, health, mine, byMe}`. When `mine`, call `LWShield.absorb(raw)` if `blocked` |
 | | On the shooter's phone `damaged` and `hitConfirmed` also carry `box`, where the target was |
+| | `eliminated` carries `box` too, on every phone that had the player in view: the whole body at that moment, which may reach past the picture's edge. Null when out of view |
 | `hitConfirmed` | same data (`hits` is above 1 for bundled `mg` rounds), only for hits this phone made |
 | `healed` | `{id, amount, health, mine}` after `pvp.heal(35)`. One per 15 s, and one can be saved up; refused at full health |
 | `eliminated`, `respawn`, `blinded` | `{id, by, mine, ...}`; `blinded` with `mine` is the 2 s whiteout |
+| `marked` | `{id, by, ms, byMe}`: an opponent was marked. Only the marker's own team hears it |
 | `rush` | `{id, mine}`: player `id` is charging, at most once per 12 s for the room. Play the war cry on it. Seen by the runner's own accelerometer (needs motion permission) or by an opponent's camera |
 | `shotRefused` | `{reason}`: `friendly`, `shield_up`, `target_out`, `shielded`, `too_fast` and so on |
 | `connection`, `error` | `{ok}`, `{code}` |
@@ -44,6 +46,17 @@ Players in the state carry `guardUp` and `guardEnergy` (0 to 1) for the hand shi
 0 to 1 of the camera picture, `size` is the body's height as a share of the picture's height, and `n` never changes for one
 stain, so use it to pick the splatter shape. Every phone gets the same stains, at most 6 per player, cleared on respawn.
 `damaged` carries `spot: {u, v, part}` or null. `part` is `head`, `chest`, `stomach`, `arm` or `leg`.
+
+## Marking enemies
+`mark()` points out the opponent at or near the crosshair and returns `{id, reason}`. The mark lasts 6 s, or until that player is out, and the marker's team sees it.
+`marks.js` draws it all: `const marks = mountMarks(layer, pvp, video)`, `marks.tick()` every drawn frame, `marks.unmount()`. Every opponent this
+camera sees gets a name and a health bar; a marked one gets a second, blinking chevron. An opponent hidden by a cover wall gets nothing.
+Phones know which way they point, not where they stand. So a team mate who cannot see the marked opponent gets their name, and an arrow only
+when both phones know north (`getHeading` with `north: true`) and the opponent looked far off. The arrow is rough: the closer they are, the more it is off.
+To draw it yourself use `markers()`: `[{id, name, health, marked, by, box, alpha, turn}]`.
+Pass `getZoom: () => factor` to `create` when the camera itself is zoomed, so distance estimates stay right.
+
+An opponent named in `CALLS` (pvp.js) gets their own announcer line, played through `LWAudio` on every phone when they are out.
 
 ## How a hit is decided
 A person detector looks at the picture around the crosshair. With two players, any person counts as the opponent, so

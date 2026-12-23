@@ -7,12 +7,16 @@ import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js';
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
 const REACH = { pulse: 0, mg: 0, scatter: 0.03, rail: 0, khukuri: 0, rocket: 0.06, grenade: 0.14, flash: 0.2 };
+// Announcer lines for certain names, played on every phone when that player is out.
+const CALLS = { lucas: 'lucas_dead' };
+const SNAP = 0.2; // a mark jumps to an opponent this close to the crosshair, as a share of the picture's short side
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function create({ video, getWeapon, getShield = () => globalThis.LWShield, getHeading = () => null, network, detector, assetBase = ASSETS, rules } = {}) {
+export function create({ video, getWeapon, getShield = () => globalThis.LWShield, getHeading = () => null, getZoom = () => 1, network, detector, assetBase = ASSETS, rules } = {}) {
   const net = network || peerNetwork({ assetBase });
   const eyes = detector || new HitDetector(video, { assetBase });
   eyes.ownHand = () => getShield()?.state?.box;
+  const zoom = () => { const z = Number(getZoom()); return z > 0 ? z : 1; }; // of the camera itself: people look this much bigger
   const listeners = {};
   let room = null; // {code, isHost, meId, state, match, link...}
   let loading, aimTimer, wake, stopRush;
@@ -40,11 +44,26 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     } else if (msg.t === 'event') {
       const { type, ...data } = msg.event;
       const mine = data.id === r.meId, byMe = data.by === r.meId;
+      if (type === 'marked') {
+        if (!byMe && !(data.team && data.team === me()?.team)) return; // the other side is not told
+        (r.marks ??= new Map()).set(data.id, { by: data.by, from: byMe ? null : data.from, until: performance.now() + data.ms });
+      } else if (type === 'eliminated') {
+        r.marks?.delete(data.id);
+        if (mine) r.marks?.clear();
+        // Where they were in this phone's picture, or null when out of view. The whole body, so it may reach past the edge.
+        const k = r.tracks?.get(data.id);
+        data.box = k && performance.now() - k.at < 900 ? share(k.goal) : byMe ? r.boxes?.get(data.id) ?? null : null;
+        const name = r.state?.players.find((p) => p.id === data.id)?.name.trim().toLowerCase();
+        if (Object.hasOwn(CALLS, name)) globalThis.LWAudio?.play?.(CALLS[name]);
+      }
       // On the shooter's phone, say where the target was in the picture, so effects can land on them.
       if (type === 'damaged' && byMe) data.box = r.boxes?.get(data.id) ?? null;
       emit(type, { ...data, mine, byMe });
       if (type === 'damaged' && byMe) emit('hitConfirmed', data);
-    } else if (msg.t === 'cover') emit('cover', { id: msg.id, wall: msg.wall });
+    } else if (msg.t === 'cover') {
+      (r.behind ??= new Map()).set(msg.id, !!msg.wall);
+      emit('cover', { id: msg.id, wall: msg.wall });
+    }
     else if (msg.t === 'voice') emit('voice', { from: msg.from, data: msg.data });
     else if (msg.t === 'refused') emit('shotRefused', { reason: msg.reason });
   }
@@ -53,6 +72,8 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     clearTimeout(aimTimer);
     stopRush?.();
     stopRush = phase === 'live' ? watchRush(() => { if (room) { room.ranAt = performance.now(); room.send({ t: 'rush' }); } }) : null;
+    room?.marks?.clear();
+    room?.behind?.clear();
     if (phase === 'live') aimLoop();
     if (phase === 'countdown') {
       prepare().catch(() => emit('error', { code: 'no_detector' }));
@@ -96,7 +117,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     const [w, h] = eyes.size();
     // While this player is running too, the gap closes because of them.
     if (at - (room.ranAt ?? -1e9) < 3000) return;
-    if ((room.charge ??= chargeDetector())(id, box.h * h / Math.max(w, h), at)) room.send({ t: 'rush', who: id });
+    if ((room.charge ??= chargeDetector())(id, box.h * h / Math.max(w, h) / zoom(), at)) room.send({ t: 'rush', who: id });
   }
   /** Remember where each recognised player is, for the stains drawn on them. */
   function follow(people = []) {
@@ -109,6 +130,53 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       tracks.set(id, { goal, now: lost ? goal : was.now, at, drawn: lost ? at : was.drawn });
     }
   }
+  /** Move a tracked box towards where the last look found it. Asking twice in one frame does no harm. */
+  function glide(k, t) {
+    const ease = 1 - Math.exp(-(t - k.drawn) / 90);
+    k.drawn = t;
+    k.now = Object.fromEntries(['x', 'y', 'w', 'h'].map((a) => [a, k.now[a] + (k.goal[a] - k.now[a]) * ease]));
+  }
+  /**
+   * Opponents to label this frame: [{id, name, health, marked, by, box, alpha, turn}]. Call once per drawn frame.
+   * box: where they are, in 0..1 of the camera picture, for everyone this camera can see. An opponent behind a wall is left out.
+   * A marked opponent this camera cannot see comes with box null. `turn` is then the rough way to look, in radians, right
+   * positive, or null when it cannot be told: phones know which way they point, not where they stand.
+   */
+  function markers() {
+    const out = [], [w, h] = eyes.size?.() || [], t = performance.now(), my = me();
+    if (!w || room?.state?.phase !== 'live' || !my?.alive) return out;
+    for (const p of room.state.players) {
+      if (p.id === my.id || !p.alive || (p.team && p.team === my.team)) continue;
+      let mark = room.marks?.get(p.id);
+      if (mark && t > mark.until) { room.marks.delete(p.id); mark = null; }
+      const k = room.tracks?.get(p.id), seen = k && t - k.at < 900, base = { id: p.id, name: p.name, health: p.health, marked: !!mark, by: mark?.by ?? null };
+      if (seen) {
+        if (room.behind?.get(p.id)) continue;
+        glide(k, t);
+        out.push({ ...base, box: share(k.now), alpha: Math.min(1, (900 - (t - k.at)) / 400), turn: null });
+      } else if (mark) out.push({ ...base, box: null, alpha: Math.min(1, (mark.until - t) / 600), turn: turnTo(mark.from) });
+    }
+    return out;
+  }
+  /** Only for opponents who looked small, so far off: there, standing a few steps apart changes the direction little. */
+  function turnTo(from) {
+    const mine = facing();
+    if (!from || !mine.north || from.size > 0.6) return null;
+    return Math.atan2(Math.sin(from.yaw - mine.yaw), Math.cos(from.yaw - mine.yaw));
+  }
+  /** Mark the opponent at or near the crosshair for your team. Returns {id, reason}. */
+  function mark() {
+    if (room?.state?.phase !== 'live' || !me()?.alive) return { id: null, reason: 'not_live' };
+    let seen;
+    try { seen = room.aim?.id && performance.now() - room.aim.at < 300 ? room.aim.seen : look(SNAP); } catch { return { id: null, reason: 'no_detector' }; }
+    const foe = room.state.players.find((p) => p.id === seen.id);
+    if (!foe) return { id: null, reason: seen.reason };
+    if (foe.team && foe.team === me().team) return { id: null, reason: 'friendly' };
+    if (room.behind?.get(foe.id)) return { id: null, reason: 'no_person' };
+    const [w, h] = eyes.size();
+    room.send({ t: 'mark', id: foe.id, size: Math.round(seen.box.h / Math.min(w, h) / zoom() * 100) / 100, ...facing() });
+    return { id: foe.id, reason: seen.reason };
+  }
   /**
    * Stains to draw this frame: [{id, n, weapon, x, y, size, alpha}]. x and y are 0..1 of the camera picture; size is the
    * body's height as a share of the picture's height. Call once per drawn frame; it glides between looks.
@@ -119,9 +187,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     for (const [id, k] of room.tracks || []) {
       const age = t - k.at, p = room.state.players.find((q) => q.id === id);
       if (age > 900 || !p) { room.tracks.delete(id); continue; }
-      const ease = 1 - Math.exp(-(t - k.drawn) / 90);
-      k.drawn = t;
-      k.now = Object.fromEntries(['x', 'y', 'w', 'h'].map((a) => [a, k.now[a] + (k.goal[a] - k.now[a]) * ease]));
+      glide(k, t);
       const alpha = Math.min(1, (900 - age) / 400);
       for (const s of p.stains || []) {
         const [x, y] = pointOf(k.now, s);
@@ -155,7 +221,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     if (!box || at - (room.sawAt ?? -1e9) < 250) return;
     room.sawAt = at;
     const [w, h] = eyes.size?.() || [];
-    room.send({ t: 'see', id, size: w ? Math.round(box.h / Math.min(w, h) * 100) / 100 : 0, ...facing() });
+    room.send({ t: 'see', id, size: w ? Math.round(box.h / Math.min(w, h) / zoom() * 100) / 100 : 0, ...facing() });
   }
 
   // ---- host ----
@@ -195,6 +261,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
         const r = match.rounds, reason = !r ? 'not_rounds' : msg.t === 'buy' ? r.buy(id, msg.item) : msg.t === 'sell' ? r.sell(id, msg.item) : msg.t === 'ready' ? r.setReady(id, msg.ready) : r.med(id);
         if (reason) tell(link, { t: 'refused', reason });
       }
+      else if (msg.t === 'mark') { if (!match.mark(id, msg.id, msg)) r.radar?.reveal(msg.id, id, match.conf.markMs); }
       else if (msg.t === 'rush') match.rush(msg.who ?? id, id);
       else if (msg.t === 'see') {
         const mines = match.cover.mines.length;
@@ -210,7 +277,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       } else if (msg.t === 'walked') match.cover.leave(id);
       else if (msg.t === 'team') match.setTeam(id, msg.team);
       else if (msg.t === 'bye') { r.seats.delete(link); match.leave(id); }
-      if (!['ping', 'guard', 'rush', 'shot', 'see', 'spent'].includes(msg.t)) r.sync();
+      if (!['ping', 'guard', 'rush', 'shot', 'see', 'spent', 'mark'].includes(msg.t)) r.sync();
     };
     const hooks = {
       open() {},
@@ -357,7 +424,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
 
   const hostOnly = (f) => (...a) => { if (!room?.isHost) return 'host_only'; const out = f(...a); room.sync(); return out ?? null; };
   const api = {
-    on, stains, prepare, host, join, leave, fire, weaponIds: [...weaponIds],
+    on, stains, markers, mark, prepare, host, join, leave, fire, weaponIds: [...weaponIds],
     heal: (amount = 35) => room?.send({ t: 'heal', amount }),
     // Cover: a wall or mine in the direction this phone points. A refusal comes back as `shotRefused`.
     placeWall: () => room?.send({ t: 'wall', ...facing() }),

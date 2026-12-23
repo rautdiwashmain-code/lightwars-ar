@@ -8,7 +8,7 @@ export const MODES = {
   teams: { name: 'Teams', maxPlayers: 6, perTeam: 3, teams: true, scoreLimit: 20, seconds: 480 },
   rounds: { name: 'Rounds', maxPlayers: 6, perTeam: 3, teams: true, rounds: true, scoreLimit: ROUNDS.firstTo, seconds: 0 },
 };
-export const RULES = { health: 100, countdownMs: 5000, respawnMs: 5000, shieldMs: 2500, blindMs: 2000, silentMs: 8000, guardDamage: 60, rushEveryMs: 12000, raiseGraceMs: 250, healMax: 35, healEveryMs: 15000 };
+export const RULES = { health: 100, countdownMs: 5000, respawnMs: 5000, shieldMs: 2500, blindMs: 2000, silentMs: 8000, guardDamage: 60, rushEveryMs: 12000, raiseGraceMs: 250, healMax: 35, healEveryMs: 15000, markMs: 6000, markEveryMs: 700 };
 const FALLBACK = {
   pulse: { damage: 10, rate: 6.5 }, mg: { damage: 5, rate: 14 }, scatter: { damage: 40, rate: 1.4 }, rail: { damage: 60, rate: 0.8 }, khukuri: { damage: 50, rate: 1.6 }, rocket: { damage: 130, rate: 1 },
   grenade: { damage: 60, rate: 1 }, flash: { damage: 0, rate: 1 },
@@ -115,6 +115,22 @@ export class Match {
     this.nextRush = now + this.conf.rushEveryMs;
     this.emit({ type: 'rush', id });
     return true;
+  }
+
+  /**
+   * `by` points out an opponent. Their own team sees it for a few seconds, or until the opponent is out.
+   * `size` and `yaw` say how big and in which direction the opponent looked from the phone that marked them.
+   */
+  mark(by, id, { size, yaw, north } = {}) {
+    const s = this.players.get(by), t = this.players.get(id), now = this.now();
+    if (this.phase !== 'live' || !s?.alive) return 'not_live';
+    if (!t?.alive || !t.online || t === s) return 'no_target';
+    if (this.conf.teams && t.team === s.team) return 'friendly';
+    if (now < (s.markAt ?? 0)) return 'too_fast';
+    s.markAt = now + this.conf.markEveryMs;
+    const from = north === true && Number.isFinite(yaw) && Number.isFinite(size) ? { yaw, size } : null;
+    this.emit({ type: 'marked', id, by, team: s.team, ms: this.conf.markMs, from });
+    return null;
   }
 
   /** null when the match can start, else why not. */
