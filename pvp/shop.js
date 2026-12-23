@@ -1,7 +1,7 @@
 // Shop and round screen for the Rounds mode. mountRounds(element, pvp) returns an unmount function.
 // Draws over the game while a rounds match runs, and hides itself in the other modes. All player text is set as text, never HTML.
-import { SHOP, AMMO, ROUNDS } from './rounds.js?v=22';
-import { MED } from './med.js?v=22';
+import { SHOP, AMMO, ROUNDS } from './rounds.js?v=23';
+import { MED } from './med.js?v=23';
 
 const SAY = {
   no_coins: 'Not enough coins', guns_full: 'Two guns is the limit. Hand one back first', ammo_full: 'You can’t carry more of that',

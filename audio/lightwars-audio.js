@@ -45,7 +45,7 @@
   /* ------------------------------------------------------------------------------------------
    * Synthesis. Self-contained: this function's source is also what runs inside the worker.
    * ---------------------------------------------------------------------------------------- */
-  function createSynth(classic) {
+  function createSynth(classic, theme) {
     const TAU = Math.PI * 2;
     const SFX_RATE = 44100;
     const MUSIC_RATE = 32000;
@@ -710,7 +710,7 @@
     names.forEach((name) => { for (let v = 0; v < (SFX[name].takes || 1); v++) jobs.push({ kind: 'sfx', name, take: v }); });
     // Only the song in use is rendered. The older per-mode tracks stay available to the soundboard.
     if (classic) ['menu', 'battle', 'boss'].forEach((name) => jobs.push({ kind: 'music', name }));
-    else jobs.splice(FIRST.length + 2, 0, { kind: 'music', name: 'theme' });
+    else if (theme) jobs.splice(FIRST.length + 2, 0, { kind: 'music', name: 'theme' });
 
     function run(job) {
       seed = 7919 * (job.take || 0) + 17;
@@ -730,7 +730,8 @@
    * Player
    * ---------------------------------------------------------------------------------------- */
   const classic = !!root.LW_CLASSIC_MUSIC; // set before this file loads: menu, battle and boss each get their own track
-  const synth = createSynth(classic);
+  const THEME = false; // the built-in song stays out of the game until diwash has heard and approved one
+  const synth = createSynth(classic, THEME);
   const Ctx = root.AudioContext || root.webkitAudioContext;
   const sounds = {};  // name -> AudioBuffer[] (takes)
   const songs = {};   // name -> AudioBuffer[] (layers)
@@ -805,7 +806,7 @@
   const wantedNow = () => {
     if (own || outside) return 'off';
     if (classic) return songWanted;
-    return begun && !(songWanted === 'off' && sessionType === 'play-and-record') ? 'theme' : 'off';
+    return THEME && begun && !(songWanted === 'off' && sessionType === 'play-and-record') ? 'theme' : 'off';
   };
 
   function applySession() {
@@ -837,7 +838,7 @@
     };
     const fallBack = () => { if (worker) { worker.terminate(); worker = null; onMain(); } };
     try {
-      url = URL.createObjectURL(new Blob(['const s=(' + createSynth + ')(' + classic + ');s.jobs.forEach((j,i)=>{const r=s.run(j);postMessage({i,r},r.layers.flat().map(c=>c.buffer))})'], { type: 'text/javascript' }));
+      url = URL.createObjectURL(new Blob(['const s=(' + createSynth + ')(' + classic + ',' + THEME + ');s.jobs.forEach((j,i)=>{const r=s.run(j);postMessage({i,r},r.layers.flat().map(c=>c.buffer))})'], { type: 'text/javascript' }));
       worker = new Worker(url);
       worker.onmessage = (e) => {
         next = e.data.i + 1;

@@ -16,7 +16,7 @@
   'use strict';
   const doc = root.document, KEY = 'lw-music', START = 'lw-song-start', MAX = 80e6;
   const TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg' };
-  const LABEL = { mine: 'my song', game: 'game music', app: 'my music app', friend: 'friend’s song' };
+  const LABEL = { mine: 'my song', game: 'off', app: 'my music app', friend: 'friend’s song' };
   const get = (k) => { try { return root.localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { root.localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
   const clock = (s) => { s = Math.max(0, s || 0); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
@@ -164,7 +164,7 @@
       const ids = ['mine', 'game', 'app'].concat(lent ? 'friend' : []);
       const picks = el('section', {},
         option('mine', song ? 'My song' : busy ? 'Opening your song' : 'My song: choose a file', 'Plays through the whole game, from the part you choose. A song file or a video both work. Friends in a room you host hear it too, straight from this phone.'),
-        option('game', 'Game music', 'The Lightwars song. It plays by itself.'),
+        option('game', 'No music', 'Only the sounds of the fight.'),
         option('app', 'My music app', 'Start a song in Spotify or Apple Music, then come back here. Turn off silent mode to hear the game too.'),
         lent && option('friend', 'Friend’s song', 'Comes from the host’s phone while you are in the room. Nothing is saved here.'));
       [...picks.children].forEach((b, i) => b.setAttribute('aria-pressed', playing() === ids[i]));
