@@ -1,7 +1,7 @@
 // Shop and round screen for the Rounds mode. mountRounds(element, pvp) returns an unmount function.
 // Draws over the game while a rounds match runs, and hides itself in the other modes. All player text is set as text, never HTML.
-import { SHOP, AMMO, ROUNDS } from './rounds.js?v=33';
-import { MED } from './med.js?v=33';
+import { SHOP, AMMO, ROUNDS } from './rounds.js?v=34';
+import { MED } from './med.js?v=34';
 
 const SAY = {
   no_coins: 'Not enough coins', guns_full: 'Two guns is the limit. Hand one back first', ammo_full: 'You can’t carry more of that',
@@ -15,7 +15,7 @@ const ABOUT = {
   med: () => `Heals ${MED.heal} in ${MED.ms / 1000} seconds`, kit: (it) => `Carry up to ${it.max}`,
 };
 const CSS = `
-.lwr{--ink:#e6eae2;--lime:#d2ff3c;--blue:#59d8ff;--bg:#0b110f;--line:#2a322f;--dim:#a9b3ac;color:var(--ink);font:16px/1.35 Saira,system-ui,sans-serif}
+.lwr{--ink:#f1f4fa;--lime:#9cbcff;--blue:#9cbcff;--bg:#1d3152;--line:#ffffff2b;--dim:#c3cde0;color:var(--ink);font:16px/1.35 Saira,system-ui,sans-serif}
 .lwr *{box-sizing:border-box;min-width:0}.lwr [hidden]{display:none!important}.lwr h2,.lwr .n{font:800 34px/1 'Saira Extra Condensed',Impact,sans-serif;margin:0}
 .lwr button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}.lwr button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .lwr .shop{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column;padding:max(14px,var(--sat,env(safe-area-inset-top))) max(16px,var(--sar,env(safe-area-inset-right))) max(14px,var(--sab,env(safe-area-inset-bottom))) max(16px,var(--sal,env(safe-area-inset-left)))}
@@ -25,12 +25,12 @@ const CSS = `
 .lwr h3{font:600 15px/1 Saira,system-ui,sans-serif;color:var(--dim);margin:16px 0 8px}
 .lwr .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
 .lwr .cell{display:flex;flex-direction:column}
-.lwr .item{flex:1;text-align:left;min-height:76px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#141c19;display:flex;flex-direction:column;gap:2px}
+.lwr .item{flex:1;text-align:left;min-height:76px;padding:10px 12px;border-radius:0;border:1px solid var(--line);background:#243f66;display:flex;flex-direction:column;gap:2px}
 .lwr .item b{font-weight:600}.lwr .item small{color:var(--dim);font-size:14px}.lwr .item .p{color:var(--lime);font-weight:600;margin-top:auto}
 .lwr .item.got{border-color:var(--lime)}.lwr .item.no{background:none}.lwr .item.no b,.lwr .item.no .p{color:var(--dim)}
 .lwr .back{min-height:44px;border:0;background:none;color:var(--blue)}
 .lwr .foot{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)}.lwr .msg{min-height:1.35em;margin:0;color:var(--dim)}
-.lwr .go{min-height:54px;border:0;border-radius:10px;background:var(--lime);color:var(--bg);font-weight:700}.lwr .go[aria-pressed=true]{background:#141c19;color:var(--lime);border:1px solid var(--lime)}
+.lwr .go{min-height:54px;border:0;border-radius:0;background:#2c5df0;color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.08em}.lwr .go[aria-pressed=true]{background:#243f66;color:var(--lime);border:1px solid var(--lime)}
 .lwr .end{position:fixed;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;text-align:center;gap:8px;padding:24px;background:#0b110fd9}
 .lwr .end h2{font-size:64px}.lwr .end .n{font-size:44px;color:var(--lime)}.lwr .end p{margin:0}
 .lwr .watch{position:fixed;z-index:4;left:16px;right:16px;top:42%;text-align:center;text-shadow:0 1px 4px #000}.lwr .watch p{margin:6px 0 0}`;

@@ -1,7 +1,7 @@
 // The Rounds mode: two teams, first to 4 rounds, a shop before each round, no way back in until the next one.
 // Runs only on the host's phone, like cover.js. No DOM, no network. All names, prices and amounts are our own.
 
-import { MED } from './med.js?v=33';
+import { MED } from './med.js?v=34';
 
 export const ROUNDS = {
   firstTo: 4, maxRounds: 9,          // rounds nobody wins still count towards maxRounds, so a match always ends
@@ -24,7 +24,7 @@ export const SHOP = {
   mg: { name: 'Machine gun', kind: 'gun', price: 1200 },
   scatter: { name: 'Scatter gun', kind: 'gun', price: 1400 },
   rail: { name: 'Rail gun', kind: 'gun', price: 2000, earned: true },
-  'ammo:pulse': { name: 'Blaster ammo', kind: 'ammo', gun: 'pulse', add: 24, price: 100 },
+  'ammo:pulse': { name: 'Carbine ammo', kind: 'ammo', gun: 'pulse', add: 24, price: 100 },
   'ammo:mg': { name: 'Machine gun ammo', kind: 'ammo', gun: 'mg', add: 40, price: 200 },
   'ammo:scatter': { name: 'Scatter ammo', kind: 'ammo', gun: 'scatter', add: 4, price: 200 },
   'ammo:rail': { name: 'Rail ammo', kind: 'ammo', gun: 'rail', add: 3, price: 400 },

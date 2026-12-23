@@ -261,7 +261,8 @@ body:not(.lwc-edit) #hud.bagged #slots button:not(.lwc-pin){visibility:hidden}
 .lwl .card img{width:100%;height:84px;object-fit:contain;margin:auto 0}.lwl .mygun{display:flex;align-items:center;gap:12px;width:100%;text-align:left}.lwl .mygun img{width:84px;height:40px;object-fit:contain}
 @media(max-height:480px){.lwl .card img{height:64px}}
 #armory .main img{filter:drop-shadow(0 22px 16px #0008)}
-@media(orientation:landscape){.lwl .cards{grid-template-columns:repeat(4,1fr)!important}.lwl .card{min-height:176px!important;position:relative}.lwl .card .host{position:absolute;right:10px;bottom:10px;left:auto;top:auto;background:none;color:#ff9d8a;padding:0}.lwl .card>button{position:absolute;right:0;top:0;min-height:44px;width:auto;padding:0 12px;border:0;background:none;color:#c3cde0;font-size:12px}.lwl .start{min-height:58px!important;font-size:19px!important}.lwl .card{border:1px solid #ffffff24!important;border-bottom:3px solid var(--c)!important;background:linear-gradient(#25426b,#213a60)!important;clip-path:var(--cut);padding:12px!important}.lwl .card:first-child{border-color:#8fb4ff!important;border-top-width:3px!important}.lwl .card .host{background:none!important;color:#ff9d8a!important}.lwl .card b{font-size:15px!important;letter-spacing:.05em;text-transform:uppercase}.lwl .card img{height:92px!important}.lwl>p{max-width:52%;font-size:13px;line-height:1.35;margin:0}.lwl .start{margin-top:-62px}}
+@media(orientation:landscape){.lwl .cards{grid-template-columns:repeat(4,1fr)!important}.lwl .card{min-height:176px!important;position:relative}.lwl .card .host{position:absolute;right:10px;bottom:10px;left:auto;top:auto;background:none;color:#ff9d8a;padding:0}.lwl .card>button{position:absolute;right:0;top:0;min-height:44px;width:auto;padding:0 12px;border:0;background:none;color:#c3cde0;font-size:12px}.lwl .start{min-height:58px!important;font-size:19px!important}.lwl .card{border:1px solid #ffffff24!important;border-bottom:3px solid var(--c)!important;background:linear-gradient(#25426b,#213a60)!important;clip-path:var(--cut);padding:12px!important}.lwl .card:first-child{border-color:#8fb4ff!important;border-top-width:3px!important}.lwl .card .host{background:none!important;color:#ff9d8a!important}.lwl .card b{font-size:15px!important;letter-spacing:.05em;text-transform:uppercase}.lwl .card img{height:92px!important}.lwl>p,.lwl .xsay{max-width:52%;font-size:13px;line-height:1.35;margin:0}.lwl .start{margin-top:-62px}#hud:has(#boss:not([hidden])) #hint{top:calc(var(--t) + 62px)!important}}
+@media(max-height:350px) and (orientation:landscape){.lwl .card{min-height:132px!important}.lwl .card img{height:62px!important}.lwl .start{min-height:48px!important;margin-top:-50px}.lwl{gap:8px!important}}
 </style>
 <script>if (window === top && /play\.html$/.test(location.pathname) && location.hash !== '#test') location.replace('./' + location.search + location.hash);</script>
 </head>
@@ -339,20 +340,20 @@ body:not(.lwc-edit) #hud.bagged #slots button:not(.lwc-pin){visibility:hidden}
   <button id="camtry" class="big">Try again</button><button id="camlink" class="line" hidden>Copy the link</button><button id="camskip" class="line">Play without camera</button></div></section>
 <section id="over" class="screen" hidden><div class="card"><h2>Lights out</h2><div id="fs"><div class="num"></div><span></span></div>
   <div class="stats"><div><b class="num" id="s1"></b><span>Wave reached</span></div><div><b class="num" id="s2"></b><span>Drones down</span></div><div><b class="num" id="s3"></b><span>Accuracy</span></div></div>
-  <button id="again" class="big">Play again</button><button id="camera3" class="line" hidden>Play again with camera</button><button id="home" class="line">Quit to title</button></div></section>
+  <button id="again" class="big">Play again</button><button id="camera3" class="line" hidden>Play again with camera</button><button id="overquit" class="line">Quit to title</button></div></section>
 
 <!-- Optional parts: the game falls back to simple built-in sounds and shapes if a file is missing -->
-<script src="audio/lightwars-audio.js?v=33"></script>
-<script src="shield/lw-shield.js?v=33"></script>
-<script src="map/lw-map.js?v=33"></script>
-<script src="voice/lw-voice.js?v=33"></script>
-<script src="controls/lw-controls.js?v=33"></script>
-<script src="cover/lw-cover.js?v=33"></script>
-<script src="visuals/lw-visuals.global.js?v=33"></script>
-<script src="visuals/lw-bombs.js?v=33"></script>
+<script src="audio/lightwars-audio.js?v=34"></script>
+<script src="shield/lw-shield.js?v=34"></script>
+<script src="map/lw-map.js?v=34"></script>
+<script src="voice/lw-voice.js?v=34"></script>
+<script src="controls/lw-controls.js?v=34"></script>
+<script src="cover/lw-cover.js?v=34"></script>
+<script src="visuals/lw-visuals.global.js?v=34"></script>
+<script src="visuals/lw-bombs.js?v=34"></script>
 <script type="module">
-import { MED, walkDetector } from './pvp/med.js?v=33';
-import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=33';
+import { MED, walkDetector } from './pvp/med.js?v=34';
+import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=34';
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
   colors: { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f, night: 0x0b110f, power: 0x59d8ff },
@@ -373,13 +374,14 @@ const CONFIG = {
   },
   kit: { rocket: 3, grenade: 2, flash: 2 },
   fov: 62, lens: 67, wideLens: 106, cameraLag: .05, floor: -1.45, bossEvery: 4,
+  droneSize: 2.1, // drone models are drawn this much larger; the radius below matches
   // hp, radius (m), points, distance kept (m), seconds between shots, bolt damage
   drones: {
-    scout:  { hp: 20, r: .34, pts: 100, dist: 5,   cd: 3.6, dmg: 7 },
-    gunner: { hp: 40, r: .44, pts: 180, dist: 6,   cd: 3.0, dmg: 10 },
-    bomber: { hp: 20, r: .36, pts: 150, dist: 0,   cd: 99,  dmg: 24 },
-    shield: { hp: 40, r: .46, pts: 250, dist: 5.5, cd: 3.4, dmg: 10 },
-    sniper: { hp: 30, r: .38, pts: 300, dist: 9,   cd: 5.0, dmg: 22 },
+    scout:  { hp: 20, r: .7, pts: 100, dist: 4,   cd: 3.6, dmg: 7 },
+    gunner: { hp: 40, r: .9, pts: 180, dist: 4.8,   cd: 3.0, dmg: 10 },
+    bomber: { hp: 20, r: .66, pts: 150, dist: 0,   cd: 99,  dmg: 24 },
+    shield: { hp: 40, r: .92, pts: 250, dist: 4.6, cd: 3.4, dmg: 10 },
+    sniper: { hp: 30, r: .78, pts: 300, dist: 7.5,   cd: 5.0, dmg: 22 },
     node:   { hp: 60, r: .30, pts: 300 },
     boss:   { hp: 340, r: .95, pts: 2500, dist: 8, cd: 2.6, dmg: 9 },
   },
@@ -532,7 +534,7 @@ const G = {
 };
 const LOOKS = { scout: 'scout', gunner: 'striker', bomber: 'kamikaze', shield: 'tank', sniper: 'sniper', node: 'node' };
 function model(type, bossType = 'warden') {
-  if (vis) { const v = type === 'boss' ? extras?.boss() || vis.boss(bossType) : vis.drone(LOOKS[type]), g = new THREE.Group(); v.object3d.rotation.y = Math.PI; g.add(v.object3d); return { g, v }; }
+  if (vis) { const v = type === 'boss' ? extras?.boss() || vis.boss(bossType) : vis.drone(LOOKS[type]), g = new THREE.Group(); v.object3d.rotation.y = Math.PI; if (type !== 'boss' && type !== 'node') v.object3d.scale.multiplyScalar(CONFIG.droneSize); g.add(v.object3d); return { g, v }; }
   const g = new THREE.Group(), r = CONFIG.drones[type].r;
   const hull = new THREE.MeshStandardMaterial({ color: type === 'boss' || type === 'bomber' || type === 'node' ? C.dark : C.hull, roughness: .42, metalness: .15, flatShading: type !== 'gunner' && type !== 'boss' });
   const dark = new THREE.MeshStandardMaterial({ color: C.dark, roughness: .5, metalness: .3 });
@@ -1187,8 +1189,8 @@ const selfieCam = {
 const xwrap = (k, el) => { if (!el) return null; const d = document.createElement('div'); d.className = 'x-' + k; d.append(el); return d; };
 /* In the room: your gun, and which extras the host has switched on. */
 function roomPanel() {
-  const d = document.createElement('div'), g = document.createElement('button'), set = document.createElement('button'), p = document.createElement('p'); d.style.cssText = 'display:grid;gap:10px'; g.className = 'mygun'; set.textContent = 'Settings'; set.className = 'roomset'; set.onclick = openSetup; g.onclick = openArmory;
-  d.draw = () => { const key = JSON.stringify([myGun, pvp?.state?.isHost, pvp?.state?.rules?.extras]); if (key === d.key) return; d.key = key; setTimeout(() => { applied = ''; showExtras(); }); g.replaceChildren(gunPic(myGun), 'Your gun: ' + CONFIG.guns[myGun].name); const s = pvp?.state, on = Object.keys(EXTRAS).filter(k => k !== 'laser' && ex(k)).map(k => EXTRAS[k][0]); set.hidden = !s?.isHost; p.textContent = (s?.isHost ? 'Extras on in this room: ' : 'Extras the host has on: ') + (on.join(', ') || 'none') + '.'; };
+  const d = document.createElement('div'), g = document.createElement('button'), set = document.createElement('button'), p = document.createElement('p'); d.style.cssText = 'display:grid;gap:10px'; g.className = 'mygun'; set.textContent = 'Settings'; set.className = 'roomset'; p.className = 'xsay'; set.onclick = openSetup; g.onclick = openArmory;
+  d.draw = () => { const key = JSON.stringify([myGun, pvp?.state?.isHost, pvp?.state?.rules?.extras]); if (key === d.key) return; d.key = key; setTimeout(() => { applied = ''; showExtras(); }); g.replaceChildren(gunPic(myGun), 'Your gun: ' + CONFIG.guns[myGun].name); const s = pvp?.state, on = Object.keys(EXTRAS).filter(k => k !== 'laser' && ex(k)).map(k => EXTRAS[k][0]); set.hidden = !s?.isHost; p.textContent = (s?.isHost ? 'Extras on in this room: ' : 'Extras the host has on: ') + (on.length > 4 ? on.slice(0, 3).join(', ') + ' and ' + (on.length - 3) + ' more' : on.join(', ') || 'none') + '.'; };
   roomPanel.now = d; const row = document.createElement('div'); row.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:10px'; row.append(g, set); d.append(row, p); d.draw(); return d;
 }
 const both = (...parts) => { const d = document.createElement('div'); d.style.cssText = 'display:grid;gap:16px'; d.append(...parts.filter(Boolean)); return d; };
@@ -1199,12 +1201,12 @@ async function openPvp(first) {
   const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; }; vis?.loadHuman?.();
   try {
     if (!await openCam(1920, 1080)) { fail('Playing with friends needs the camera.'); return camHelp(() => openPvp(first)); }
-    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=33'), import('./pvp/lobby.js?v=33'), import('./pvp/shop.js?v=33')]);
-    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=33')).mountMarks($('marks'), pvp, $('cam'));
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=34'), import('./pvp/lobby.js?v=34'), import('./pvp/shop.js?v=34')]);
+    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=34')).mountMarks($('marks'), pvp, $('cam'));
     voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     map = window.LWMap?.create({ pvp, canvas: $('map'), heading: () => look.seen && window.LWCover ? window.LWCover.heading(look.q) : null, zoom: () => scope.hw, note: t => S.mode === 'pvp' && note(t), onChange: on => $('place').textContent = 'Share my location: ' + (on ? 'on' : 'off') }) ?? null; $('place').textContent = 'Share my location: off';
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
-    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=33'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, gun: p => gunPic(p.look?.gun), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
+    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=34'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, gun: p => gunPic(p.look?.gun), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { home.forEach(b => b.disabled = false); if ($('tell').textContent === 'Opening the camera') $('tell').textContent = said; }
 }
@@ -1492,7 +1494,7 @@ hold($('rocket'), () => launch('rocket')); for (const k of ['grenade', 'flash'])
 
 const pause = () => { if (S.mode === 'pvp') { S.firing = S.aiming = false; $('center').hidden = true; $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('pause').querySelector('h2').textContent = 'Match still running'; return; } if (S.mode !== 'play') return; $('center').hidden = false; $('pause').querySelector('h2').textContent = 'Paused'; S.mode = 'pause'; shield?.setHeld(false); snd.quiet(); S.firing = S.aiming = false; look.keys = {}; document.exitPointerLock?.(); $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('hud').hidden = true; };
 const resume = () => { if (S.mode === 'pvp') { $('pause').hidden = true; $('cam').play().catch(() => {}); return; } S.mode = 'play'; snd.start(); $('pause').hidden = true; $('hud').hidden = false; reviveCam(); };
-$('pbtn').onclick = pause; hold($('reload'), () => startReload(true)); hold($('bag'), () => $('bag').setAttribute('aria-pressed', String($('hud').classList.toggle('bagged')))); $('resume').onclick = resume; $('center').onclick = () => { recenter(); resume(); }; $('quit').onclick = $('home').onclick = toTitle; $('again').onclick = () => { snd.start(); newGame(); };
+$('pbtn').onclick = pause; hold($('reload'), () => startReload(true)); hold($('bag'), () => $('bag').setAttribute('aria-pressed', String($('hud').classList.toggle('bagged')))); $('resume').onclick = resume; $('center').onclick = () => { recenter(); resume(); }; $('quit').onclick = $('overquit').onclick = toTitle; $('again').onclick = () => { snd.start(); newGame(); };
 const showMute = () => $('mute').textContent = 'Sound: ' + (snd.on ? 'on' : 'off'); $('mute').onclick = () => { snd.on = !snd.on; store.set('lw-mute', snd.on ? '0' : '1'); snd.start(); showMute(); }; showMute();
 document.addEventListener('visibilitychange', () => document.hidden && pause());
 for (const t of ['contextmenu', 'dblclick', 'gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
@@ -1522,7 +1524,7 @@ addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { S.firing =
 addEventListener('keydown', e => { if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) k === 'rocket' ? launch(k) : pinOut(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') ex('shield') && shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') pinOut('grenade'); if (k === '3') pinOut('flash'); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === '2') throwOut('grenade'); if (e.key === '3') throwOut('flash'); if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
-try { extras = (await import('./extras/lw-extras.js?v=33')).create({ ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
+try { extras = (await import('./extras/lw-extras.js?v=34')).create({ ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
 catch (e) { console.warn('Extras not used', e); }
 toTitle();
 applied = ''; showExtras(); shell?.changed(); if (location.hash === '#test') window.lw = { ex, own, setBackdrop, flip, openArmory, openSetup, gunPic, bombs, get extras() { return extras }, dropSupplies, wide, camOn, camOff, pace, keepPace, renderer, drawStains, cover, useMine, useMed, startReload, setLoadout, addAmmo, left, scope, steady, markHit, bearing, hurt, unlock, LOOT, placeLoot, take, look2: look, get gun() { return gun }, get stream() { return stream }, set stream(v) { stream = v }, view, fitView, laser, room, roomLight, swapGun, useGun, pickSlot, slots, lootGun, firstHit, barrel, get pvp() { return pvp }, shield, S, lampLevel, readLamp, step, look, camera, CONFIG, spawn, spawnBoss, nextWave, newGame, launch, dodge, drop, kill, scene, fx, render: () => renderer.render(scene, camera) }; else renderer.setAnimationLoop(frame);
