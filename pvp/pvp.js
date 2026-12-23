@@ -1,9 +1,9 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js';
-import { Match, MODES, weaponIds } from './match.js';
-import { Radar, RADAR } from './radar.js';
-import { watchRush, chargeDetector } from './rush.js';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=13';
+import { Match, MODES, weaponIds } from './match.js?v=13';
+import { Radar, RADAR } from './radar.js?v=13';
+import { watchRush, chargeDetector } from './rush.js?v=13';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=13';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
@@ -255,6 +255,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
         for (const [other, seat] of r.seats) if (seat === msg.to && seat !== id) tell(other, { t: 'voice', from: id, data: msg.data });
         return;
       }
+      if (['shot', 'wall', 'mine'].includes(msg.t)) match.meds.stop(id); // busy hands end the healing
       if (msg.t === 'shot') {
         const reason = match.claim(id, msg);
         if (reason) tell(link, { t: 'refused', reason });
@@ -262,9 +263,15 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       } else if (msg.t === 'colour') match.setColour(id, msg.colour);
       else if (msg.t === 'guard') match.setGuard(id, msg.up, msg.energy);
       else if (msg.t === 'heal') match.heal(id, msg.amount);
+      else if (msg.t === 'medstop') match.meds.stop(id);
+      else if (msg.t === 'medtake') match.meds.take(id);
+      else if (msg.t === 'med') {
+        const reason = match.meds.start(id);
+        if (reason) tell(link, { t: 'refused', reason });
+      }
       else if (msg.t === 'spent') match.rounds?.report(id, msg.n, msg.shots);
-      else if (['buy', 'sell', 'ready', 'med'].includes(msg.t)) {
-        const r = match.rounds, reason = !r ? 'not_rounds' : msg.t === 'buy' ? r.buy(id, msg.item) : msg.t === 'sell' ? r.sell(id, msg.item) : msg.t === 'ready' ? r.setReady(id, msg.ready) : r.med(id);
+      else if (['buy', 'sell', 'ready'].includes(msg.t)) {
+        const r = match.rounds, reason = !r ? 'not_rounds' : msg.t === 'buy' ? r.buy(id, msg.item) : msg.t === 'sell' ? r.sell(id, msg.item) : r.setReady(id, msg.ready);
         if (reason) tell(link, { t: 'refused', reason });
       }
       else if (msg.t === 'mark') { if (!match.mark(id, msg.id, msg)) r.radar?.reveal(msg.id, id, match.conf.markMs); }
@@ -421,6 +428,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     const left = ammoLeft(weapon);
     if (left === 0) return { id: null, reason: 'no_ammo' };
     if (left !== null) spend(weapon);
+    if (me().healMs) room.send({ t: 'medstop' }); // a miss never reaches the host by itself
     const now = performance.now(); // a shot, hit or miss, gives this player's place away on the mini-map
     if (weapon !== 'khukuri' && now - (room.loudAt ?? -1e9) > RADAR.loudEveryMs) { room.loudAt = now; room.send({ t: 'loud' }); }
     let seen;
@@ -438,17 +446,20 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     on, stains, markers, mark, prepare, host, join, leave, fire, weaponIds: [...weaponIds],
     heal: (amount = 35) => room?.send({ t: 'heal', amount }),
     // Cover: a wall or mine in the direction this phone points. A refusal comes back as `shotRefused`.
-    placeWall: () => room?.send({ t: 'wall', ...facing() }),
+    placeWall: (away) => room?.send({ t: 'wall', ...facing(), away }),
     joinWall: (id) => room?.send({ t: 'join', id, ...facing() }),
     dropWall: () => room?.send({ t: 'drop', ...facing() }),
     layMine: () => room?.send({ t: 'mine', ...facing() }),
     walkedAway: () => room?.send({ t: 'walked' }),
+    // Med kits, in every mode. medStart, medStop and healed come back as events.
+    useMed: () => room?.send({ t: 'med' }),
+    stopMed: () => room?.send({ t: 'medstop' }),
+    takeMed: () => room?.send({ t: 'medtake' }),
     // Rounds mode. Refusals come back as `shotRefused`.
     ammoLeft,
     buy: (item) => room?.send({ t: 'buy', item }),
     sell: (item) => room?.send({ t: 'sell', item }),
     ready: (ready = true) => room?.send({ t: 'ready', ready }),
-    useMed: () => room?.send({ t: 'med' }),
     voice: (to, data) => room?.send({ t: 'voice', to, data }),
     // Mini-map: this phone's position, or null to stop sharing it. The `map` event brings the dots this player may see.
     video,

@@ -1,7 +1,8 @@
 // Match rules. Runs only on the host's phone, which referees every hit. No DOM, no network.
-import { COLOURS } from './vision.js';
-import { Field } from './cover.js';
-import { Rounds, ROUNDS } from './rounds.js';
+import { COLOURS } from './vision.js?v=13';
+import { Field } from './cover.js?v=13';
+import { Rounds, ROUNDS } from './rounds.js?v=13';
+import { Meds, MED } from './med.js?v=13';
 
 export const MODES = {
   ffa: { name: 'Free For All', maxPlayers: 4, teams: false, scoreLimit: 10, seconds: 300 },
@@ -35,6 +36,7 @@ export class Match {
     Object.assign(this, { mode, emit, now, getWeapon, conf: { ...MODES[mode], ...RULES, ...rules } });
     this.players = new Map();
     this.cover = new Field(this); // walls and landmines
+    this.meds = new Meds(this);
     this.rounds = this.conf.rounds ? new Rounds(this) : null; // shop, ammo and rounds
     this.phase = 'lobby';
     this.nextId = 1;
@@ -59,7 +61,7 @@ export class Match {
   }
 
   fresh() {
-    return { health: this.conf.health, alive: true, tags: 0, outs: 0, respawnAt: 0, shieldUntil: 0, shots: {}, healAt: 0, stains: [], guard: { up: false, energy: 0, since: 0 } };
+    return { health: this.conf.health, alive: true, tags: 0, outs: 0, respawnAt: 0, shieldUntil: 0, shots: {}, healAt: 0, healEnd: 0, meds: MED.start, stains: [], guard: { up: false, energy: 0, since: 0 } };
   }
   wearing(colour) { return [...this.players.values()].find((p) => p.colour === colour); }
   teamOf(t) { return [...this.players.values()].filter((p) => p.team === t); }
@@ -68,7 +70,7 @@ export class Match {
   leave(id) {
     const p = this.players.get(id);
     if (!p) return;
-    if (this.phase === 'live' || this.phase === 'countdown') { p.online = false; this.cover.leave(id); } // keep the seat for a rejoin
+    if (this.phase === 'live' || this.phase === 'countdown') { p.online = false; this.cover.leave(id); this.meds.stop(id); } // keep the seat for a rejoin
     else this.players.delete(id);
   }
   remove(id) { this.players.delete(id); }
@@ -214,6 +216,7 @@ export class Match {
       t.outs++;
       s.tags++;
       this.cover.leave(t.id);
+      this.meds.stop(t.id);
       this.emit({ type: 'eliminated', id: t.id, by: s.id, weapon, respawnMs: this.rounds ? 0 : this.conf.respawnMs });
       if (this.rounds) this.rounds.tagged(s, t);
       else if (this.scoreOf(s) >= this.conf.scoreLimit) this.finish('score');
@@ -241,8 +244,9 @@ export class Match {
     }
     if (this.phase !== 'live') return changed;
     if (this.cover.tick()) changed = true;
+    if (this.meds.tick()) changed = true;
     for (const p of this.players.values()) if (!this.rounds && !p.alive && now >= p.respawnAt) {
-      Object.assign(p, { alive: true, health: this.conf.health, stains: [], shieldUntil: now + this.conf.shieldMs });
+      Object.assign(p, { alive: true, health: this.conf.health, meds: Math.max(p.meds, MED.start), stains: [], shieldUntil: now + this.conf.shieldMs });
       this.emit({ type: 'respawn', id: p.id, shieldMs: this.conf.shieldMs });
       changed = true;
     }
@@ -279,7 +283,7 @@ export class Match {
       round: this.rounds?.view() ?? null, rules: { loot: !this.rounds },
       players: [...this.players.values()].map((p) => ({
         id: p.id, name: p.name, colour: p.colour, team: p.team, online: p.online, health: p.health, alive: p.alive,
-        tags: p.tags, outs: p.outs, respawnMs: p.alive || this.rounds ? 0 : left(p.respawnAt), shieldMs: left(p.shieldUntil), guardUp: p.guard.up, guardEnergy: p.guard.energy, stains: p.stains, ...this.cover.stateOf(p.id), ...this.rounds?.stateOf(p.id),
+        tags: p.tags, outs: p.outs, respawnMs: p.alive || this.rounds ? 0 : left(p.respawnAt), shieldMs: left(p.shieldUntil), guardUp: p.guard.up, guardEnergy: p.guard.energy, stains: p.stains, ...this.cover.stateOf(p.id), ...this.meds.stateOf(p), ...this.rounds?.stateOf(p.id),
       })),
     };
   }

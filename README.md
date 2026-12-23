@@ -6,7 +6,9 @@ A light-blaster game that puts drones in your room through your phone camera. Am
 
 - Turn your phone to look and aim. Hold **FIRE**, hold **AIM** to zoom, and slide up on it for more: 3x on the blaster, 2x on the machine gun, 8x on the rail gun.
 - Each gun has a magazine and a fixed reserve. Tap the active slot to reload. Ammo crates add rounds; light does not.
-- **Wall** puts up cover (4 per game) and **Mine** sets a landmine (2 per game). Shots wear a wall down until it shatters.
+- **Med kit** heals 75 over 4 seconds while you stand still. You start with one and carry up to three; crates hold more.
+- **Wall** puts up cover (4 per game): tap for a wall right in front, or hold, point at the floor and let go. Hold it at your own wall to take it down. Enemy shots wear a wall down until it shatters.
+- **Mine** sets a landmine (2 per game).
 - **Customize buttons** on the title and pause screens lets you drag, resize and fade every button, and save three presets.
 - **Camera** turns the real camera on or off in Solo, in the game and on the pause screen, where phones that offer it also get the wide lens. If the camera is blocked or lost, the game says why and has **Try again**.
 - **Mini-map** in friend battles shows who the camera has seen, and friends who chose to share their location. Sharing is off until you turn it on in that room.
@@ -23,7 +25,7 @@ A light-blaster game that puts drones in your room through your phone camera. Am
 - **Mic** lets friends in a room talk, phone to phone. It is off until you tap it, and in team matches only your team hears you.
 - Hold your left hand up in front of the camera to raise a shield. It blocks shots until its energy runs out.
 - Clear some space first, and never point the camera at the sun.
-- No camera? It plays in a 3D arena: drag to look. On a computer, use the mouse, Space, Shift, 1, 2, 3, E to switch guns, Q for the shield, 4 for a wall, 5 for a mine, A and D.
+- No camera? It plays in a 3D arena: drag to look. On a computer, use the mouse, Space, Shift, 1, 2, 3, E to switch guns, Q for the shield, 4 for a wall, 5 for a mine, 6 for a med kit, A and D.
 
 The camera picture stays on the phone. Nothing is recorded or uploaded. Friend battles connect the phones to each other through the public PeerJS server, and only game messages are sent, plus your voice or location if you turn those on.
 

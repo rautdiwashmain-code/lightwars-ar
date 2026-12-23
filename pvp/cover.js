@@ -9,7 +9,9 @@
 export const COVER = {
   walls: 4, mines: 2,          // per player, per match
   wallHp: 200, wallMs: 30000,
-  half: 0.6,                   // radians either side of a wall's middle that it covers: 1.3 m wide, 0.95 m away
+  width: 1.3, away: 1.2, nearest: 1, farthest: 4, // metres. How far off it stands is up to the player
+  riseMs: 350,                 // chest high after this long; until then shots pass
+  standing: 3,                 // per player at one time. One more and the oldest comes down
   slack: 0.12, compassSlack: 0.35, // extra for shots coming in, because headings are not exact
   near: 0.85,                  // person's height as a share of the picture's short side
   mineDamage: 90, mineArmMs: 2000, mineHalf: 0.7,
@@ -18,6 +20,9 @@ export const COVER = {
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const near = (a, b, half) => Math.abs(wrap(a - b)) < half;
 const okYaw = (y) => typeof y === 'number' && Number.isFinite(y);
+
+/** Radians either side of a wall's middle that it covers. */
+const half = (w) => Math.atan(COVER.width / 2 / w.away);
 
 export class Field {
   /** m is the Match. It provides players, conf, phase, now(), emit() and harm(). */
@@ -69,16 +74,20 @@ export class Field {
 
   // ---- walls ----
 
-  place(id, { yaw, north } = {}) {
+  place(id, { yaw, north, away } = {}) {
     const why = this.ready(id);
     if (why) return why;
     if (!okYaw(yaw)) return 'no_heading';
     const k = this.left(id), now = this.m.now();
     if (k.walls < 1) return 'no_walls';
     if (now - k.at < COVER.gapMs) return 'too_fast';
-    if (this.walls.some((w) => w.behind.has(id) && near(w.behind.get(id), yaw, COVER.half))) return 'wall_there';
+    if (this.walls.some((w) => w.behind.has(id) && near(w.behind.get(id), yaw, half(w)))) return 'wall_there';
+    const mine = this.walls.filter((w) => w.owner === id);
+    if (mine.length >= COVER.standing) this.fall(mine[0], 'oldest');
     k.walls--; k.at = now; k.north = !!north;
-    const w = { n: this.nextId++, owner: id, hp: COVER.wallHp, until: now + COVER.wallMs, behind: new Map([[id, wrap(yaw)]]) };
+    const w = { n: this.nextId++, owner: id, hp: COVER.wallHp, at: now,
+      away: Number.isFinite(away) ? Math.min(COVER.farthest, Math.max(COVER.nearest, away)) : COVER.away,
+      until: now + COVER.wallMs, behind: new Map([[id, wrap(yaw)]]) };
     this.walls.push(w);
     this.m.emit({ type: 'wall', id, n: w.n });
     return null;
@@ -102,7 +111,7 @@ export class Field {
 
   /** The owner takes down the wall they face. The use is not given back. */
   drop(id, { yaw } = {}) {
-    const w = this.walls.find((x) => x.owner === id && x.behind.has(id) && okYaw(yaw) && near(x.behind.get(id), yaw, COVER.half));
+    const w = this.walls.find((x) => x.owner === id && x.behind.has(id) && okYaw(yaw) && near(x.behind.get(id), yaw, half(x)));
     if (!w) return 'no_wall_here';
     this.fall(w, 'taken');
     return null;
@@ -125,13 +134,13 @@ export class Field {
   }
 
   /** The wall that covers t from s, or null. */
-  wallFor(s, t, yaw, north) {
+  wallFor(s, t, yaw, north, rising = false) {
     const theirs = this.walls.filter((w) => w.behind.has(t));
     if (!theirs.length) return null;
     const from = this.towards(s, t, yaw, north);
     if (!from) return null; // side unknown: the shot goes through, rather than a wall blocking the wrong side
-    const wide = COVER.half + (from.sure ? COVER.slack : COVER.compassSlack);
-    const wall = theirs.find((w) => near(w.behind.get(t), from.yaw, wide));
+    const slack = from.sure ? COVER.slack : COVER.compassSlack, now = this.m.now();
+    const wall = theirs.find((w) => (rising || now - w.at >= COVER.riseMs) && near(w.behind.get(t), from.yaw, half(w) + slack));
     return wall ? { wall, off: wrap(wall.behind.get(t) - from.yaw) } : null;
   }
 
@@ -143,7 +152,7 @@ export class Field {
       if (w) this.wear(w, s, t, raw);
       return false;
     }
-    const own = okYaw(yaw) && this.walls.find((w) => w.behind.has(s) && near(w.behind.get(s), yaw, COVER.half));
+    const own = okYaw(yaw) && this.walls.find((w) => w.behind.has(s) && this.m.now() - w.at >= COVER.riseMs && near(w.behind.get(s), yaw, half(w)));
     if (own) { this.m.emit({ type: 'wallHit', id: own.owner, by: s, n: own.n, target: t, own: true, hp: own.hp }); return true; }
     const hit = this.wallFor(s, t, yaw, north);
     if (!hit) return false;
@@ -159,8 +168,8 @@ export class Field {
   /** What viewer v should see in front of t: {hp 0..1, off} or null. */
   view(v, t) {
     const s = this.sight.get(v + '>' + t);
-    const hit = s && this.m.now() - s.at < COVER.freshMs ? this.wallFor(v, t, s.yaw, s.north) : null;
-    return hit && { hp: hit.wall.hp / COVER.wallHp, off: hit.off };
+    const hit = s && this.m.now() - s.at < COVER.freshMs ? this.wallFor(v, t, s.yaw, s.north, true) : null;
+    return hit && { hp: hit.wall.hp / COVER.wallHp, off: hit.off, away: hit.wall.away, age: this.m.now() - hit.wall.at };
   }
 
   // ---- landmines ----
@@ -207,7 +216,7 @@ export class Field {
     return {
       wallsLeft: k.walls, minesLeft: k.mines,
       walls: this.walls.filter((w) => w.behind.has(id)).map((w) => ({
-        n: w.n, yaw: w.behind.get(id), hp: w.hp / COVER.wallHp, ms: Math.max(0, w.until - now), own: w.owner === id,
+        n: w.n, yaw: w.behind.get(id), away: w.away, hp: w.hp / COVER.wallHp, ms: Math.max(0, w.until - now), own: w.owner === id,
       })),
       mines: this.mines.filter((x) => x.owner === id).map((x) => ({ n: x.n, yaw: x.yaw, armed: now >= x.armAt })),
     };
