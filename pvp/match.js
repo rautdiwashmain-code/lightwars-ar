@@ -1,10 +1,10 @@
 // Match rules. Runs only on the host's phone, which referees every hit. No DOM, no network.
-import { COLOURS } from './vision.js?v=31';
-import { Field } from './cover.js?v=31';
-import { EXTRA_MODES, makeTwist } from './modes.js?v=31';
-import { Rounds, ROUNDS } from './rounds.js?v=31';
-import { Meds, MED } from './med.js?v=31';
-import { Loot } from './loot.js?v=31';
+import { COLOURS } from './vision.js?v=32';
+import { Field } from './cover.js?v=32';
+import { EXTRA_MODES, makeTwist } from './modes.js?v=32';
+import { Rounds, ROUNDS } from './rounds.js?v=32';
+import { Meds, MED } from './med.js?v=32';
+import { Loot } from './loot.js?v=32';
 
 export const MODES = {
   ffa: { name: 'Free For All', maxPlayers: 4, teams: false, scoreLimit: 10, seconds: 300 },
@@ -37,10 +37,10 @@ function cleanSpot(spot) {
   return s;
 }
 /** How a player's fighter looks: a few plain words. The page knows which ones exist and falls back for the rest. */
-const LOOK = ['skin', 'hair', 'hairColor', 'beard', 'shirt'];
+const LOOK = ['skin', 'hair', 'hairColor', 'beard', 'shirt', 'gun'];
 function cleanLook(look) {
   const out = {};
-  for (const k of LOOK) if (typeof look?.[k] === 'string' && /^[a-zA-Z]{1,12}$/.test(look[k])) out[k] = look[k];
+  for (const k of LOOK) if (typeof look?.[k] === 'string' && /^[a-zA-Z0-9]{1,12}$/.test(look[k])) out[k] = look[k];
   return Object.keys(out).length ? out : null;
 }
 const cleanName = (s) => String(s ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 14) || 'Player';
@@ -51,6 +51,8 @@ export class Match {
     if (!MODES[mode]) throw new Error('unknown mode: ' + mode);
     Object.assign(this, { mode, emit, now, getWeapon, conf: { ...RULES, ...MODES[mode], ...rules } });
     this.players = new Map();
+    this.wanted = rules.extras || null; // the host's switches, read again at every start
+    this.extras = this.wanted && { ...this.wanted };
     this.cover = new Field(this); // walls and landmines
     this.twist = makeTwist(this); // Gun Game, Zombie Night, Boss Fight
     this.meds = new Meds(this);
@@ -61,6 +63,10 @@ export class Match {
     this.nextId = 1;
     this.result = null;
   }
+
+  /** Is this extra on? The modes beyond Free For All and Teams are built on the extras and always have them. */
+  on(extra) { return !this.extras || !['ffa', 'teams'].includes(this.mode) || !!this.extras[extra]; }
+  get firstMeds() { return this.on('meds') ? MED.start : 0; }
 
   /** Returns {player} or {error}. `key` is private to one phone and lets it rejoin after a dropout. */
   join(key, name) {
@@ -80,7 +86,7 @@ export class Match {
   }
 
   fresh() {
-    return { health: this.conf.health, alive: true, tags: 0, outs: 0, respawnAt: 0, shieldUntil: 0, shots: {}, healAt: 0, healEnd: 0, meds: MED.start, stains: [], guard: { up: false, energy: 0, since: 0 } };
+    return { health: this.conf.health, alive: true, tags: 0, outs: 0, respawnAt: 0, shieldUntil: 0, shots: {}, healAt: 0, healEnd: 0, meds: this.firstMeds, stains: [], guard: { up: false, energy: 0, since: 0 } };
   }
   wearing(colour) { return [...this.players.values()].find((p) => p.colour === colour); }
   teamOf(t) { return [...this.players.values()].filter((p) => p.team === t); }
@@ -168,6 +174,7 @@ export class Match {
   start() {
     const why = this.blocker();
     if (why) return why;
+    if (this.wanted) this.extras = { ...this.wanted };
     for (const p of this.players.values()) Object.assign(p, this.fresh());
     this.cover.reset();
     this.result = null;
@@ -298,7 +305,7 @@ export class Match {
       this.endsAt = now + this.conf.seconds * 1000;
       if (this.rounds) this.rounds.begin();
       else this.emit({ type: 'matchStart' });
-      this.loot?.begin();
+      if (this.on('crates')) this.loot?.begin();
       changed = true;
     }
     if (this.phase !== 'live') return changed;
@@ -306,9 +313,9 @@ export class Match {
     if (this.phase !== 'live') return changed;
     if (this.cover.tick()) changed = true;
     if (this.meds.tick()) changed = true;
-    if (this.loot?.tick()) changed = true;
+    if (this.on('crates') && this.loot?.tick()) changed = true;
     for (const p of this.players.values()) if (!this.rounds && !p.alive && now >= p.respawnAt) {
-      Object.assign(p, { alive: true, health: this.conf.health, meds: Math.max(p.meds, MED.start), stains: [], shieldUntil: now + this.conf.shieldMs });
+      Object.assign(p, { alive: true, health: this.conf.health, meds: Math.max(p.meds, this.firstMeds), stains: [], shieldUntil: now + this.conf.shieldMs });
       this.emit({ type: 'respawn', id: p.id, shieldMs: this.conf.shieldMs });
       changed = true;
     }
@@ -342,7 +349,7 @@ export class Match {
       scoreLimit: this.conf.scoreLimit, maxPlayers: this.conf.maxPlayers,
       msLeft: this.phase === 'live' ? left(this.endsAt) : this.phase === 'countdown' ? left(this.liveAt) : 0,
       teams: this.conf.teams ? { sun: this.teamScore('sun'), moon: this.teamScore('moon') } : null,
-      round: this.rounds?.view() ?? null, rules: { loot: !this.rounds }, loot: this.loot?.view() ?? null,
+      round: this.rounds?.view() ?? null, rules: { loot: !this.rounds, extras: this.phase === 'countdown' || this.phase === 'live' ? this.extras : this.wanted }, loot: this.on('crates') ? this.loot?.view() ?? null : null,
       twist: this.twist?.view() ?? null,
       players: [...this.players.values()].map((p) => ({
         id: p.id, name: p.name, look: p.look ?? null, colour: p.colour, team: p.team, online: p.online, health: p.health, alive: p.alive,

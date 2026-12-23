@@ -299,7 +299,9 @@ function createVisuals(THREE, opts = {}) {
   const roomPix = new Uint8Array(16 * 16 * 4).fill(128), roomTex = tiny(roomPix, 16), noVol = new THREE.Data3DTexture(new Uint8Array([0, 0]), 1, 1, 1);
   noVol.format = THREE.RGFormat; noVol.needsUpdate = true;
   // Shared by every model. The lamp is up and to the left of where the player first faces.
-  const shared = { detail: { value: detail }, roomMap: { value: roomTex }, roomMix: { value: 0 }, lamp: { value: new V3(-0.42, 0.8, 0.43).normalize() } };
+  const shared = { detail: { value: detail }, roomMap: { value: roomTex }, roomMix: { value: 0 }, lamp: { value: new V3(-0.42, 0.8, 0.43).normalize() },
+    // What the camera picture says about the light: colour from above, from the floor, how much the right side outshines the left, how strong the lamp is, and picture noise.
+    skyC: { value: new THREE.Color(1, 1, 1) }, floorC: { value: new THREE.Color(1, 1, 1) }, lean: { value: 0 }, key: { value: 1 }, grain: { value: new THREE.Vector2(0, 0) } };
   const hullVert = `
     attribute vec4 tone; attribute vec4 surf; attribute vec3 cell;
     varying vec3 vN, vW, vC, vA, vAn, vAl; varying vec4 vS; varying vec2 vUv; varying float vE;
@@ -319,7 +321,7 @@ function createVisuals(THREE, opts = {}) {
   // Lit by a made-up room: ceiling, floor, a window-shaped lamp and a cool strip behind. It ignores the scene's own lights, so models look the same everywhere.
   const hullFrag = `
     precision highp sampler3D;
-    uniform sampler2D detail, roomMap; uniform sampler3D vol; uniform vec3 volStep, tint, lamp; uniform float tile, flash, wear, roomMix, fade; uniform vec3 fadeColor;
+    uniform sampler2D detail, roomMap; uniform sampler3D vol; uniform vec3 volStep, tint, lamp; uniform float tile, flash, wear, roomMix, fade, lean, key; uniform vec3 fadeColor, skyC, floorC; uniform vec2 grain;
     varying vec3 vN, vW, vC, vA, vAn, vAl; varying vec4 vS; varying vec2 vUv; varying float vE;
     float pane(vec3 r, vec3 d, vec3 x, vec2 size, float blur) {
       float k = dot(r, d); if (k < 0.02) return 0.0; vec3 y = cross(d, x); vec2 q = abs(vec2(dot(r, x), dot(r, y)) / k);
@@ -327,14 +329,14 @@ function createVisuals(THREE, opts = {}) {
     }
     vec3 room(vec3 r, float a, float lit) {
       float w = 0.06 + a * 0.8;
-      vec3 c = mix(vec3(0.17, 0.155, 0.14), vec3(0.62, 0.64, 0.66), smoothstep(-w, w, r.y));
+      vec3 c = mix(vec3(0.17, 0.155, 0.14) * floorC, vec3(0.62, 0.64, 0.66) * skyC, smoothstep(-w, w, r.y));
       c += vec3(0.32, 0.33, 0.34) * smoothstep(0.35 - w, 0.95 + w, r.y);
       float clutter = texture2D(detail, vec2(atan(r.x, r.z) * 0.159, r.y * 0.35 + 0.5)).b; // things standing about the room
       c *= mix(1.0, 0.45 + 1.1 * smoothstep(0.3, 0.7, clutter), (1.0 - smoothstep(0.1, 0.6, a)) * smoothstep(0.75, 0.2, abs(r.y)));
       vec3 lx = normalize(cross(lamp, vec3(0.0, 1.0, 0.0)));
       float mull = 1.0 - 0.75 * (1.0 - smoothstep(0.015, 0.03, abs(dot(r, lx) / max(dot(r, lamp), 0.05)))) * (1.0 - smoothstep(0.08, 0.25, a));
-      c += lit * mull * vec3(5.2, 5.0, 4.6) * pane(r, lamp, lx, vec2(0.34, 0.24), 0.03 + a * 1.1) / (1.0 + a * a * 9.0);
-      c += vec3(1.5, 1.75, 2.0) * pane(r, normalize(vec3(0.75, 0.25, -0.6)), vec3(0.0, 1.0, 0.0), vec2(0.7, 0.1), 0.04 + a) / (1.0 + a * a * 5.0);
+      c += lit * key * mull * vec3(5.2, 5.0, 4.6) * pane(r, lamp, lx, vec2(0.34, 0.24), 0.03 + a * 1.1) / (1.0 + a * a * 9.0);
+      c += mix(vec3(1.5, 1.75, 2.0), vec3(0.8) * skyC, roomMix) * pane(r, normalize(vec3(0.75, 0.25, -0.6)), vec3(0.0, 1.0, 0.0), vec2(0.7, 0.1), 0.04 + a) / (1.0 + a * a * 5.0);
       if (roomMix > 0.0) { vec3 v = mat3(viewMatrix) * r; c *= mix(vec3(1.0), texture2D(roomMap, v.xy * 0.46 + 0.5).rgb * 2.0, roomMix); }
       return c;
     }
@@ -383,8 +385,9 @@ function createVisuals(THREE, opts = {}) {
       rough = clamp(rough, 0.07, 1.0); float nv = clamp(dot(N, V), 0.02, 1.0); vec3 R = reflect(-V, N);
       vec3 f0 = mix(vec3(0.04), c, metal), diff = c * (1.0 - metal);
       vec4 k0 = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float k1 = min(k0.x * k0.x, exp2(-9.28 * nv)) * k0.x + k0.y; vec2 fg = vec2(-1.04, 1.04) * k1 + k0.zw;
-      vec3 amb = mix(vec3(0.2, 0.18, 0.16), vec3(0.62, 0.64, 0.67), N.y * 0.5 + 0.5) + vec3(0.16, 0.19, 0.22) * max(0.0, dot(N, vec3(0.75, 0.25, -0.6)));
-      vec3 E = amb * ao + vec3(1.2, 1.16, 1.08) * max(0.0, dot(N, lamp)) * lit;
+      vec3 vNow = mat3(viewMatrix) * N, amb = mix(vec3(0.2, 0.18, 0.16) * floorC, vec3(0.62, 0.64, 0.67) * skyC, N.y * 0.5 + 0.5) + vec3(0.16, 0.19, 0.22) * (1.0 - roomMix) * max(0.0, dot(N, vec3(0.75, 0.25, -0.6)));
+      amb *= 1.0 + (0.35 * (1.0 - key) + lean * vNow.x * 0.55);
+      vec3 E = amb * ao + vec3(1.2, 1.16, 1.08) * key * max(0.0, dot(N, lamp) * 0.86 + 0.14 * (1.0 - key)) * lit;
       float so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
       vec3 col = diff * E + room(R, rough, lit) * (f0 * fg.x + fg.y) * so;
       col *= tint; col = mix(col, vec3(1.0, 0.97, 0.92), clamp(flash * 0.75, 0.0, 0.85));
@@ -392,6 +395,7 @@ function createVisuals(THREE, opts = {}) {
       #ifdef DISSOLVE
         if (fade > 0.001) col += (fadeColor * 1.6 + 0.35) * smoothstep(0.075, 0.0, burn);
       #endif
+      if (grain.x > 0.0) { col = col * (1.0 - 0.6 * grain.x) + grain.x * 0.05 * tint; col *= 1.0 + grain.x * 1.6 * (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy * 0.5) + grain.y, vec2(0.06711056, 0.00583715)))) - 0.5); } // a phone picture is never perfectly clean or perfectly black
       gl_FragColor = vec4(col, 1.0);
       #include <colorspace_fragment>
     }`;
@@ -965,11 +969,28 @@ function createVisuals(THREE, opts = {}) {
   }
   // Lets metal reflect the real room. pixels is a 16 x 16 RGBA camera picture, top row first (getImageData). A few times a second is plenty.
   function setRoomImage(pixels) {
-    if (!pixels || pixels.length < 1024) { shared.roomMix.value = 0; return; }
+    if (!pixels || pixels.length < 1024) { shared.roomMix.value = shared.lean.value = shared.grain.value.x = 0; shared.key.value = 1; shared.skyC.value.setRGB(1, 1, 1); shared.floorC.value.setRGB(1, 1, 1); shared.lamp.value.copy(LAMP); return; }
     let r = 0, g = 0, b = 0; for (let i = 0; i < 1024; i += 4) { r += pixels[i]; g += pixels[i + 1]; b += pixels[i + 2]; }
     const l = Math.max(12, (0.2126 * r + 0.7152 * g + 0.0722 * b) / 256), first = shared.roomMix.value === 0, k = first ? 1 : 0.35;
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) for (let c = 0; c < 3; c++) { const o = ((15 - y) * 16 + x) * 4 + c, v = Math.min(255, pixels[(y * 16 + x) * 4 + c] / l * 128); roomPix[o] += (v - roomPix[o]) * k; }
-    roomTex.needsUpdate = true; shared.roomMix.value = 0.6;
+    roomTex.needsUpdate = true; shared.roomMix.value = 0.6; readLight(pixels, k);
+  }
+  // Reads the same small picture for where the light comes from. The lamp stays above the player and leans to the bright side of the view.
+  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+  const LAMP = shared.lamp.value.clone(), lampTo = LAMP.clone(), sky3 = [0, 0, 0], low3 = [0, 0, 0], lin = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);
+  function readLight(px, k) {
+    let all = 1e-4, left = 0, right = 0, peak = 0, sx = 0, sw = 1e-4; sky3.fill(0); low3.fill(0);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const o = (y * 16 + x) * 4, r = lin[px[o]], g = lin[px[o + 1]], b = lin[px[o + 2]], l = 0.2126 * r + 0.7152 * g + 0.0722 * b, t = y < 6 ? sky3 : y > 9 ? low3 : null, w = l * l;
+      all += l / 256; if (x < 8) left += l; else right += l; if (l > peak) peak = l; sx += w * (x - 7.5) / 7.5; sw += w; if (t) { t[0] += r / 96; t[1] += g / 96; t[2] += b / 96; }
+    }
+    const ease = (u, to) => { u.value += (to - u.value) * k; }, soft = clamp01((peak / all - 1.6) / 6); // an evenly lit room has a weak lamp and gentle shadows
+    ease(shared.lean, clamp((right - left) / (right + left + 1e-4), -0.7, 0.7)); ease(shared.key, 0.58 + 0.42 * soft); ease({ get value() { return shared.grain.value.x; }, set value(n) { shared.grain.value.x = n; } }, 0.05 + 0.07 * clamp01(1 - all / 0.25));
+    for (const [c, m] of [[shared.skyC.value, sky3], [shared.floorC.value, low3]]) {
+      const l = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2] + 1e-4, f = clamp(Math.sqrt(l / all), 0.7, c === shared.floorC.value ? 2.2 : 1.25), h = (n) => f * (1 + 0.6 * (clamp(n / l, 0.45, 1.6) - 1));
+      c.r += (h(m[0]) - c.r) * k; c.g += (h(m[1]) - c.g) * k; c.b += (h(m[2]) - c.b) * k;
+    }
+    if (!camera) return; camera.getWorldQuaternion(qt); lampTo.set(clamp(sx / sw, -1, 1) * 0.9, 0, 0.3).applyQuaternion(qt); lampTo.y = 0.85; shared.lamp.value.lerp(lampTo.normalize(), k).normalize();
   }
   const Z = new V3(0, 0, 1);
   const build = (key, def) => { const parts = def.parts(); cache.set(key, { parts, vol: bakeVolume(parts) }); };
@@ -1027,8 +1048,9 @@ function createVisuals(THREE, opts = {}) {
     setReload(k) { this.reload = clamp01(k); } // 0 to 1 through a reload: the left hand drops away for the new magazine
     // Where to hold it in view: camera space, for a picture of this shape and vertical angle (the wide one, before any zoom). Turn is [x, y] for object3d.
     stance(aspect, fov, aiming, out = {}) {
-      const h = Math.tan(fov * Math.PI / 360), tall = aspect < 1, small = this.type === 'pulse' || this.type === 'deagle', knife = this.kind === 'melee', z = aiming ? 0.33 : knife ? 0.44 : small ? (tall ? 0.42 : 0.5) : tall ? 0.36 : 0.4, H = h * z, W = H * aspect; out.z = -z;
-      out.scale = knife ? 0.85 : 0.95; out.x = knife ? W * (tall ? 0.36 : 0.4) : Math.min(W * (tall ? 0.62 : 0.4), 0.13); out.y = -H * (tall ? knife ? 0.42 : small ? 0.5 : 0.66 : knife ? 0.7 : small ? 0.56 : 0.8); out.turn = [0.03, knife ? 0 : 0.045];
+      const h = Math.tan(fov * Math.PI / 360), tall = aspect < 1, small = this.type === 'deagle', knife = this.kind === 'melee', z = aiming ? 0.33 : knife ? 0.44 : small ? (tall ? 0.42 : 0.5) : tall ? 0.36 : 0.4, H = h * z, W = H * aspect; out.z = -z;
+      out.scale = knife ? 0.85 : 0.95; out.x = knife ? W * (tall ? 0.36 : 0.4) : Math.min(W * (tall ? 0.62 : 0.29), 0.1); out.y = -H * (tall ? knife ? 0.42 : small ? 0.5 : 0.66 : knife ? 0.7 : small ? 0.56 : 0.88); out.turn = [0.03, knife ? 0 : tall ? 0.045 : 0.012];
+      if (!tall) out.scale *= Math.min(1.5, Math.max(1, h / 0.36)); // as large in a wide view as in the narrow one of a phone camera
       if (aiming && !knife) { out.scale = 0.9; out.x = 0; out.y = -(this.sight + (this.type === 'rail' ? 0.05 : 0.002)) * out.scale; out.turn = [0, 0]; }
       return out;
     }
@@ -1089,6 +1111,7 @@ function createVisuals(THREE, opts = {}) {
   };
   const slab = (w, h, len, cut, b = 0.002) => plate([[-w / 2 + cut * 0.4, -h / 2], [w / 2 - cut * 0.4, -h / 2], [w / 2, -h / 2 + cut * 0.4], [w / 2, h / 2 - cut], [w / 2 - cut, h / 2], [-w / 2 + cut, h / 2], [-w / 2, h / 2 - cut], [-w / 2, -h / 2 + cut * 0.4]], len, b);
   const lamps = (k, x, y, z, w, h, c) => { k.add(box(x * 2, h * 2.1, w + h * 1.4, 0.0008), C.bore, { p: [0, y, z] }); k.light(box(x * 2 + 0.0006, h, w, 0.0003), c, { p: [0, y, z] }); }; // light sunk in a black slot
+  const slot = (k, x, y, z, w, h) => k.add(box(x * 2, h * 2.1, w + h * 1.4, 0.0008), C.bore, { p: [0, y, z] });
   /* ---------- drones ---------- */
   const lift = (p, n = 16) => turn(p, n).rotateX(Math.PI / 2); // solid of revolution about Y, profile listed bottom to top
   // Round bar between two points.
@@ -1478,52 +1501,68 @@ function createVisuals(THREE, opts = {}) {
   // Open sights with a clear middle: the target stays in view while you aim. y is where they clamp on, z their middle.
   const redDot = (k, y, z) => {
     k.add(box(0.026, 0.009, 0.05, 0.002), C.black, { p: [0, y + 0.002, z] }); screw(k, 0.0132, y + 0.002, z + 0.012, 0.004); k.add(turn([[0, 0], [0.006, 0], [0.0064, 0.0015], [0.0064, 0.006], [0, 0.007]], 14).rotateY(-Math.PI / 2), C.black, { p: [0.0165, y + 0.022, z + 0.002] });
-    k.add(turn([[0.0158, -0.03], [0.0186, -0.03], [0.0192, -0.028], [0.0192, -0.02], [0.018, -0.017], [0.018, 0.016], [0.0192, 0.019], [0.0192, 0.029], [0.0186, 0.031], [0.0158, 0.031], [0.0158, -0.03]], 28), C.night, { p: [0, y + 0.0245, z] }); k.add(box(0.014, 0.01, 0.03, 0.002), C.black, { p: [0, y + 0.008, z] }); k.light(hoop(0.0161, 0.0004, 30, 5), C.pulse, { p: [0, y + 0.0245, z - 0.03] });
+    k.add(turn([[0.0158, -0.03], [0.0186, -0.03], [0.0192, -0.028], [0.0192, -0.02], [0.018, -0.017], [0.018, 0.016], [0.0192, 0.019], [0.0192, 0.029], [0.0186, 0.031], [0.0158, 0.031], [0.0158, -0.03]], 28), C.night, { p: [0, y + 0.0245, z] }); k.add(box(0.014, 0.01, 0.03, 0.002), C.black, { p: [0, y + 0.008, z] }); k.light(ball(0.0008, 8, 6), C.red, { p: [0, y + 0.0245, z - 0.03] });
   };
   const windowSight = (k, y, z) => {
     k.add(side(soft([[-z - 0.045, y - 0.003], [-z + 0.045, y - 0.003], [-z + 0.045, y + 0.012], [-z - 0.045, y + 0.012]], 0.003), 0.034, 0.003), C.night); for (const d of [-0.028, 0.028]) screw(k, 0.0172, y + 0.0045, z + d, 0.0036);
     const w = soft([[-0.0235, y + 0.008], [0.0235, y + 0.008], [0.0235, y + 0.046], [0.0185, y + 0.052], [-0.0185, y + 0.052], [-0.0235, y + 0.046]], 0.003); w.holes.push(soft([[-0.0192, y + 0.0135], [0.0192, y + 0.0135], [0.0192, y + 0.044], [0.016, y + 0.0478], [-0.016, y + 0.0478], [-0.0192, y + 0.044]], 0.003));
     k.add(plate(w, 0.05, 0.002), C.night, { p: [0, 0, z - 0.008] }); k.add(turn([[0, 0], [0.0068, 0], [0.0072, 0.0015], [0.0072, 0.006], [0, 0.007]], 14).rotateY(Math.PI / 2), C.black, { p: [-0.017, y + 0.0045, z + 0.018] }); for (const x of [-0.006, 0.006]) k.add(ball(0.0026, 10, 6), C.rubber, { p: [x, y + 0.0065, z + 0.045] });
-    k.light(box(0.03, 0.0006, 0.001, 0.0001), C.pulse, { p: [0, y + 0.0142, z - 0.03] });
+    k.light(ball(0.0008, 8, 6), C.red, { p: [0, y + 0.0305, z - 0.03] });
+  };
+  // A large window in a thick rounded hood. You look straight through it.
+  const hoodSight = (k, y, z) => {
+    k.add(side(soft([[-z - 0.05, y - 0.004], [-z + 0.052, y - 0.004], [-z + 0.052, y + 0.006], [-z + 0.04, y + 0.0135], [-z - 0.05, y + 0.0135]], 0.004), 0.042, 0.004), C.night); for (const d of [-0.03, 0.03]) screw(k, 0.0212, y + 0.0045, z + d, 0.0042, { c: C.black });
+    const ring = (w, h, r) => soft([[-w, y + 0.009], [w, y + 0.009], [w, y + 0.009 + h - r], [w - r, y + 0.009 + h], [-w + r, y + 0.009 + h], [-w, y + 0.009 + h - r]], 0.006);
+    const a = ring(0.0315, 0.0555, 0.013), b = ring(0.0288, 0.0515, 0.012), hole = (w, h, r, lift) => soft([[-w, y + lift], [w, y + lift], [w, y + lift + h - r], [w - r, y + lift + h], [-w + r, y + lift + h], [-w, y + lift + h - r]], 0.004);
+    a.holes.push(hole(0.0252, 0.0418, 0.0085, 0.0165)); b.holes.push(hole(0.0252, 0.0418, 0.0085, 0.0165));
+    k.add(plate(a, 0.018, 0.0032), C.night, { p: [0, 0, z + 0.03] }); k.add(plate(b, 0.058, 0.0024), C.night, { p: [0, 0, z - 0.004] });
+    k.add(turn([[0, 0], [0.0088, 0], [0.0095, 0.002], [0.0095, 0.0085], [0.0086, 0.0105], [0, 0.0105]], 20).rotateY(-Math.PI / 2), C.black, { p: [-0.0275, y + 0.02, z - 0.01], r: [0, Math.PI, 0] });
+    for (const x of [-1, 1]) screw(k, 0.0322, y + 0.018, z + 0.03, 0.0032, { c: C.black }); for (const q of [-0.008, 0.008]) k.add(ball(0.003, 12, 8), C.rubber, { p: [q, y + 0.0095, z + 0.05] });
+    k.light(ball(0.0009, 8, 6), C.red, { p: [0, y + 0.0385, z - 0.03] });
   };
   const BLASTERS = {
+    // The gun everyone starts with: a compact carbine in dark grey, our own design. Rounded receiver, long slotted handguard, big hooded window sight.
     pulse: {
-      color: C.pulse, radius: 0.2, recover: 16, sight: 0.0797,
+      color: C.pulse, radius: 0.3, recover: 17, soft: 0.5, sight: 0.1135, wear: 0.3,
       parts: () => ({
         frame: { geo: K((k) => {
-          grip(k);
-          k.add(side(soft([[-0.152, 0.02], [-0.166, 0.006], [-0.15, -0.008], [-0.112, -0.016], [-0.04, -0.021], [0.09, -0.021], [0.142, -0.016], [0.146, 0.02]], 0.007), 0.032, 0.005), C.dark);
-          k.add(side([[-0.146, 0.016], [0.143, 0.016], [0.143, 0.022], [-0.146, 0.022]], 0.029, 0.0008), C.steel); // slide rails
-          for (let i = 0; i < 4; i++) k.add(box(0.024, 0.005, 0.0065, 0.001), C.dark, { p: [0, -0.0225, -0.085 - i * 0.0125] });
-          k.add(side(soft([[-0.07, 0.004], [-0.028, 0.006], [-0.022, 0.012], [-0.034, 0.016], [-0.07, 0.012]], 0.003), 0.036, 0.0014), C.black); // slide catch
-          k.add(turn([[0, -0.0186], [0.0052, -0.0186], [0.006, -0.0178], [0.006, 0.0178], [0.0052, 0.0186], [0, 0.0186]], 14).rotateY(Math.PI / 2), C.black, { p: [0, -0.02, 0.043] });
-          for (const z of [-0.012, 0.022, 0.12]) screw(k, 0.0163, -0.003, z, 0.0032, { c: C.black });
-          k.add(barrel(0.0092, 0.06, 0.6, 16), C.steel, { p: [0, 0.032, -0.165] });
-          // vented muzzle: light shows in three grooves
-          const m = [[0.0092, -0.052], [0.0148, -0.052], [0.0162, -0.05]]; for (let i = 0; i < 3; i++) { const z = -0.026 + i * 0.019; m.push([0.0162, z - 0.0045], [0.0122, z - 0.0035], [0.0122, z + 0.0035], [0.0162, z + 0.0045]); }
-          m.push([0.0162, 0.042], [0.0145, 0.045], [0.0098, 0.045], [0.0085, 0.043], [0.0085, 0.02], [0, 0.02]);
-          k.add(turn(m, 18), C.black, { p: [0, 0.032, -0.236] }); for (let i = 0; i < 3; i++) k.light(hoop(0.0121, 0.0012, 24, 5), C.pulse, { p: [0, 0.032, -0.21 - i * 0.019] });
-          for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + TAU / 12; k.add(box(0.0042, 0.0012, 0.016, 0.0005), C.bore, { p: [Math.cos(a) * 0.0161, 0.032 + Math.sin(a) * 0.0161, -0.271], r: [0, 0, a + TAU / 4] }); }
-          k.light(disc(0.0075, 0.001, 12), C.pulse, { p: [0, 0.032, -0.262] });
-        }) },
-        slide: { geo: K((k) => {
-          k.add(slab(0.036, 0.036, 0.262, 0.0075, 0.0018), C.shell, { p: [0, 0.041, 0.022] }); k.add(slab(0.033, 0.033, 0.036, 0.009, 0.003), C.shell, { p: [0, 0.04, -0.126] });
-          for (let i = 0; i < 8; i++) k.add(box(0.0368, 0.021, 0.0021, 0.0004), C.bore, { p: [0, 0.039, 0.143 - i * 0.0053], r: [0.2, 0, 0] });
-          for (let i = 0; i < 4; i++) k.add(box(0.0368, 0.021, 0.0021, 0.0004), C.bore, { p: [0, 0.039, -0.078 - i * 0.0053], r: [0.2, 0, 0] });
-          k.add(slab(0.0366, 0.023, 0.046, 0.008, 0.0008), C.steel, { p: [0, 0.0483, -0.02] }); k.add(box(0.0371, 0.0012, 0.03, 0.0003), C.bore, { p: [0, 0.043, -0.02] }); // chamber
-          lamps(k, 0.0183, 0.046, 0.05, 0.052, 0.0026, C.pulse);
-          k.add(box(0.0364, 0.0007, 0.25, 0.0002), C.bore, { p: [0, 0.0262, 0.022] });
-          k.add(slab(0.028, 0.028, 0.003, 0.006, 0.0008), C.black, { p: [0, 0.04, 0.1535] }); k.add(turn([[0, 0], [0.005, 0], [0.005, 0.002], [0.004, 0.003], [0, 0.003]], 14).rotateY(Math.PI), C.steel, { p: [0, 0.041, 0.1545] });
-          for (const x of [-0.007, 0, 0.007]) k.light(ball(0.0012, 8, 6), C.pulse, { p: [x, 0.0305, 0.1555] });
-          // open sight
-          k.add(slab(0.028, 0.008, 0.044, 0.002, 0.001), C.black, { p: [0, 0.062, 0.05] }); for (const z of [0.034, 0.066]) k.add(turn([[0, 0], [0.0022, 0], [0.0022, 0.0009], [0, 0.0009]], 8).rotateX(-Math.PI / 2), C.steel, { p: [0.009, 0.066, z], mirror: true });
-          const hood = soft([[-0.0165, 0.064], [0.0165, 0.064], [0.0165, 0.0945], [-0.0165, 0.0945]], 0.006); hood.holes.push(soft([[-0.0135, 0.0672], [0.0135, 0.0672], [0.0135, 0.0915], [-0.0135, 0.0915]], 0.0045));
-          k.add(plate(hood, 0.015, 0.0008), C.black, { p: [0, 0, 0.04] }); k.add(turn([[0, 0], [0.0048, 0], [0.0052, 0.001], [0.0052, 0.004], [0.0045, 0.005], [0, 0.005]], 12).rotateY(-Math.PI / 2), C.black, { p: [0.0165, 0.076, 0.041] });
-          k.light(ball(0.0011, 8, 6), C.pulse, { p: [0, 0.0797, 0.036] });
+          const G = C.night, R = (w, h, c, b = c) => soft([[-w + b, -h], [w - b, -h], [w, -h + b], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + b]], Math.min(c, b) * 0.7), S = (pts, r, th, b, c, x = 0, surf) => k.add(side(soft(pts, r), th, b), c, { p: [x, 0, 0], ...(surf ? { surf } : {}) });
+          grip(k, -0.13);
+          // lower: trigger housing and a flared well for the magazine
+          S([[-0.215, 0.022], [-0.214, -0.002], [-0.182, -0.015], [-0.02, -0.0165], [-0.012, -0.05], [0.052, -0.057], [0.06, -0.02], [0.074, 0.0], [0.074, 0.022]], 0.006, 0.0285, 0.0034, G);
+          S([[-0.016, -0.046], [0.057, -0.055], [0.06, -0.043], [-0.013, -0.034]], 0.003, 0.0335, 0.0024, G);
+          for (const x of [-1, 1]) S([[-0.004, -0.028], [0.046, -0.034], [0.054, -0.006], [0.0, -0.006]], 0.006, 0.0016, 0.0007, C.dark, x * 0.0142);
+          // upper: one long rounded shell with a raised panel each side
+          k.add(plate(R(0.0212, 0.0235, 0.0105, 0.006), 0.292, 0.0032), G, { p: [0, 0.0435, 0.072] });
+          k.add(box(0.0428, 0.0009, 0.286, 0.0003), C.bore, { p: [0, 0.0212, 0.072] });
+          for (const x of [-1, 1]) { S([[-0.196, 0.03], [-0.128, 0.03], [-0.112, 0.041], [-0.112, 0.053], [-0.196, 0.053]], 0.004, 0.003, 0.0012, G, x * 0.0212); S([[0.0, 0.032], [0.062, 0.032], [0.062, 0.0535], [0.012, 0.0535]], 0.004, 0.003, 0.0012, G, x * 0.0212); }
+          S([[-0.094, 0.0315], [-0.014, 0.0315], [-0.014, 0.0545], [-0.094, 0.0545]], 0.0035, 0.0016, 0.0005, C.bore, 0.0209); S([[-0.09, 0.0335], [-0.018, 0.0335], [-0.018, 0.0525], [-0.09, 0.0525]], 0.0025, 0.0016, 0.0005, C.steel, 0.0212, [METAL, 0.34, 1]); // ejection port with the bolt inside
+          S([[-0.108, 0.031], [-0.096, 0.036], [-0.096, 0.052], [-0.108, 0.047]], 0.003, 0.008, 0.0024, G, 0.0225);
+          for (const x of [-1, 1]) { k.add(side(soft([[-0.082, 0.0455], [0.002, 0.0455], [0.002, 0.0505], [-0.082, 0.0505]], 0.0022), 0.0012, 0.0003), C.bore, { p: [x > 0 ? 9 : -0.0212, 0, 0] }); }
+          k.add(turn([[0, 0], [0.0062, 0], [0.0068, 0.002], [0.0068, 0.012], [0.0055, 0.0145], [0, 0.0145]], 16).rotateY(Math.PI / 2), C.black, { p: [-0.0195, 0.048, 0.0125] }); // cocking knob on the left
+          for (const [y, z] of [[0.008, 0.184], [0.007, -0.062], [-0.006, 0.09], [0.034, 0.186]]) screw(k, y > 0.03 ? 0.0222 : 0.0147, y, z, 0.0036, { c: C.black });
+          k.add(turn([[0, 0], [0.006, 0], [0.006, 0.0026], [0, 0.003]], 16).rotateY(Math.PI / 2), C.black, { p: [-0.0142, -0.001, 0.146] }); k.add(box(0.0024, 0.0046, 0.021, 0.0009), C.black, { p: [-0.0168, 0.002, 0.14], r: [0.5, 0, 0] });
+          k.add(turn([[0, 0], [0.0054, 0], [0.0054, 0.0024], [0, 0.0028]], 16).rotateY(-Math.PI / 2), C.black, { p: [0.0142, -0.004, 0.016] });
+          railTop(k, 0.0675, -0.07, 0.205, 0.021, G);
+          // magazine, straight and ribbed
+          S([[-0.008, -0.04], [0.049, -0.047], [0.068, -0.17], [0.012, -0.18]], 0.005, 0.0225, 0.003, C.dark); for (let i = 0; i < 4; i++) S([[0.002 + i * 0.012, -0.066], [0.007 + i * 0.012, -0.0665], [0.022 + i * 0.012, -0.162], [0.017 + i * 0.012, -0.163]], 0.0015, 0.0242, 0.0008, C.dark);
+          S([[0.008, -0.176], [0.071, -0.165], [0.074, -0.176], [0.01, -0.188]], 0.003, 0.0275, 0.0024, C.rubber);
+          // handguard: a rounded tube, long slots cut into every side, a collar at the back
+          k.add(plate(R(0.0218, 0.0228, 0.0112), 0.236, 0.003), C.dark, { p: [0, 0.0435, -0.196], surf: [POLYMER, 0.56, 0] }); k.add(plate(R(0.0234, 0.0246, 0.0116), 0.016, 0.0018), G, { p: [0, 0.0435, -0.0775] });
+          for (let i = 0; i < 4; i++) { const z = -0.118 - i * 0.05; for (const x of [-1, 1]) { k.add(side(soft([[-z - 0.018, 0.0385], [-z + 0.018, 0.0385], [-z + 0.018, 0.0485], [-z - 0.018, 0.0485]], 0.0046), 0.0014, 0.0003), C.bore, { p: [x * 0.0214, 0, 0] }); k.add(box(0.0076, 0.0012, 0.034, 0.0004), C.bore, { p: [x * 0.0182, 0.0247, z], r: [0, 0, x * 0.78] }); } k.add(box(0.0082, 0.0012, 0.034, 0.0004), C.bore, { p: [0, 0.0205, z] }); }
+          railTop(k, 0.0675, -0.306, -0.082, 0.021, G); k.add(plate(R(0.0205, 0.0215, 0.0108), 0.005, 0.0016), C.black, { p: [0, 0.0435, -0.316] });
+          // folded front sight, barrel, muzzle brake
+          k.add(side(soft([[0.268, 0.073], [0.302, 0.073], [0.3, 0.0795], [0.272, 0.081]], 0.002), 0.017, 0.0016), C.black);
+          k.add(turn([[0, -0.05], [0.0092, -0.05], [0.0092, 0.0], [0.0082, 0.003], [0.0082, 0.05], [0, 0.05]], 20), C.black, { p: [0, 0.0435, -0.36] });
+          k.add(turn([[0, -0.034], [0.0104, -0.034], [0.0122, -0.031], [0.0122, 0.024], [0.0112, 0.03], [0.0072, 0.03], [0.0072, 0.004], [0, 0.004]], 22), C.black, { p: [0, 0.0435, -0.428] }); for (const z of [-0.41, -0.424, -0.438]) k.add(box(0.0248, 0.009, 0.0062, 0.0012), C.bore, { p: [0, 0.0445, z] });
+          // stock: tube, cheek piece and a rubber butt
+          k.add(turn([[0, -0.05], [0.0148, -0.05], [0.0155, -0.047], [0.0155, 0.06], [0, 0.06]], 22), C.black, { p: [0, 0.043, 0.262] });
+          k.add(plate(R(0.0195, 0.0145, 0.0095, 0.006), 0.15, 0.005), C.dark, { p: [0, 0.052, 0.327] }); S([[-0.402, 0.046], [-0.258, 0.046], [-0.264, 0.024], [-0.318, 0.012], [-0.352, -0.05], [-0.378, -0.082], [-0.404, -0.082]], 0.008, 0.029, 0.007, C.dark); S([[-0.386, 0.02], [-0.336, 0.012], [-0.36, -0.035], [-0.386, -0.05]], 0.005, 0.0298, 0.0006, C.bore);
+          for (const x of [-1, 1]) for (let i = 0; i < 3; i++) k.add(box(0.0012, 0.0026, 0.05, 0.0005), C.bore, { p: [x * 0.0194, 0.046 + i * 0.0062, 0.332] }); S([[-0.414, -0.088], [-0.4, -0.088], [-0.398, 0.066], [-0.41, 0.066]], 0.005, 0.034, 0.006, C.rubber);
+          hoodSight(k, 0.075, 0.052);
         }) },
       }),
-      anchors: [{ in: 'frame', p: [0, 0.032, -0.284], size: 0.035, charge: 1, b: 0.28 }], muzzles: [{ in: 'frame', p: [0, 0.032, -0.29] }],
-      tick(m) { m.part.slide.position.z = m.kick * 0.04; },
+      anchors: [{ in: 'frame', p: [0, 0.0435, -0.462], size: 0.03, charge: 0, b: 0 }], muzzles: [{ in: 'frame', p: [0, 0.0435, -0.464] }], tick() {},
     },
     // Large-calibre pistol in brushed steel: wedge barrel with a rail on top, short moving slide behind it.
     deagle: {
@@ -1539,9 +1578,9 @@ function createVisuals(THREE, opts = {}) {
           const nose = [[-0.0172, 0.022], [0.0172, 0.022], [0.0172, 0.046], [0.0098, 0.062], [0.0082, 0.068], [-0.0082, 0.068], [-0.0098, 0.062], [-0.0172, 0.046]];
           k.add(plate(soft(nose, 0.0028), 0.176, 0.0016), C.bright, { p: [0, 0, -0.084], surf: [METAL, 0.27, 1] });
           railTop(k, 0.066, -0.165, -0.012, 0.018, C.bright);
-          k.add(turn([[0, 0], [0.0098, 0], [0.0098, 0.0012], [0.0066, 0.0012], [0.0066, -0.02], [0, -0.02]], 20), C.bore, { p: [0, 0.046, -0.1722] }); k.add(hoop(0.0089, 0.0011, 26, 6), C.steel, { p: [0, 0.046, -0.1732] }); k.light(hoop(0.0073, 0.0006, 24, 5), C.pulse, { p: [0, 0.046, -0.1728] });
+          k.add(turn([[0, 0], [0.0098, 0], [0.0098, 0.0012], [0.0066, 0.0012], [0.0066, -0.02], [0, -0.02]], 20), C.bore, { p: [0, 0.046, -0.1722] }); k.add(hoop(0.0089, 0.0011, 26, 6), C.steel, { p: [0, 0.046, -0.1732] }); k.add(hoop(0.0073, 0.0006, 24, 5), C.black, { p: [0, 0.046, -0.1728] });
           for (let i = 0; i < 3; i++) k.add(box(0.0352, 0.0052, 0.013, 0.0012), C.bore, { p: [0, 0.0415, -0.058 - i * 0.026] }); // gas cuts
-          k.add(side([[0.148, 0.07], [0.166, 0.07], [0.164, 0.0835], [0.158, 0.084]], 0.0034, 0.0006), C.black); k.light(ball(0.0012, 8, 6), C.pulse, { p: [0, 0.0815, -0.1575] });
+          k.add(side([[0.148, 0.07], [0.166, 0.07], [0.164, 0.0835], [0.158, 0.084]], 0.0034, 0.0006), C.black); k.light(ball(0.0012, 8, 6), 0xd8dccf, { p: [0, 0.0815, -0.1575] });
         }) },
         slide: { geo: K((k) => {
           k.add(plate(soft([[-0.0178, 0.0215], [0.0178, 0.0215], [0.0178, 0.052], [0.012, 0.066], [-0.012, 0.066], [-0.0178, 0.052]], 0.003), 0.148, 0.0018), C.bright, { p: [0, 0, 0.0805], surf: [METAL, 0.3, 1] });
@@ -1550,11 +1589,11 @@ function createVisuals(THREE, opts = {}) {
           k.add(box(0.03, 0.012, 0.044, 0.001), C.black, { p: [0.004, 0.0592, 0.034] }); k.add(box(0.0366, 0.0145, 0.04, 0.0008), C.bore, { p: [0, 0.05, 0.034] }); // ejection port
           k.add(box(0.0366, 0.0008, 0.146, 0.0002), C.bore, { p: [0, 0.0465, 0.0805] });
           k.add(side(soft([[-0.158, 0.046], [-0.15, 0.052], [-0.15, 0.062], [-0.156, 0.066], [-0.168, 0.064], [-0.17, 0.057], [-0.162, 0.054]], 0.0018), 0.007, 0.0012), C.black); // hammer
-          for (const x of [-0.0085, 0.0085]) { k.add(box(0.007, 0.0135, 0.01, 0.0009), C.black, { p: [x, 0.0745, 0.146] }); k.light(ball(0.0012, 8, 6), C.pulse, { p: [x, 0.0765, 0.1515] }); }
+          for (const x of [-0.0085, 0.0085]) { k.add(box(0.007, 0.0135, 0.01, 0.0009), C.black, { p: [x, 0.0745, 0.146] }); k.light(ball(0.0012, 8, 6), 0xd8dccf, { p: [x, 0.0765, 0.1515] }); }
           k.add(side(soft([[-0.135, 0.028], [-0.118, 0.028], [-0.112, 0.034], [-0.13, 0.037]], 0.002), 0.0395, 0.0012), C.black); // safety
         }) },
       }),
-      anchors: [{ in: 'frame', p: [0, 0.046, -0.178], size: 0.03, charge: 0.6, b: 0.16 }], muzzles: [{ in: 'frame', p: [0, 0.046, -0.178] }],
+      anchors: [{ in: 'frame', p: [0, 0.046, -0.178], size: 0.03, charge: 0, b: 0 }], muzzles: [{ in: 'frame', p: [0, 0.046, -0.178] }],
       tick(m) { m.part.slide.position.z = m.kick * 0.045; },
     },
     // Black carbine: flat-top receiver, slotted handguard, curved magazine, open red-dot sight.
@@ -1579,7 +1618,7 @@ function createVisuals(THREE, opts = {}) {
           const mag = [[-0.01, -0.04], [0.046, -0.046], [0.05, -0.09], [0.061, -0.135], [0.078, -0.178], [0.022, -0.196], [0.004, -0.148], [-0.006, -0.095]];
           k.add(side(soft(mag, 0.004), 0.0215, 0.0026), C.dark); for (let i = 0; i < 3; i++) k.add(side(soft([[0.006 + i * 0.013, -0.062], [0.012 + i * 0.013, -0.063], [0.016 + i * 0.013, -0.1], [0.026 + i * 0.013, -0.14], [0.037 + i * 0.0125, -0.17], [0.031 + i * 0.0125, -0.172], [0.019 + i * 0.013, -0.142], [0.0095 + i * 0.013, -0.1]], 0.0015), 0.0236, 0.0008), C.dark);
           k.add(side(soft([[0.019, -0.19], [0.08, -0.171], [0.083, -0.18], [0.021, -0.201]], 0.002), 0.0255, 0.0016), C.rubber);
-          k.light(box(0.0222, 0.0028, 0.012, 0.0004), C.pulse, { p: [0, -0.155, -0.046], r: [-0.3, 0, 0] });
+          k.add(box(0.0222, 0.0028, 0.012, 0.0004), C.bore, { p: [0, -0.155, -0.046], r: [-0.3, 0, 0] });
           // handguard: eight sides, slots along each
           const oct = (w, h, c) => [[-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c]];
           k.add(plate(oct(0.0205, 0.0225, 0.0085), 0.262, 0.0014), C.night, { p: [0, 0.043, -0.188] }); k.add(plate(oct(0.0218, 0.0238, 0.0088), 0.014, 0.0012), C.black, { p: [0, 0.043, -0.064] });
@@ -1588,7 +1627,7 @@ function createVisuals(THREE, opts = {}) {
           k.add(turn([[0, -0.07], [0.0088, -0.07], [0.0088, 0.0], [0.0077, 0.004], [0.0077, 0.07], [0, 0.07]], 18), C.black, { p: [0, 0.043, -0.375] }); // barrel
           k.add(turn([[0, -0.03], [0.0098, -0.03], [0.0108, -0.028], [0.0108, 0.014], [0.0102, 0.018], [0.0112, 0.02], [0.0112, 0.031], [0.0098, 0.032], [0.0064, 0.032], [0.0064, 0.01], [0, 0.01]], 20), C.black, { p: [0, 0.043, -0.462] });
           for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + TAU / 12; k.add(box(0.0034, 0.0016, 0.03, 0.0006), C.bore, { p: [Math.cos(a) * 0.0105, 0.043 + Math.sin(a) * 0.0105, -0.461], r: [0, 0, a + TAU / 4] }); }
-          k.light(hoop(0.0071, 0.0006, 22, 5), C.pulse, { p: [0, 0.043, -0.4942] });
+          k.add(hoop(0.0071, 0.0006, 22, 5), C.black, { p: [0, 0.043, -0.4942] });
           // stock on its tube
           k.add(turn([[0, -0.075], [0.0135, -0.075], [0.0145, -0.072], [0.0145, 0.07], [0.0168, 0.072], [0.0168, 0.079], [0, 0.079]], 20), C.black, { p: [0, 0.041, 0.29] });
           k.add(side(soft([[-0.4, 0.058], [-0.27, 0.06], [-0.262, 0.05], [-0.262, 0.02], [-0.3, 0.016], [-0.345, -0.026], [-0.372, -0.072], [-0.408, -0.074]], 0.007), 0.03, 0.006), C.dark); const hole = side(soft([[-0.385, 0.014], [-0.325, 0.014], [-0.35, -0.012], [-0.376, -0.045], [-0.388, -0.045]], 0.004), 0.0308, 0.0006); k.add(hole, C.bore);
@@ -1596,7 +1635,7 @@ function createVisuals(THREE, opts = {}) {
           redDot(k, 0.0725, 0.05);
         }) },
       }),
-      anchors: [{ in: 'frame', p: [0, 0.043, -0.5], size: 0.03, charge: 0.4, b: 0.16 }], muzzles: [{ in: 'frame', p: [0, 0.043, -0.5] }], tick() {},
+      anchors: [{ in: 'frame', p: [0, 0.043, -0.5], size: 0.03, charge: 0, b: 0 }], muzzles: [{ in: 'frame', p: [0, 0.043, -0.5] }], tick() {},
     },
     // Wood and dark steel: ribbed top cover, long curved magazine, tall front sight.
     ak47: {
@@ -1618,18 +1657,18 @@ function createVisuals(THREE, opts = {}) {
           k.add(turn([[0, -0.03], [0.0098, -0.03], [0.0098, 0.028], [0, 0.028]], 16), C.black, { p: [0, 0.0605, -0.215] }); k.add(side(soft([[0.222, 0.024], [0.25, 0.024], [0.262, 0.052], [0.254, 0.07], [0.234, 0.071], [0.222, 0.06]], 0.004), 0.02, 0.0036), C.black); // gas block
           k.add(turn([[0, -0.11], [0.0088, -0.11], [0.0078, 0.11], [0, 0.11]], 18), C.black, { p: [0, 0.034, -0.315] }); k.add(barrel(0.0026, 0.2, 0.1, 8), C.steel, { p: [0, 0.0185, -0.31] }); // barrel and rod
           k.add(side(soft([[0.362, 0.022], [0.396, 0.022], [0.394, 0.046], [0.386, 0.064], [0.374, 0.064], [0.366, 0.046]], 0.003), 0.0185, 0.003), C.black); k.add(turn([[0, 0], [0.0019, 0], [0.0015, 0.024], [0, 0.024]], 8).rotateX(Math.PI / 2), C.steel, { p: [0, 0.064, -0.38] }); for (const x of [-0.0078, 0.0078]) k.add(side(soft([[0.373, 0.06], [0.387, 0.06], [0.386, 0.097], [0.376, 0.097]], 0.002), 0.0022, 0.0008), C.black, { p: [x, 0, 0] });
-          k.light(ball(0.0013, 8, 6), C.pulse, { p: [0, 0.0885, -0.3785] });
-          k.add(turn([[0, -0.018], [0.0102, -0.018], [0.0112, -0.016], [0.0112, 0.014], [0.0104, 0.018], [0.0066, 0.018], [0.0066, 0.002], [0, 0.002]], 18), C.black, { p: [0, 0.034, -0.44] }); k.light(hoop(0.0074, 0.0006, 22, 5), C.scatter, { p: [0, 0.034, -0.458] });
+          k.light(ball(0.0013, 8, 6), 0xd8dccf, { p: [0, 0.0885, -0.3785] });
+          k.add(turn([[0, -0.018], [0.0102, -0.018], [0.0112, -0.016], [0.0112, 0.014], [0.0104, 0.018], [0.0066, 0.018], [0.0066, 0.002], [0, 0.002]], 18), C.black, { p: [0, 0.034, -0.44] }); k.add(hoop(0.0074, 0.0006, 22, 5), C.black, { p: [0, 0.034, -0.458] });
           // magazine: an even curve, pressed ribs
           const arcAt = (t, w) => { const a = t * 0.92, R = 0.205, cx = 0.228, cy = -0.012; return [cx - Math.cos(a) * (R + w), cy - Math.sin(a) * (R + w)]; }, band = (w0, w1, t0, t1, n = 12) => { const L = []; for (let i = 0; i <= n; i++) L.push(arcAt(t0 + (t1 - t0) * i / n, w1)); for (let i = n; i >= 0; i--) L.push(arcAt(t0 + (t1 - t0) * i / n, w0)); return L; };
           k.add(side(band(-0.03, 0.03, 0, 1), 0.0225, 0.0024), C.black); for (const w of [-0.017, 0, 0.017]) k.add(side(band(w - 0.0032, w + 0.0032, 0.2, 0.93), 0.0256, 0.0016), C.black); for (let i = 0; i < 6; i++) k.add(side(band(0.026, 0.0325, 0.2 + i * 0.12, 0.235 + i * 0.12, 2), 0.0236, 0.001), C.black); k.add(side(band(-0.032, 0.032, 0.98, 1.02, 2), 0.0262, 0.0016), C.black);
           k.add(side(soft([[-0.014, -0.014], [-0.006, -0.014], [-0.008, -0.036], [-0.014, -0.034]], 0.002), 0.012, 0.001), C.steel); // magazine catch
           // stock
           k.add(side(soft([[-0.2, 0.033], [-0.2, -0.008], [-0.25, -0.022], [-0.425, -0.092], [-0.438, 0.012], [-0.3, 0.03]], 0.008), 0.032, 0.009), C.wood, { grain: false }); k.add(side(soft([[-0.424, -0.095], [-0.431, -0.095], [-0.445, 0.013], [-0.437, 0.0145]], 0.002), 0.0325, 0.0016), C.steel);
-          lamps(k, 0.0163, 0.0225, 0.14, 0.03, 0.0024, C.scatter);
+          slot(k, 0.0163, 0.0225, 0.14, 0.03, 0.0024);
         }) },
       }),
-      anchors: [{ in: 'frame', p: [0, 0.034, -0.465], size: 0.03, charge: 0.4, b: 0.16 }], muzzles: [{ in: 'frame', p: [0, 0.034, -0.465] }], tick() {},
+      anchors: [{ in: 'frame', p: [0, 0.034, -0.465], size: 0.03, charge: 0, b: 0 }], muzzles: [{ in: 'frame', p: [0, 0.034, -0.465] }], tick() {},
     },
     // Sand-coloured heavy rifle: one long upper with rails all round, boot-shaped stock, wide window sight.
     scar: {
@@ -1648,18 +1687,18 @@ function createVisuals(THREE, opts = {}) {
           k.add(box(0.017, 0.006, 0.12, 0.0012), C.black, { p: [0, 0.0185, -0.2] });
           // barrel, gas block, muzzle
           k.add(turn([[0, -0.08], [0.0098, -0.08], [0.0098, -0.01], [0.0084, -0.004], [0.0084, 0.08], [0, 0.08]], 18), C.black, { p: [0, 0.041, -0.345] }); k.add(side(soft([[0.27, 0.03], [0.302, 0.03], [0.302, 0.05], [0.296, 0.07], [0.274, 0.07]], 0.003), 0.022, 0.003), C.black); k.add(turn([[0, -0.012], [0.0055, -0.012], [0.0055, 0.014], [0.0045, 0.016], [0, 0.016]], 14), C.steel, { p: [0, 0.0615, -0.312] });
-          k.add(turn([[0, -0.034], [0.0104, -0.034], [0.0118, -0.031], [0.0118, 0.028], [0.0108, 0.034], [0.0068, 0.034], [0.0068, 0.012], [0, 0.012]], 20), C.black, { p: [0, 0.041, -0.442] }); for (const z of [-0.428, -0.444, -0.46]) k.add(box(0.0242, 0.0058, 0.0085, 0.001), C.bore, { p: [0, 0.041, z] }); k.light(hoop(0.0076, 0.0006, 22, 5), C.rail, { p: [0, 0.041, -0.4762] });
+          k.add(turn([[0, -0.034], [0.0104, -0.034], [0.0118, -0.031], [0.0118, 0.028], [0.0108, 0.034], [0.0068, 0.034], [0.0068, 0.012], [0, 0.012]], 20), C.black, { p: [0, 0.041, -0.442] }); for (const z of [-0.428, -0.444, -0.46]) k.add(box(0.0242, 0.0058, 0.0085, 0.001), C.bore, { p: [0, 0.041, z] }); k.add(hoop(0.0076, 0.0006, 22, 5), C.black, { p: [0, 0.041, -0.4762] });
           // magazine
           k.add(side(soft([[-0.012, -0.044], [0.052, -0.05], [0.058, -0.1], [0.068, -0.146], [0.006, -0.16], [-0.004, -0.11]], 0.004), 0.0248, 0.0028), C.black); for (let i = 0; i < 3; i++) k.add(side(soft([[0.004 + i * 0.015, -0.066], [0.011 + i * 0.015, -0.0665], [0.016 + i * 0.015, -0.104], [0.024 + i * 0.015, -0.138], [0.016 + i * 0.015, -0.14], [0.009 + i * 0.015, -0.105]], 0.0016), 0.0274, 0.0014), C.black); k.add(side(soft([[0.003, -0.156], [0.07, -0.141], [0.072, -0.15], [0.004, -0.166]], 0.002), 0.029, 0.002), C.dark);
           // folding stock
           k.add(box(0.03, 0.05, 0.02, 0.003), C.black, { p: [0, 0.04, 0.21] });
           k.add(side(soft([[-0.216, 0.066], [-0.216, 0.012], [-0.27, 0.004], [-0.312, -0.03], [-0.336, -0.078], [-0.402, -0.082], [-0.41, -0.05], [-0.402, 0.05], [-0.39, 0.062]], 0.012), 0.034, 0.006), C.sand); k.add(side(soft([[-0.236, 0.06], [-0.24, 0.078], [-0.35, 0.08], [-0.366, 0.062]], 0.007), 0.031, 0.007), C.sand); for (let i = 0; i < 4; i++) k.add(box(0.0352, 0.0028, 0.06, 0.0008), C.bore, { p: [0, 0.044 - i * 0.0075, 0.32] }); screw(k, 0.0173, 0.018, 0.252, 0.0048, { c: C.black });
           k.add(side(soft([[-0.4, -0.088], [-0.411, -0.088], [-0.42, -0.05], [-0.413, 0.054], [-0.402, 0.054], [-0.409, -0.05]], 0.004), 0.0375, 0.005), C.rubber);
-          lamps(k, 0.0192, 0.0345, 0.135, 0.05, 0.0026, C.rail);
+          slot(k, 0.0192, 0.0345, 0.135, 0.05, 0.0026);
           windowSight(k, 0.0775, 0.035);
         }) },
       }),
-      anchors: [{ in: 'frame', p: [0, 0.041, -0.482], size: 0.03, charge: 0.4, b: 0.16 }], muzzles: [{ in: 'frame', p: [0, 0.041, -0.482] }], tick() {},
+      anchors: [{ in: 'frame', p: [0, 0.041, -0.482], size: 0.03, charge: 0, b: 0 }], muzzles: [{ in: 'frame', p: [0, 0.041, -0.482] }], tick() {},
     },
     // Three barrels, walnut stock and pump.
     scatter: {
@@ -1667,25 +1706,25 @@ function createVisuals(THREE, opts = {}) {
       parts: () => ({
         frame: { geo: K((k) => {
           grip(k, -0.1, C.wood);
-          k.add(slab(0.05, 0.078, 0.24, 0.012, 0.003), C.frame, { p: [0, 0.018, 0.055] });
-          k.add(side(soft([[-0.16, -0.008], [0.045, -0.012], [0.05, 0.03], [-0.155, 0.036]], 0.008), 0.0535, 0.0016), C.shell2); for (const z of [-0.03, 0.14]) screw(k, 0.0272, 0.012, z, 0.0042);
+          k.add(slab(0.05, 0.078, 0.24, 0.012, 0.003), C.night, { p: [0, 0.018, 0.055] });
+          k.add(side(soft([[-0.16, -0.008], [0.045, -0.012], [0.05, 0.03], [-0.155, 0.036]], 0.008), 0.0535, 0.0016), C.slate); for (const z of [-0.03, 0.14]) screw(k, 0.0272, 0.012, z, 0.0042);
           k.add(slab(0.032, 0.014, 0.2, 0.004, 0.0015), C.black, { p: [0, 0.06, 0.05] }); railTop(k, 0.0665, -0.03, 0.12, 0.018);
           k.add(side(soft([[-0.385, -0.088], [-0.365, 0.026], [-0.29, 0.026], [-0.172, 0.044], [-0.172, -0.012], [-0.23, -0.02]], 0.014), 0.036, 0.01), C.wood, { grain: false }); k.add(side(soft([[-0.398, -0.088], [-0.383, -0.09], [-0.363, 0.028], [-0.378, 0.03]], 0.004), 0.034, 0.005), C.rubber);
-          lamps(k, 0.0271, 0.02, 0.06, 0.05, 0.003, C.scatter);
+          slot(k, 0.0271, 0.02, 0.06, 0.05, 0.003);
           k.add(slab(0.0545, 0.02, 0.05, 0.004, 0.001), C.bore, { p: [0, 0.041, 0.0] }); k.add(turn([[0, -0.018], [0.0085, -0.018], [0.0085, 0.018], [0, 0.018]], 14), C.brass, { p: [0.0195, 0.041, 0.0] }); // shell in the port
           k.add(barrel(0.011, 0.19, 0.5, 14), C.black, { p: [0, -0.026, -0.15] });
         }) },
         barrels: { p: [0, 0.028, -0.17], geo: K((k) => {
           for (let i = 0; i < 3; i++) {
             const a = i * TAU / 3 + TAU / 4, p = [Math.cos(a) * 0.0175, Math.sin(a) * 0.0175, 0];
-            k.add(barrel(0.0152, 0.25, 0.74, 16), C.steel, { p: [p[0], p[1], -0.01] }); k.light(disc(0.0105, 0.001, 12), C.scatter, { p: [p[0], p[1], -0.095] });
+            k.add(barrel(0.0152, 0.25, 0.74, 16), C.steel, { p: [p[0], p[1], -0.01] }); k.add(disc(0.0105, 0.001, 12), C.black, { p: [p[0], p[1], -0.095] });
           }
           for (const z of [-0.1, -0.02]) k.add(turn([[0.03, -0.006], [0.035, -0.006], [0.0362, -0.004], [0.0362, 0.004], [0.035, 0.006], [0.03, 0.006]], 20), C.black, { p: [0, 0, z] });
-          k.add(turn([[0.014, -0.03], [0.036, -0.03], [0.039, -0.026], [0.039, 0.022], [0.034, 0.028], [0.014, 0.028]], 20), C.frame, { p: [0, 0, 0.086] }); k.light(hoop(0.0362, 0.0011, 26, 5), C.scatter, { p: [0, 0, 0.055] });
+          k.add(turn([[0.014, -0.03], [0.036, -0.03], [0.039, -0.026], [0.039, 0.022], [0.034, 0.028], [0.014, 0.028]], 20), C.night, { p: [0, 0, 0.086] }); k.add(hoop(0.0362, 0.0011, 26, 5), C.black, { p: [0, 0, 0.055] });
         }) },
         pump: { p: [0, -0.028, -0.15], geo: K((k) => { k.add(turn([[0.012, -0.058], [0.022, -0.058], [0.0255, -0.05], [0.0265, 0], [0.0245, 0.046], [0.02, 0.054], [0.012, 0.054]], 18), C.wood, { s: [1, 0.92, 1] }); for (let i = 0; i < 6; i++) k.add(turn([[0.02, -0.0014], [0.0268, -0.0014], [0.0268, 0.0014], [0.02, 0.0014]], 18), C.bore, { p: [0, 0, -0.03 + i * 0.011], s: [1, 0.92, 1] }); }) },
       }),
-      anchors: [{ in: 'barrels', p: [0, 0, -0.14], size: 0.05, charge: 1, b: 0.25 }], muzzles: [0, 1, 2].map((i) => ({ in: 'barrels', p: [Math.cos(i * TAU / 3 + TAU / 4) * 0.0175, Math.sin(i * TAU / 3 + TAU / 4) * 0.0175, -0.14] })),
+      anchors: [{ in: 'barrels', p: [0, 0, -0.14], size: 0.05, charge: 0, b: 0 }], muzzles: [0, 1, 2].map((i) => ({ in: 'barrels', p: [Math.cos(i * TAU / 3 + TAU / 4) * 0.0175, Math.sin(i * TAU / 3 + TAU / 4) * 0.0175, -0.14] })),
       init(m) { m.turn = 0; m.turnTo = 0; }, onFire(m) { m.turnTo += TAU / 3; },
       tick(m, dt) { m.turn = damp(m.turn, m.turnTo, 9, dt); m.part.barrels.rotation.z = m.turn; m.part.pump.position.z = -0.15 + Math.sin(clamp01(m.kick * 1.1) * Math.PI) * 0.055; },
     },
@@ -1701,21 +1740,21 @@ function createVisuals(THREE, opts = {}) {
         return {
           frame: { geo: K((k) => {
             grip(k, -0.13);
-            k.add(slab(0.046, 0.076, 0.25, 0.01, 0.003), C.frame, { p: [0, 0.01, 0.115] }); k.add(side(soft([[-0.225, -0.012], [-0.09, -0.016], [-0.085, 0.03], [-0.22, 0.034]], 0.007), 0.0495, 0.0015), C.shell); for (const z of [0.105, 0.21]) screw(k, 0.0252, 0.022, z, 0.004);
+            k.add(slab(0.046, 0.076, 0.25, 0.01, 0.003), C.night, { p: [0, 0.01, 0.115] }); k.add(side(soft([[-0.225, -0.012], [-0.09, -0.016], [-0.085, 0.03], [-0.22, 0.034]], 0.007), 0.0495, 0.0015), C.night); for (const z of [0.105, 0.21]) screw(k, 0.0252, 0.022, z, 0.004);
             k.add(side(soft([[-0.4, -0.075], [-0.385, 0.03], [-0.24, 0.036], [-0.24, -0.02], [-0.29, -0.024]], 0.01), 0.03, 0.007), C.dark); k.add(side(soft([[-0.412, -0.076], [-0.398, -0.077], [-0.383, 0.032], [-0.396, 0.033]], 0.003), 0.032, 0.005), C.rubber);
-            k.light(box(0.006, 0.006, 0.42, 0.002), 0xb9beff, { p: [0, 0.01, -0.22] });
+            k.add(box(0.006, 0.006, 0.42, 0.002), C.copper, { p: [0, 0.01, -0.22] });
             k.add(turn([[0, -0.045], [0.021, -0.045], [0.021, 0.045], [0, 0.045]], 18), C.black, { p: [0, 0.01, 0.036] }); for (let i = 0; i < 12; i++) k.add(hoop(0.0225, 0.0034, 22, 7), C.copper, { p: [0, 0.01, -0.004 + i * 0.0072], surf: [METAL, 0.24, 1] }); // windings
-            lamps(k, 0.025, 0.036, 0.16, 0.07, 0.0026, C.rail);
+            slot(k, 0.025, 0.036, 0.16, 0.07, 0.0026);
             railTop(k, 0.049, 0.0, 0.2, 0.02);
             k.add(turn([[0.0125, -0.075], [0.0175, -0.075], [0.018, -0.045], [0.0125, -0.03], [0.0125, 0.03], [0.0205, 0.05], [0.0205, 0.082], [0.0175, 0.083], [0.0165, 0.07], [0, 0.07]], 20), C.black, { p: [0, 0.088, 0.09] });
             k.add(turn([[0, 0], [0.0166, 0]], 20), 0x1a2440, { p: [0, 0.088, 0.018], surf: [POLISHED, 0.06, 1] }); k.add(turn([[0, 0], [0.0145, 0]], 18), 0x141c30, { p: [0, 0.088, 0.163], surf: [POLISHED, 0.06, 1] });
-            for (const z of [0.062, 0.118]) { k.add(turn([[0.0125, -0.006], [0.0155, -0.006], [0.0155, 0.006], [0.0125, 0.006]], 18), C.frame, { p: [0, 0.088, z] }); k.add(box(0.014, 0.022, 0.011, 0.0015), C.frame, { p: [0, 0.066, z] }); }
+            for (const z of [0.062, 0.118]) { k.add(turn([[0.0125, -0.006], [0.0155, -0.006], [0.0155, 0.006], [0.0125, 0.006]], 18), C.night, { p: [0, 0.088, z] }); k.add(box(0.014, 0.022, 0.011, 0.0015), C.night, { p: [0, 0.066, z] }); }
             k.add(turn([[0, 0], [0.0075, 0], [0.0075, 0.009], [0.0065, 0.011], [0, 0.011]], 14).rotateX(-Math.PI / 2).rotateX(Math.PI), C.black, { p: [0, 0.099, 0.09] }); k.add(turn([[0, 0], [0.0075, 0], [0.0075, 0.009], [0.0065, 0.011], [0, 0.011]], 14).rotateY(-Math.PI / 2), C.black, { p: [0.011, 0.088, 0.09] });
           }) },
           railT: { geo: bar(true) }, railB: { geo: bar(false) },
         };
       },
-      anchors: [{ in: 'frame', p: [0, 0.01, -0.45], size: 0.05, charge: 1.4, b: 0.3 }, { in: 'frame', p: [0, 0.01, -0.25], size: 0.07, charge: 0.4, b: 0.2 }], muzzles: [{ in: 'frame', p: [0, 0.01, -0.47] }],
+      anchors: [{ in: 'frame', p: [0, 0.01, -0.45], size: 0.05, charge: 0, b: 0 }, { in: 'frame', p: [0, 0.01, -0.25], size: 0.07, charge: 0, b: 0 }], muzzles: [{ in: 'frame', p: [0, 0.01, -0.47] }],
       tick(m) { const o = m.chargeNow * 0.006 + m.kick * 0.01; m.part.railT.position.y = o; m.part.railB.position.y = -o; m.rig.position.x = m.chargeNow * Math.sin(m.t * 90) * 0.0012; },
     },
     // Six turning barrels over a drum of light cells. Small recoil, made for 14 shots a second.
@@ -1724,15 +1763,15 @@ function createVisuals(THREE, opts = {}) {
       parts: () => ({
         frame: { geo: K((k) => {
           grip(k, -0.13);
-          k.add(slab(0.066, 0.074, 0.29, 0.011, 0.003), C.frame, { p: [0, 0.006, 0.09] });
-          k.add(side(soft([[-0.205, -0.02], [0.03, -0.022], [0.036, 0.02], [-0.198, 0.026]], 0.007), 0.0705, 0.0016), C.shell);
+          k.add(slab(0.066, 0.074, 0.29, 0.011, 0.003), C.night, { p: [0, 0.006, 0.09] });
+          k.add(side(soft([[-0.205, -0.02], [0.03, -0.022], [0.036, 0.02], [-0.198, 0.026]], 0.007), 0.0705, 0.0016), C.night);
           for (const [y, z] of [[0.014, -0.022], [-0.012, -0.02], [0.016, 0.19], [-0.01, 0.193]]) screw(k, 0.0357, y, z, 0.0036);
-          k.add(slab(0.054, 0.016, 0.2, 0.006, 0.002), C.shell, { p: [0, 0.05, 0.09] }); k.add(turn([[0, -0.028], [0.0045, -0.028], [0.0045, 0.028], [0, 0.028]], 12).rotateY(Math.PI / 2), C.steel, { p: [0, 0.052, -0.013] }); k.add(box(0.026, 0.006, 0.016, 0.0015), C.black, { p: [0, 0.052, 0.195] }); // feed cover, hinge, latch
+          k.add(slab(0.054, 0.016, 0.2, 0.006, 0.002), C.night, { p: [0, 0.05, 0.09] }); k.add(turn([[0, -0.028], [0.0045, -0.028], [0.0045, 0.028], [0, 0.028]], 12).rotateY(Math.PI / 2), C.steel, { p: [0, 0.052, -0.013] }); k.add(box(0.026, 0.006, 0.016, 0.0015), C.black, { p: [0, 0.052, 0.195] }); // feed cover, hinge, latch
           railTop(k, 0.0575, 0.0, 0.18);
           { const arc = [], n = 14; for (let i = 0; i <= n; i++) { const a = (-168 + i * 156 / n) * Math.PI / 180; arc.push([Math.cos(a) * 0.0538, 0.012 + Math.sin(a) * 0.0538]); } for (let i = n; i >= 0; i--) { const a = (-168 + i * 156 / n) * Math.PI / 180; arc.push([Math.cos(a) * 0.0512, 0.012 + Math.sin(a) * 0.0512]); }
             k.add(plate(arc, 0.15, 0.0006), C.dark, { p: [0, 0, -0.183] }); } // heat guard under the barrels, where the left hand holds
           for (const x of [-0.0085, 0.0085]) k.add(side(soft([[-0.168, 0.062], [-0.15, 0.062], [-0.154, 0.086], [-0.163, 0.086]], 0.003), 0.003, 0.0008), C.black, { p: [x, 0, 0] }); k.add(hoop(0.0062, 0.0014, 18, 6), C.black, { p: [0, 0.079, 0.158] }); // rear sight
-          lamps(k, 0.0354, 0.006, 0.075, 0.075, 0.0034, C.machinegun);
+          slot(k, 0.0354, 0.006, 0.075, 0.075, 0.0034);
           k.add(box(0.071, 0.012, 0.05, 0.0008), C.bore, { p: [0, 0.029, 0.03] }); k.add(turn([[0, 0], [0.0045, 0], [0.0045, 0.016], [0.008, 0.018], [0.008, 0.03], [0.006, 0.033], [0, 0.033]], 14).rotateY(-Math.PI / 2), C.black, { p: [0.034, 0.029, 0.016] }); // charging handle
           k.add(turn([[0, -0.05], [0.0145, -0.05], [0.0145, 0.05], [0, 0.05]], 16), C.black, { p: [0, 0.008, 0.268] });
           k.add(side(soft([[-0.352, -0.08], [-0.34, 0.032], [-0.285, 0.034], [-0.262, 0.022], [-0.262, -0.006], [-0.3, -0.02], [-0.325, -0.078]], 0.008), 0.036, 0.008), C.dark); k.add(side(soft([[-0.366, -0.082], [-0.35, -0.083], [-0.338, 0.034], [-0.353, 0.035]], 0.004), 0.038, 0.006), C.rubber);
@@ -1748,19 +1787,19 @@ function createVisuals(THREE, opts = {}) {
         barrels: { p: [0, 0.012, -0.21], geo: K((k) => {
           for (let i = 0; i < 6; i++) {
             const a = i * TAU / 6 + TAU / 4, x = Math.cos(a) * 0.027, y = Math.sin(a) * 0.027;
-            k.add(turn([[0, -0.125], [0.0095, -0.125], [0.0095, 0.09], [0.0112, 0.094], [0.0112, 0.121], [0.0102, 0.123], [0.0066, 0.123], [0.0058, 0.12], [0.0058, 0.1], [0, 0.1]], 14), C.steel, { p: [x, y, 0] }); k.light(disc(0.0055, 0.001, 10), C.machinegun, { p: [x, y, -0.104] });
+            k.add(turn([[0, -0.125], [0.0095, -0.125], [0.0095, 0.09], [0.0112, 0.094], [0.0112, 0.121], [0.0102, 0.123], [0.0066, 0.123], [0.0058, 0.12], [0.0058, 0.1], [0, 0.1]], 14), C.steel, { p: [x, y, 0] }); k.add(disc(0.0055, 0.001, 10), C.black, { p: [x, y, -0.104] });
           }
           k.add(barrel(0.011, 0.2, 0.5, 12), C.black);
           for (const z of [-0.085, 0.0]) k.add(turn([[0.01, -0.0045], [0.037, -0.0045], [0.0385, -0.003], [0.0385, 0.003], [0.037, 0.0045], [0.01, 0.0045]], 22), C.black, { p: [0, 0, z] });
-          k.light(hoop(0.0382, 0.0011, 26, 5), C.machinegun, { p: [0, 0, 0] });
+          k.add(hoop(0.0382, 0.0011, 26, 5), C.black, { p: [0, 0, 0] });
         }) },
         drum: { p: [0, -0.078, -0.03], geo: K((k) => {
           k.add(turn([[0, -0.034], [0.018, -0.034], [0.022, -0.037], [0.044, -0.037], [0.0555, -0.031], [0.0565, -0.028], [0.0565, -0.006], [0.0548, -0.004], [0.0548, 0.004], [0.0565, 0.006], [0.0565, 0.028], [0.0555, 0.031], [0.044, 0.037], [0.022, 0.037], [0.018, 0.034], [0, 0.034]], 26).rotateY(Math.PI / 2), C.olive);
-          for (let i = 0; i < 6; i++) { const a = i * TAU / 6, y = Math.cos(a) * 0.033, z = Math.sin(a) * 0.033; k.add(turn([[0, 0], [0.0088, 0], [0.0088, 0.0015], [0.0074, 0.0024], [0.0066, 0.001], [0, 0.001]], 16).rotateY(-Math.PI / 2), C.black, { p: [0.0365, y, z], mirror: true }); k.light(ball(0.0062, 10, 6), C.machinegun, { p: [0.0372, y, z], s: [0.25, 1, 1], mirror: true }); }
+          for (let i = 0; i < 6; i++) { const a = i * TAU / 6, y = Math.cos(a) * 0.033, z = Math.sin(a) * 0.033; k.add(turn([[0, 0], [0.0088, 0], [0.0088, 0.0015], [0.0074, 0.0024], [0.0066, 0.001], [0, 0.001]], 16).rotateY(-Math.PI / 2), C.black, { p: [0.0365, y, z], mirror: true }); k.add(ball(0.0062, 10, 6), C.black, { p: [0.0372, y, z], s: [0.25, 1, 1], mirror: true }); }
           k.add(turn([[0, -0.041], [0.0105, -0.041], [0.012, -0.0395], [0.012, 0.0395], [0.0105, 0.041], [0, 0.041]], 16).rotateY(Math.PI / 2), C.brass);
         }) },
       }),
-      anchors: [{ in: 'frame', p: [0, 0.03, -0.345], size: 0.035, charge: 0.2, b: 0.25 }], muzzles: [{ in: 'frame', p: [0, 0.039, -0.345] }],
+      anchors: [{ in: 'frame', p: [0, 0.03, -0.345], size: 0.035, charge: 0, b: 0 }], muzzles: [{ in: 'frame', p: [0, 0.039, -0.345] }],
       tick(m, dt) {
         m.spinNow = damp(m.spinNow, m.spin, 7, dt);
         m.part.barrels.rotation.z += m.spinNow * 14 * TAU / 6 * dt; // one barrel per shot at 14 shots a second
@@ -1853,7 +1892,7 @@ function createVisuals(THREE, opts = {}) {
   /* ---------- gloved hands ---------- */
   // Sculpted shapes from hands.bin. Each sits on the part it holds, so it moves with the recoil, the pump and the slash.
   const HOLDS = {
-    pulse: [['grip', 'rig', [0, 0, 0]], ['wrap', 'rig', [0, 0, 0], 'support']], scatter: [['grip', 'rig', [0, 0, 0.025]], ['cup', 'pump', [0, 0, 0], 'support']],
+    pulse: [['grip', 'rig', [0, 0, 0.055]], ['cup', 'rig', [0, 0.0405, -0.2], 'support']], scatter: [['grip', 'rig', [0, 0, 0.025]], ['cup', 'pump', [0, 0, 0], 'support']],
     rail: [['grip', 'rig', [0, 0, 0.055]], ['cup', 'rig', [0, -0.006, -0.15], 'support']], machinegun: [['grip', 'rig', [0, 0, 0.055]], ['cupWide', 'rig', [0, 0.012, -0.185], 'support']],
     deagle: [['grip', 'rig', [0, 0, 0]], ['wrap', 'rig', [0, 0, 0], 'support']], ar15: [['grip', 'rig', [0, 0, 0.055]], ['cup', 'rig', [0, 0.0415, -0.18], 'support']],
     ak47: [['grip', 'rig', [0, 0, 0.055]], ['cup', 'rig', [0, 0.031, -0.125], 'support']], scar: [['grip', 'rig', [0, 0, 0.055]], ['cup', 'rig', [0, 0.0405, -0.185], 'support']],
@@ -1983,7 +2022,7 @@ function createVisuals(THREE, opts = {}) {
           limb(k, 0.058, 0.044, 0.38); k.add(turn([[0, -0.05], [0.042, -0.046], [0.062, -0.02], [0.062, 0.01], [0.03, 0.04], [0, 0.042]], 12).rotateY(Math.PI), C.shell2, { p: [0, 0.0, -0.05] }); guard(k, 0.098, 0.25, 0.056, -0.205, -0.047, C.shell, 0.012); k.light(box(0.03, 0.005, 0.004, 0.001), 0xffffff, { p: [0, -0.13, -0.0755] });
           k.add(side(soft([[-0.09, -0.46], [0.17, -0.46], [0.175, -0.43], [0.1, -0.39], [0.05, -0.34], [-0.07, -0.34]], 0.03), 0.09, 0.016), C.rubber); k.add(slab(0.092, 0.03, 0.09, 0.01, 0.008), C.shell2, { p: [0, -0.405, -0.1], r: [0.35, 0, 0] });
         });
-        const gun = BLASTERS.pulse.parts(), sides = {};
+        const gun = BLASTERS.deagle.parts(), sides = {};
         for (const [n, x] of [['L', -1], ['R', 1]]) Object.assign(sides, {
           ['arm' + n]: { geo: arm, in: 'chest', p: [x * 0.225, 0.37, 0.01] }, ['fore' + n]: { geo: fore, in: 'arm' + n, p: [0, -0.285, 0] },
           ['thigh' + n]: { geo: thigh, in: 'hips', p: [x * 0.105, -0.03, 0] }, ['shin' + n]: { geo: shin, in: 'thigh' + n, p: [0, -0.43, 0] },
@@ -2126,7 +2165,7 @@ function createVisuals(THREE, opts = {}) {
       this.mat = new THREE.ShaderMaterial({ uniforms: { map: { value: map }, bumps: { value: bumps }, mask: { value: mask }, detail: shared.detail, lamp: shared.lamp, lo: { value: new V3(...H.lo) }, size: { value: new V3(...H.size) }, tint: { value: new THREE.Color(1, 1, 1) }, skinBody: { value: new V3() }, skinHead: { value: new V3() }, hairColor: { value: new THREE.Color() }, shirt: { value: new THREE.Color() }, beard: { value: 0 }, shaved: { value: 0 }, fade: { value: 0 }, flash: { value: 0 }, fadeColor: { value: new THREE.Color(color) } }, vertexShader: humanVert, fragmentShader: humanFrag, side: THREE.DoubleSide, defines: { HAND: flip ? '-1.0' : '1.0', ...(LOW ? {} : { BUMP: '' }) } });
       this.mesh = new THREE.SkinnedMesh(geo.short, this.mat); this.mesh.frustumCulled = false; this.rig.add(this.bones[0], this.mesh);
       this.skeleton = new THREE.Skeleton(this.bones, H.rest.map((r) => new THREE.Matrix4().makeTranslation(-r[0], -r[1], -r[2]))); this.mesh.bind(this.skeleton, new THREE.Matrix4());
-      if (armed) { this.gun = new Model('blaster', 'pulse', BLASTERS.pulse); this.rig.add(this.gun.object3d); }
+      if (armed) { this.gun = new Model('blaster', 'deagle', BLASTERS.deagle); this.rig.add(this.gun.object3d); }
       this.setLook(look); this.pose(0); live.add(this);
     }
     // { skin, hair, hairColor, beard, shirt }: names from vis.looks, or colours as numbers. Leave out what should not change.

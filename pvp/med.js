@@ -1,5 +1,5 @@
 // Med kits: the numbers, the host's rules and the "are you walking?" check. No DOM.
-import { rushDetector } from './rush.js?v=31';
+import { rushDetector } from './rush.js?v=32';
 
 /** heal: health per kit. ms: how long it takes. start: kits at the start of a life. max: how many you can carry. */
 export const MED = { heal: 75, ms: 4000, start: 1, max: 3 };
@@ -52,7 +52,7 @@ export class Meds {
   /** A kit from a crate. One per interval, and one may be saved up, because players reach crates at uneven times. */
   take(id) {
     const p = this.m.players.get(id), now = this.m.now(), every = this.m.conf.healEveryMs;
-    if (this.m.rounds || this.m.phase !== 'live' || !p?.alive || p.meds >= MED.max || now < p.healAt - every) return false;
+    if (this.m.rounds || !this.m.on('meds') || this.m.phase !== 'live' || !p?.alive || p.meds >= MED.max || now < p.healAt - every) return false;
     p.healAt = Math.max(now, p.healAt) + every;
     p.meds++;
     return true;
