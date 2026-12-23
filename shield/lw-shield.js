@@ -216,7 +216,7 @@
   }
 
   // The steel plate across the top: name above, health below. Redrawn only when one of them changes.
-  const PLATE = { x: .7, y0: .47, y1: .85 }, TAG = { x: .46, y0: .5, y1: .73 };   // the front plate, and the small one inside
+  const PLATE = { x0: -.7, x1: .7, y0: .47, y1: .85 }, TAG = { x0: -.1, x1: .68, y0: .52, y1: .72 };   // the front plate, and the small one inside, right of the buttons
   function drawPlate(c, name, hp) {
     const g = c.getContext('2d'), W = c.width, H = c.height, k = Math.min(1, Math.max(0, hp / 100)), low = hp <= 30, font = '"Saira Extra Condensed","Arial Narrow",Impact,"Noto Sans Devanagari",sans-serif';
     const s = g.createLinearGradient(0, 0, 0, H); s.addColorStop(0, '#3b4146'); s.addColorStop(.5, '#22272b'); s.addColorStop(1, '#15191c'); g.fillStyle = s; g.fillRect(0, 0, W, H);
@@ -256,7 +256,7 @@
       float k = crack(p * vec2(3.4, 2.1) + rough), line = 1. - smoothstep(.006, .034 * grow + .008, k);
       c = mix(c, vec3(.05, .03, .02), line * grow * .95);
       c += vec3(1., .5, .16) * (1. - smoothstep(0., .014, k)) * grow * (.6 + .25 * sin(t * 5.)) * (1. - broken);
-      vec2 q = (p - vec2(${-P.x}, ${P.y0})) / vec2(${2 * P.x}, ${(P.y1 - P.y0).toFixed(3)}); bool on = q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.;
+      vec2 q = (p - vec2(${P.x0}, ${P.y0})) / vec2(${(P.x1 - P.x0).toFixed(3)}, ${(P.y1 - P.y0).toFixed(3)}); bool on = q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.;
       if (on) c = texture2D(plate, q).rgb * (.8 + .3 * l.x) + l.y * .5;
       for (int i = 0; i < 4; i++) { float a = t - hits[i].z; if (a < .5) { float d = distance(p, hits[i].xy); c += (color * exp(-pow((d - a * 2.6) * 8., 2.)) + vec3(1., .85, .6) * exp(-d * d * 60.) * 1.6) * (1. - a / .5) * (on ? .35 : 1.); } }
       c += color * flash * .08; if (broken > .5 && !on) c = mix(vec3(dot(c, vec3(.33))), c, .3) * .5;
