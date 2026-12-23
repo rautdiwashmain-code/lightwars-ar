@@ -24,7 +24,7 @@ function createVisuals(THREE, opts = {}) {
     shell: 0xe6eae2, shell2: 0xc3c9c0, frame: 0x4d5853, dark: 0x2e3633, steel: 0x8c9891, gold: 0xe2b04a,
     scout: 0xffa52e, striker: 0xff4260, tank: 0xff7420, kamikaze: 0xff2446, sniper: 0xff4fb0, node: 0xff4260,
     warden: 0xa066ff, hydra: 0xff5a24, overlord: 0xff2f5e,
-    pulse: 0xd2ff3c, scatter: 0x4dffa6, rail: 0x7d86ff,
+    pulse: 0xd2ff3c, scatter: 0x4dffa6, rail: 0x7d86ff, machinegun: 0xd2ff3c, sight: 0xd2ff3c,
     rocket: 0xff8a2a, grenade: 0xd2ff3c, flashbang: 0xeaf6ff, pickup: 0x59d8ff,
   };
 
@@ -51,15 +51,37 @@ function createVisuals(THREE, opts = {}) {
     t.colorSpace = THREE.SRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
     return t;
   }
-  // Effects atlas, 4 x 2 cells: glow, ring, streak, smoke / flare, hex, shard, blank
-  const GLOW = 0, RING = 1, STREAK = 2, SMOKE = 3, FLARE = 4, HEX = 5;
+  // Effects atlas, 4 x 5 cells: glow, ring, streak, smoke / flare, hex, dot, small spot / two splashes, two bursts / scorch, then ink outlines
+  const GLOW = 0, RING = 1, STREAK = 2, SMOKE = 3, FLARE = 4, HEX = 5, DOT = 6, SPOT = 7, SPLASH = 8, BURST = 10, SCORCH = 12, OUTLINE = 6;
   function atlasTexture() {
-    const s = 128, W = s * 4, H = s * 2, d = new Uint8Array(W * H);
+    const s = 160, W = s * 4, H = s * 5, d = new Uint8Array(W * H);
     const hash = (x, y) => { const q = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return q - Math.floor(q); };
     const noise = (x, y) => {
       const xi = Math.floor(x), yi = Math.floor(y), a = x - xi, b = y - yi, sx = a * a * (3 - 2 * a), sy = b * b * (3 - 2 * b);
       return (hash(xi, yi) * (1 - sx) + hash(xi + 1, yi) * sx) * (1 - sy) + (hash(xi, yi + 1) * (1 - sx) + hash(xi + 1, yi + 1) * sx) * sy;
     };
+    // Ink shape: a lumpy pool with tapered runs and loose drops, melted together. Hard edged, like a comic panel.
+    const splat = (seed, core, arms, reach, loose) => {
+      const h = (i) => hash(seed * 7.3 + i * 1.7, seed + i * 3.1), list = [];
+      for (let i = 0; i < 5; i++) { const a = (i + h(i + 300)) / 5 * TAU, d = core * (0.25 + 0.4 * h(i + 310)); list.push([Math.cos(a) * d, Math.sin(a) * d, Math.cos(a) * d, Math.sin(a) * d, core * (0.55 + 0.3 * h(i + 320)), 0]); }
+      for (let i = 0; i < arms; i++) {
+        const a = (i + 1.3 * h(i)) / arms * TAU, l = core + (reach - core) * Math.pow(h(i + 40), 1.5), w = core * (0.24 + 0.26 * h(i + 80)), c = Math.cos(a), n = Math.sin(a);
+        list.push([c * core * 0.5, n * core * 0.5, c * l, n * l, w, w * 0.22]);
+        if (h(i + 100) > 0.4) list.push([c * l, n * l, c * (l + 0.03), n * (l + 0.03), w * 0.42, w * 0.5]);
+      }
+      for (let i = 0; i < loose; i++) { const a = h(i + 120) * TAU, l = core * 1.3 + (reach - core * 1.3) * h(i + 160), z = 0.012 + 0.04 * Math.pow(h(i + 200), 2), k = 1 + z * 1.6; list.push([Math.cos(a) * l, Math.sin(a) * l, Math.cos(a) * l * k, Math.sin(a) * l * k, z, z * 0.6]); }
+      return (u, v) => {
+        let m = -1;
+        for (const [x, y, x2, y2, r0, r1] of list) {
+          const dx = x2 - x, dy = y2 - y, L = dx * dx + dy * dy, t = L ? clamp01(((u - x) * dx + (v - y) * dy) / L) : 0;
+          const e = r0 + (r1 - r0) * t - Math.hypot(u - x - dx * t, v - y - dy * t), g = Math.max(0, 0.06 - Math.abs(e - m)) / 0.06;
+          m = Math.max(e, m) + g * g * 0.015;
+        }
+        return m;
+      };
+    };
+    const inks = [splat(3, 0.4, 5, 0.78, 6), splat(5, 0.42, 11, 0.86, 12), splat(12, 0.38, 12, 0.88, 14), splat(17, 0.36, 20, 0.9, 26), splat(29, 0.38, 18, 0.9, 30)];
+    const ink = (f, grow) => (u, v, r, i) => clamp01(((grow ? f.kept[i] : (f.kept ||= new Float32Array(s * s))[i] = f(u, v)) + grow) * 50 + 0.5);
     const cell = [
       (u, v, r) => { const f = Math.max(0, 1 - r); return f * f * (0.55 + 0.45 * f) + Math.max(0, 1 - r * 4) * 0.4; },
       (u, v, r) => Math.exp(-Math.pow((r - 0.82) * 14, 2)) + 0.3 * Math.exp(-Math.pow((r - 0.7) * 6, 2)) * (r < 0.82 ? 1 : 0),
@@ -81,12 +103,16 @@ function createVisuals(THREE, opts = {}) {
         const hx = Math.abs(near[0]), hy = Math.abs(near[1]), e = 0.5 - Math.max(hx * 0.5 + hy * 0.866, hx);
         return (Math.exp(-e * e * 420) + 0.12) * clamp01((1 - r) * 3) * (0.35 + 0.65 * r);
       },
+      (u, v, r) => clamp01((0.92 - r) * 14),
+...inks.map((f) => ink(f, 0)),
+      (u, v, r) => { const a = Math.atan2(v, u), ray = 0.5 + 0.28 * noise(a * 5 + 20, 3) + 0.22 * noise(a * 13 + 60, 8); return clamp01((ray - r) * 3.2) * (0.7 + 0.3 * noise(u * 9 + 20, v * 9 + 20)); },
+      ...inks.map((f) => ink(f, 0.035)), // the same shapes, fatter, for the outline
     ];
     cell.forEach((fn, c) => {
       const ox = (c % 4) * s, oy = Math.floor(c / 4) * s;
       for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
         const u = (x + 0.5) / s * 2 - 1, v = (y + 0.5) / s * 2 - 1;
-        d[(oy + y) * W + ox + x] = 255 * clamp01(fn(u, v, Math.hypot(u, v)));
+        d[(oy + y) * W + ox + x] = 255 * clamp01(fn(u, v, Math.hypot(u, v), y * s + x));
       }
     });
     const t = new THREE.DataTexture(d, W, H, THREE.RedFormat);
@@ -229,7 +255,7 @@ function createVisuals(THREE, opts = {}) {
     return c;
   }
   function putCell(i, cell) {
-    const u0 = (cell % 4) / 4 + 0.004, v0 = Math.floor(cell / 4) / 2 + 0.008, u1 = u0 + 0.242, v1 = v0 + 0.484, o = i * 8;
+    const u0 = (cell % 4) / 4 + 0.004, v0 = Math.floor(cell / 4) / 5 + 0.003, u1 = u0 + 0.242, v1 = v0 + 0.194, o = i * 8;
     if (cell === STREAK) { const um = (u0 + u1) / 2; qUv[o] = qUv[o + 2] = qUv[o + 4] = qUv[o + 6] = um; }
     else { qUv[o] = u0; qUv[o + 2] = u1; qUv[o + 4] = u1; qUv[o + 6] = u0; }
     qUv[o + 1] = v0; qUv[o + 3] = v0; qUv[o + 5] = v1; qUv[o + 7] = v1;
@@ -290,7 +316,47 @@ function createVisuals(THREE, opts = {}) {
 
   const beams = Array.from({ length: 24 }, () => ({ on: false, a: new V3(), b: new V3() }));
   let bNext = 0;
-  const trails = [];
+  // Hit marks. size in metres, n marks per hit scattered over spread, drops thrown off, life in seconds.
+  const MARKS = {
+    machinegun: { cell: SPOT, alt: 1, size: 0.075, n: 1, spread: 0.13, drops: 3, life: 0.9, edge: 0.13, edgeN: 2 },
+    pulse: { cell: SPLASH, alt: 2, size: 0.2, n: 1, spread: 0.03, drops: 8, life: 1.3, edge: 0.3, edgeN: 1 },
+    rocket: { cell: BURST, alt: 2, size: 0.52, n: 1, spread: 0, drops: 20, life: 1.7, edge: 0.34, edgeN: 4 },
+    grenade: { cell: BURST, alt: 2, size: 0.4, n: 1, spread: 0, extra: 4, drops: 16, life: 1.6, edge: 0.29, edgeN: 4 },
+    scatter: { cell: SPOT, alt: 1, size: 0.09, n: 5, spread: 0.2, drops: 7, life: 1.1, edge: 0.18, edgeN: 4 },
+    rail: { cell: SPLASH, alt: 2, size: 0.26, n: 1, spread: 0, drops: 14, life: 1.5, edge: 0.36, edgeN: 2 },
+  };
+  const INK = [0.93, 0.06, 0.16], INK_DARK = [0.27, 0, 0.05], INK_LIGHT = [1, 0.62, 0.62], SOOT = [0.03, 0.03, 0.035];
+  const marks = Array.from({ length: LOW ? 30 : 60 }, () => ({ on: false, p: new V3(), o: null }));
+  let mNext = 0;
+  function addMark(pos, cell, size, life, scorch, on) {
+    const k = marks[mNext]; mNext = (mNext + 1) % marks.length;
+    k.on = true; k.edge = false; k.p.copy(pos); k.o = on || null; k.cell = cell; k.size = size; k.life = life; k.age = 0; k.scorch = scorch; k.rot = rand(TAU);
+    if (k.o) { k.o.updateWorldMatrix(true, false); k.o.worldToLocal(k.p.lerp(t4.setFromMatrixPosition(k.o.matrixWorld), 0.35)); } // sits on the body and moves with it
+  }
+  function drawInk(p, size, a, cell, rot) { // dark outline, flat red, small highlight
+    sprite(p, size, INK_DARK, a, 1, cell + OUTLINE, rot); sprite(p, size, INK, a, 1, cell, rot);
+    t2.copy(p).addScaledVector(camR, -size * 0.12).addScaledVector(camU, size * 0.14); sprite(t2, size * 0.07, INK_LIGHT, a, 1, DOT);
+  }
+  function updateMarks(dt, edge) {
+    if (!camera) return;
+    const e = camera.projectionMatrix.elements, D = 0.12, hy = D / e[5], hx = D / e[0];
+    for (const k of marks) {
+      if (!k.on || k.edge !== edge) continue;
+      k.age += dt; const u = k.age / k.life; if (u >= 1) { k.on = false; k.o = null; continue; }
+      const pop = Math.min(1, k.age / 0.07), grow = 0.35 + 0.65 * pop + 0.12 * Math.sin(pop * Math.PI), a = Math.min(1, (1 - u) * 2.2);
+      if (edge) { // on the glass, sliding down a little as it fades
+        t3.copy(camP).addScaledVector(camR, k.p.x * hx).addScaledVector(camU, (k.p.y - u * u * 0.12) * hy); t4.crossVectors(camU, camR); t3.addScaledVector(t4, D);
+        drawInk(t3, k.size * grow * Math.min(hx, hy), a * 0.92, k.cell, k.rot); continue;
+      }
+      t3.copy(k.p); if (k.o) { if (!k.o.parent) { k.on = false; k.o = null; continue; } k.o.localToWorld(t3); }
+      t4.subVectors(camP, t3); const d = t4.length() || 1; t3.addScaledVector(t4, Math.min(k.scorch ? 0.3 : 0.1, d * 0.3) / d);
+      if (k.scorch) {
+        sprite(t3, k.size * grow, SOOT, a * 0.85, 1, SCORCH, k.rot);
+        const hot = Math.max(0, 1 - k.age / 0.45); sprite(t3, k.size * 0.45, HOT, hot, 0.3, GLOW); sprite(t3, k.size * 0.8, rgb(0xff6a1e), hot * 0.8, 0.2, GLOW);
+      } else drawInk(t3, k.size * grow, a, k.cell, k.rot);
+    }
+  }
+  const trails = [], sights = [], BLACK = [0, 0, 0];
 
   const fx = {
     whiteout: 0,
@@ -377,8 +443,65 @@ function createVisuals(THREE, opts = {}) {
       trails.push(t);
       return { stop() { t.stop = true; } };
     },
+    // Mark left by a hit. weapon picks the shape: machinegun, pulse, rocket, grenade, scatter, rail. flash leaves none.
+    // kind 'blood' is comic-style ink for people. kind 'scorch' is soot and sparks for drones; pass on: model.object3d so it sticks.
+    hitMark(pos, weapon = 'pulse', { kind = 'blood', on = null, scale = 1 } = {}) {
+      if (weapon === 'flash') return;
+      const w = MARKS[weapon] || MARKS.pulse, scorch = kind === 'scorch';
+      const n = w.n + (w.extra || 0);
+      for (let i = 0; i < n; i++) {
+        const far = i >= w.n, sp = (far ? w.size * 0.95 : w.spread) * scale, a = rand(TAU), l = far ? sp : sp * Math.sqrt(rand());
+        t3.copy(pos).addScaledVector(camR, Math.cos(a) * l).addScaledVector(camU, Math.sin(a) * l);
+        const size = (far ? w.size * 0.24 : w.size) * scale * rand(0.85, 1.15) * (scorch ? 0.6 : 1);
+        addMark(t3, scorch ? SCORCH : far ? SPOT : w.cell + Math.floor(rand(w.alt)), size, w.life * (scorch ? 0.8 : 1), scorch, on);
+      }
+      const big = Math.sqrt(w.size) * scale;
+      for (let i = 0; i < w.drops * amount; i++) {
+        randDir(dirV).multiplyScalar(rand(0.8, 2.4) * big * (scorch ? 2.4 : 1.6)); dirV.y += 0.7 * big;
+        if (scorch) emit(pos, dirV, { life: rand(0.2, 0.5), s0: 0.009 * scale, s1: 0.001, c: i % 3 ? HOT : WHITE, stretch: 0.05, drag: 2, g: 5 });
+        else emit(pos, dirV, { life: rand(0.35, 0.65), s0: rand(0.012, 0.03) * big * 1.6, s1: 0.004, c: INK, cell: DOT, cover: 0.99, b: 2, g: 4.5 });
+      }
+    },
+    // Splatter on the edge of the player's own screen. angle in radians (0 right, PI/2 top) or left out for a random side.
+    hurtSplat(weapon = 'pulse', { angle, scale = 1 } = {}) {
+      if (weapon === 'flash') return;
+      const w = MARKS[weapon] || MARKS.pulse;
+      for (let i = 0; i < w.edgeN; i++) {
+        const a = angle === undefined ? rand(TAU) : angle + rand(-0.5, 0.5), c = Math.cos(a), si = Math.sin(a), m = 1 / Math.max(Math.abs(c), Math.abs(si)), at = rand(0.8, 0.96);
+        const k = marks[mNext]; mNext = (mNext + 1) % marks.length;
+        k.on = k.edge = true; k.o = null; k.scorch = false; k.p.set(c * m * at, si * m * at, 0); k.cell = w.cell + Math.floor(rand(w.alt)); k.size = w.edge * scale * rand(0.8, 1.2) * 1.3; k.life = w.life * 0.9; k.age = 0; k.rot = rand(TAU);
+      }
+    },
+    clearMarks() { for (const k of marks) { k.on = false; k.o = null; } },
+    // Steady aiming laser. Call set() every frame, before vis.update(). It copies its inputs and allocates nothing.
+    // normal is the surface hit, or null when the laser points at nothing (dimmer dot, line fades out).
+    sight({ color = C.sight } = {}) {
+      const t = { a: new V3(), b: new V3(), n: new V3(), c: rgb(color), solid: false, on: false };
+      sights.push(t);
+      return {
+        set(from, to, normal, on = true) { t.on = !!on; if (!t.on) return; t.a.copy(from); t.b.copy(to); t.solid = !!normal; if (normal) t.n.copy(normal); },
+        dispose() { const i = sights.indexOf(t); if (i >= 0) sights.splice(i, 1); },
+      };
+    },
   };
 
+  // Sizes here are in points on an 800-point-tall screen, so they look the same at any distance or zoom.
+  function updateSights() {
+    if (!camera || !sights.length) return;
+    const pt = 2 / camera.projectionMatrix.elements[5] / 800;
+    for (const s of sights) {
+      if (!s.on) continue;
+      t3.copy(s.b); if (s.solid) t3.addScaledVector(s.n, 0.01);
+      t4.subVectors(camP, t3); const d = t4.length(); if (d < 1e-3) continue;
+      t3.addScaledVector(t4, Math.min(0.06, d * 0.1) / d); // lift the dot off the surface
+      const u0 = pt * Math.max(0.12, camP.distanceTo(s.a)), u1 = pt * d, end = s.solid ? 1 : 0.15, dot = s.solid ? 1 : 0.6;
+      ribbon(s.a, t3, u0 * 5, u1 * 5, BLACK, 0.4, 0.4 * end, 1); // dark edge keeps it visible on white walls
+      ribbon(s.a, t3, u0 * 3.4, u1 * 3.4, s.c, 0.8, end, 0.95);
+      ribbon(s.a, t3, u0 * 1.3, u1 * 1.3, WHITE, 0.4, 0.8 * end, 0.8);
+      sprite(t3, u1 * 20, s.c, 0.6 * dot, 0.6, GLOW);
+      sprite(t3, u1 * 7.5, BLACK, 0.65 * dot, 1, DOT); sprite(t3, u1 * 6, s.c, dot, 1, DOT); sprite(t3, u1 * 2.8, WHITE, dot, 1, DOT);
+    }
+  }
   function updateFx(dt) {
     if (camera) {
       camera.updateWorldMatrix(true, false);
@@ -386,6 +509,7 @@ function createVisuals(THREE, opts = {}) {
       camR.set(e[0], e[1], e[2]).normalize(); camU.set(e[4], e[5], e[6]).normalize(); camP.set(e[12], e[13], e[14]);
     }
     fx.whiteout = fx.whiteout > 0.004 ? fx.whiteout * Math.exp(-1.9 * dt) : 0;
+    updateMarks(dt, false);
     // smoke first so light draws over it
     for (let pass = 0; pass < 2; pass++) for (const s of parts) {
       if (!s.on || (s.cover >= 1) !== (pass === 0)) continue;
@@ -420,6 +544,7 @@ function createVisuals(THREE, opts = {}) {
         ribbon(t.pts[j], t.pts[j + 1], t.w * a, t.w * b, t.c, a * a * 0.9, b * b * 0.9, 0.25);
       }
     }
+    updateSights(); updateMarks(dt, true);
     let n = 0;
     for (const d of chunks) {
       if (!d.on) continue;
@@ -442,6 +567,17 @@ function createVisuals(THREE, opts = {}) {
 
   /* ================= models ================= */
   const live = new Set(), cache = new Map();
+  // Light of the real room on painted parts. room eases toward roomTo, so 5 updates a second still look smooth.
+  const room = new THREE.Color(1, 1, 1), roomTo = new THREE.Color(1, 1, 1), ROOM_FLOOR = 0.42;
+  function setRoomLight(r, g, b) {
+    if (!(Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b))) return;
+    r = clamp01(r); g = clamp01(g); b = clamp01(b);
+    const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    // A normal lit room averages about 0.2, so full brightness is reached at 0.4 and darkness stops at the floor.
+    const f = ROOM_FLOOR + (1 - ROOM_FLOOR) * Math.min(1, Math.pow(l / 0.4, 0.6));
+    const tint = (c) => (l < 0.004 ? 1 : 1 + 0.55 * (Math.min(1.7, Math.max(0.4, c / l)) - 1)); // part of the room's colour, never all of it
+    roomTo.setRGB(f * tint(r), f * tint(g), f * tint(b));
+  }
   const Z = new V3(0, 0, 1);
 
   class Model {
@@ -451,7 +587,7 @@ function createVisuals(THREE, opts = {}) {
       this.object3d = new THREE.Group(); this.object3d.name = `lw-${kind}-${type}`; this.object3d.userData.lw = this;
       this.rig = new THREE.Group(); this.object3d.add(this.rig); this.size = def.scale || 1; this.rig.scale.setScalar(this.size); this.opts = o;
       this.hullMat = hullMat(); this.glowMat = glowMat();
-      this.t = rand(100); this.flash = 0; this.kick = 0; this.health = 1; this.charge = 0; this.chargeNow = 0; this.phase = 1; this.aim = 0; this.aiming = false; this.shield = false;
+      this.t = rand(100); this.flash = 0; this.kick = 0; this.health = 1; this.charge = 0; this.chargeNow = 0; this.phase = 1; this.aim = 0; this.aiming = false; this.shield = false; this.spin = 0; this.spinNow = 0;
       this.smoke = 0; this.part = {}; this.muzzles = []; this.anchors = []; this.weakPoints = [];
       const key = kind + type;
       if (!cache.has(key)) cache.set(key, def.parts());
@@ -489,6 +625,7 @@ function createVisuals(THREE, opts = {}) {
     setCharge(c) { this.charge = clamp01(c); }
     setPhase(n) { if (n !== this.phase) { this.phase = n; this.flash = 1; } }
     setShield(b) { this.shield = !!b; }
+    setSpin(v) { this.spin = clamp01(v); }
     setAim(b) { this.aiming = !!b; }
     fire() { this.kick = 1; if (this.def.onFire) this.def.onFire(this); }
     breakWeak(w) {
@@ -507,7 +644,7 @@ function createVisuals(THREE, opts = {}) {
     step(dt) {
       this.t += dt; this.flash *= Math.exp(-11 * dt); this.kick *= Math.exp(-(this.def.recover || 12) * dt);
       this.chargeNow = damp(this.chargeNow, this.charge, 10, dt); this.aim = damp(this.aim, this.aiming ? 1 : 0, 12, dt);
-      this.hullMat.color.setScalar(1.12 + this.flash * 3.2);
+      { const w = this.flash * 3.2; this.hullMat.color.setRGB(room.r * 1.12 + w, room.g * 1.12 + w, room.b * 1.12 + w); }
       const low = this.health < 0.35 && this.kind !== 'blaster';
       const flick = low ? (Math.sin(this.t * 31) + Math.sin(this.t * 47) > 0.3 ? 0.35 : 1) : 1;
       this.power = flick * (0.92 + 0.08 * Math.sin(this.t * 5)) + this.chargeNow * 0.9 + this.flash * 1.5;
@@ -968,10 +1105,50 @@ function createVisuals(THREE, opts = {}) {
       anchors: [{ in: 'frame', p: [0, 0.01, -0.45], size: 0.07, charge: 1.4, b: 0.5 }, { in: 'frame', p: [0, 0.01, -0.25], size: 0.09, charge: 0.4, b: 0.35 }], muzzles: [{ in: 'frame', p: [0, 0.01, -0.47] }],
       tick(m) { const o = m.chargeNow * 0.009 + m.kick * 0.012; m.part.railT.position.y = o; m.part.railB.position.y = -o; m.rig.position.x = m.chargeNow * Math.sin(m.t * 90) * 0.0012; },
     },
+    // Six turning barrels over a drum of light cells. Small recoil, made for 14 shots a second.
+    machinegun: {
+      color: C.machinegun, radius: 0.3, recover: 30, soft: 0.28,
+      parts: () => ({
+        frame: { geo: K((k) => {
+          grip(k, -0.13);
+          k.add(side([[-0.24, -0.032], [0.06, -0.036], [0.085, -0.014], [0.085, 0.04], [0.05, 0.056], [-0.19, 0.056], [-0.25, 0.026]], 0.082, 0.016), C.frame);
+          k.add(side([[-0.2, 0.016], [0.02, 0.016], [0.055, 0.046], [0.03, 0.068], [-0.15, 0.068], [-0.21, 0.044]], 0.094, 0.014), C.shell);
+          k.add(side([[-0.33, -0.05], [-0.23, -0.02], [-0.23, 0.03], [-0.33, 0.034]], 0.05, 0.012), C.dark);
+          k.add(box(0.05, 0.05, 0.09), C.dark, { p: [0, -0.034, -0.03] });
+          for (let i = 0; i < 4; i++) k.light(box(0.097, 0.018, 0.012, 0.003), C.machinegun, { p: [0, 0.032, 0.02 + i * 0.026] });
+          for (let i = 0; i < 3; i++) k.add(box(0.05, 0.007, 0.016, 0.002), C.dark, { p: [0, 0.07, 0.02 + i * 0.032] });
+          // fixed cage around the barrels
+          k.add(turn([[0.03, -0.02], [0.056, -0.02], [0.056, 0.016], [0.048, 0.022], [0.03, 0.022]], 14), C.dark, { p: [0, 0.012, -0.095] });
+          k.add(turn([[0.045, -0.011], [0.054, -0.011], [0.054, 0.011], [0.045, 0.011], [0.045, -0.011]], 14), C.shell, { p: [0, 0.012, -0.27] });
+          for (const a of [0.5, Math.PI - 0.5, -Math.PI / 2]) k.add(box(0.014, 0.012, 0.18, 0.003), C.shell2, { p: [Math.cos(a) * 0.051, 0.012 + Math.sin(a) * 0.051, -0.185], r: [0, 0, a] });
+        }) },
+        barrels: { p: [0, 0.012, -0.21], geo: K((k) => {
+          for (let i = 0; i < 6; i++) {
+            const a = i * TAU / 6 + TAU / 4, x = Math.cos(a) * 0.029, y = Math.sin(a) * 0.029;
+            k.add(barrel(0.0115, 0.25, 0.62, 8), i % 2 ? C.steel : C.dark, { p: [x, y, 0] }); k.light(disc(0.0072, 0.002, 8), C.machinegun, { p: [x, y, -0.117] });
+          }
+          k.add(barrel(0.013, 0.2, 0.5, 8), C.frame); k.light(hoop(0.0415, 0.0028, 18, 4), C.machinegun, { p: [0, 0, -0.02] });
+          k.add(turn([[0.012, -0.007], [0.043, -0.007], [0.043, 0.007], [0.012, 0.007]], 12), C.frame, { p: [0, 0, -0.085] });
+        }) },
+        drum: { p: [0, -0.078, -0.03], geo: K((k) => {
+          k.add(turn([[0, -0.042], [0.05, -0.042], [0.058, -0.032], [0.058, 0.032], [0.05, 0.042], [0, 0.042]], 16).rotateY(Math.PI / 2), C.frame);
+          k.add(turn([[0.05, -0.012], [0.061, -0.012], [0.061, 0.012], [0.05, 0.012]], 16).rotateY(Math.PI / 2), C.shell);
+          for (let i = 0; i < 6; i++) { const a = i * TAU / 6; k.light(ball(0.0125, 8, 6), C.machinegun, { p: [0.041, Math.cos(a) * 0.034, Math.sin(a) * 0.034], s: [0.5, 1, 1], mirror: true }); }
+          k.add(turn([[0, -0.047], [0.014, -0.047], [0.014, 0.047], [0, 0.047]], 8).rotateY(Math.PI / 2), C.gold);
+        }) },
+      }),
+      anchors: [{ in: 'frame', p: [0, 0.03, -0.345], size: 0.04, charge: 0.2, b: 0.4 }], muzzles: [{ in: 'frame', p: [0, 0.041, -0.345] }],
+      tick(m, dt) {
+        m.spinNow = damp(m.spinNow, m.spin, 7, dt);
+        m.part.barrels.rotation.z += m.spinNow * 14 * TAU / 6 * dt; // one barrel per shot at 14 shots a second
+        m.part.drum.rotation.x += m.spinNow * 2.4 * dt; m.anchors[0].b = 0.25 + 0.45 * m.spinNow;
+      },
+    },
   };
   for (const d of Object.values(BLASTERS)) {
     const tick = d.tick;
-    d.tick = (m, dt) => { m.rig.position.set(0, m.kick * 0.012, m.kick * 0.05); m.rig.rotation.set(m.kick * 0.16, 0, 0); tick(m, dt); };
+    const soft = d.soft ?? 1; // recoil strength
+    d.tick = (m, dt) => { const k = m.kick * soft; m.rig.position.set(0, k * 0.012, k * 0.05); m.rig.rotation.set(k * 0.16, 0, 0); tick(m, dt); };
   }
 
   /* ---------- projectiles ---------- */
@@ -1011,20 +1188,20 @@ function createVisuals(THREE, opts = {}) {
   const maker = (kind, table) => (type, o) => { if (!table[type]) throw new Error(`Lightwars visuals: no ${kind} called "${type}". Try: ${Object.keys(table).join(', ')}`); return new Model(kind, type, table[type], o); };
 
   return {
-    version: 1, colors: C, fx,
+    version: 2, colors: C, fx, setRoomLight,
     types: { drone: Object.keys(DRONES), boss: Object.keys(BOSSES), blaster: Object.keys(BLASTERS), projectile: Object.keys(PROJECTILES) },
     drone: maker('drone', DRONES), boss: maker('boss', BOSSES), blaster: maker('blaster', BLASTERS), projectile: maker('projectile', PROJECTILES),
     // Build every model now, so nothing hitches when it first appears mid-fight.
     preload() { for (const [k, t] of [['drone', DRONES], ['boss', BOSSES], ['blaster', BLASTERS], ['projectile', PROJECTILES]]) for (const [n, d] of Object.entries(t)) if (!cache.has(k + n)) cache.set(k + n, d.parts()); },
     update(dt) {
-      dt = Math.min(dt, 0.05); q = 0; updateFx(dt);
+      dt = Math.min(dt, 0.05); q = 0; room.lerp(roomTo, 1 - Math.exp(-6 * dt)); debris.material.color.copy(room); updateFx(dt);
       for (const m of live) { if (!m.stepped) m.step(dt); m.stepped = false; }
       flushFx();
     },
     dispose() {
       for (const m of [...live]) { m.object3d.removeFromParent(); m.dispose(); }
       for (const s of cache.values()) for (const p of Object.values(s)) { p.geo.hull?.dispose(); p.geo.glow?.dispose(); }
-      cache.clear(); trails.length = 0; qMesh.removeFromParent(); debris.removeFromParent(); qGeo.dispose(); qMat.dispose(); chunkGeo.dispose(); debris.material.dispose(); debris.dispose(); matcap.dispose(); atlas.dispose();
+      cache.clear(); trails.length = 0; sights.length = 0; qMesh.removeFromParent(); debris.removeFromParent(); qGeo.dispose(); qMat.dispose(); chunkGeo.dispose(); debris.material.dispose(); debris.dispose(); matcap.dispose(); atlas.dispose();
     },
   };
 }
