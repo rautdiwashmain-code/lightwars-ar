@@ -410,7 +410,7 @@ function trace(list, posOf, radOf, assist) {
 function shoot() {
   const P = CONFIG.player, a = S.aiming ? .006 : .02; S.fired++; S.cool = 1 / (P.rate * (S.aiming ? P.aimRate : 1)); if (S.over <= 0) S.light -= P.perShot; if (S.light < P.perShot) { S.dry = true; snd.no(); tell(stream ? 'Out of light. Point at a lamp or a bright wall' : 'Out of light. Aim at a lit pillar', true); }
   const [e, de] = trace(S.foes, x => x.pos, x => x.d.r, a), [b, db] = trace(S.bolts, x => x.o.position, () => .14, a), [o, dor] = trace(S.orbs, x => x.o.position, () => .25, a), d = Math.min(de, db, dor);
-  const end = camera.position.clone().addScaledVector(fwd, d < 1e8 ? d : 30), from = gun?.muzzles[0] ? gun.muzzles[0].getWorldPosition(new V3()) : new V3(S.aiming ? 0 : .16, -.2, -.35).applyQuaternion(camera.quaternion).add(camera.position); gun?.fire(); vis?.fx.muzzle(from, fwd, { color: C.you, size: .12 });
+  const end = camera.position.clone().addScaledVector(fwd, d < 1e8 ? d : 30), from = gun?.muzzles[0] ? gun.muzzles[0].getWorldPosition(new V3()) : new V3(S.aiming ? 0 : .16, -.2, -.35).applyQuaternion(camera.quaternion).add(camera.position); gun?.fire(); vis?.fx.muzzle(from, fwd, { color: C.you, size: S.aiming ? .035 : .1 });
   beam(from, end, S.dbl > 0 ? C.power : C.you, .016, .1); if (!vis) beam(from, end, 0xffffff, .006, .08); snd.shot();
   if (d > 1e8) return; S.landed++; S.hitT = .14; burst(end, C.you, 5, 1.6); if (e && d === de) vis?.fx[e.type === 'shield' && !e.charge && !e.stun ? 'shield' : 'impact'](end, { color: C.you, size: .5 });
   if (d === dor) take(o); else if (d === db) { b.life = 0; S.score += 10; pop(b.o.position, C.foe, .8); } else damage(e, P.damage * (S.aiming ? P.aimDamage : 1) * (S.dbl > 0 ? 2 : 1));
@@ -541,7 +541,7 @@ const showcase = new THREE.Group(); scene.add(showcase);
 function toTitle() { S.mode = 'title'; snd.quiet(); snd.music('menu'); clearField(); stopCam(); look.motion = false; setBackdrop(false); showcase.visible = true; $('hud').hidden = $('pause').hidden = $('over').hidden = true; $('title').hidden = false; const b = +store.get('lw-best'); $('best').textContent = b ? 'Best: ' + b.toLocaleString() : ''; }
 
 /* ---------- Main loop ---------- */
-let last = 0; const gunAt = new V3();
+let last = 0; const gunAt = new V3(); gunRig.position.set(.06, -.3, -.38);
 function step(dt) {
   gunRig.visible = S.mode === 'play' || S.mode === 'pause';
   if (S.mode === 'title') { vis?.update(dt); S.tt = (S.tt || 0) + dt; camera.fov = 62; const wide = camera.aspect > 1; showcase.position.set(wide ? 1.5 : 0, wide ? 0 : innerHeight < 640 ? .75 : .45, 0); camera.position.set(0, 0, 0); camera.quaternion.identity(); showcase.userData.forEach((m, i) => { m.g.position.y = m.base + Math.sin(S.tt * 1.2 + i * 2) * .08; if (m.spin) m.spin.rotation.z += dt * .7; if (!i && !calm) m.g.rotation.y = Math.sin(S.tt * .5) * .35; }); camera.updateProjectionMatrix(); return; }
