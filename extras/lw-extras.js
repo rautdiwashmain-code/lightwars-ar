@@ -1,9 +1,10 @@
 // Everything extra around the game: Gun Game, Zombie Night and Boss Fight on screen, best-moment clips, death lines,
-// ranks with a daily mission, and festival events. The page calls the hooks returned by create(); without this file it plays as before.
-import { createClips } from './clips.js?v=37';
-import { createLines } from './lines.js?v=37';
-import { createRanks, RANKS } from './ranks.js?v=37';
-import { createEvents } from './events.js?v=37';
+// ranks with a daily mission, festival events, floor power-ups, the giant drone, the kill replay and Defend the temple. The page calls the hooks returned by create(); without this file it plays as before.
+import { createClips } from './clips.js?v=38';
+import { createLines } from './lines.js?v=38';
+import { createRanks, RANKS } from './ranks.js?v=38';
+import { createEvents } from './events.js?v=38';
+import { createFour } from './four.js?v=38';
 
 const CSS = `
 #lwx-dark{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 50%,#04080a26 min(26vw,22vh),#04080ab8 min(62vw,48vh))}
@@ -20,6 +21,13 @@ const CSS = `
 .lwx-clip{display:flex;gap:14px;align-items:center;text-align:left}.lwx-clip canvas{width:112px;max-height:200px;border-radius:8px;background:#141c19;flex:none;object-fit:contain}
 .lwx-clip>div{display:grid;gap:8px;flex:1;min-width:0}.lwx-clip p{margin:0;font-size:14px;color:var(--dim);line-height:1.35}
 .lwx-clip button{min-height:48px;padding:0 14px;border:1.5px solid var(--you);border-radius:8px;color:var(--you);background:none;width:100%;touch-action:manipulation}
+.lwx-replay{position:fixed;inset:0;z-index:9;background:#000;color:#fff}.lwx-replay canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lwx-replay::before,.lwx-replay::after{content:"";position:absolute;left:0;right:0;height:11%;background:#000;z-index:1}.lwx-replay::before{top:0}.lwx-replay::after{bottom:0}
+.lwx-replay .r{position:absolute;z-index:2;left:max(24px,var(--l));top:15%;font:800 24px/1 "Saira Extra Condensed",sans-serif;letter-spacing:.08em;display:flex;align-items:center;gap:8px;text-shadow:0 1px 4px #000}.lwx-replay .r::before{content:"";width:12px;height:12px;border-radius:50%;background:#ff3b4e}
+.lwx-replay .k{position:absolute;z-index:2;left:max(24px,var(--l));bottom:15%;text-shadow:0 2px 6px #000}.lwx-replay .k b{display:block;font:800 46px/.95 "Saira Extra Condensed",sans-serif;text-transform:uppercase}.lwx-replay .k span{font-weight:600;font-size:15px}
+.lwx-replay .a{position:absolute;z-index:3;right:max(20px,var(--r));bottom:15%;display:flex;gap:8px}.lwx-replay button{min-height:44px;padding:0 18px;border:1.5px solid #ffffffb3;background:#0b1e42d9;color:#fff;border-radius:4px;touch-action:manipulation}.lwx-replay .p{background:#0fa65a;border-color:#0fa65a}
+.lwx-replay em{position:absolute;z-index:3;right:max(20px,var(--r));bottom:calc(15% + 54px);font-style:normal;font-size:14px;max-width:320px;text-align:right;text-shadow:0 1px 4px #000}.lwx-replay [hidden]{display:none}
+@media(orientation:portrait){.lwx-replay .k{bottom:calc(15% + 84px)}.lwx-replay .a{left:20px}.lwx-replay .a button{flex:1;padding:0 8px}}
 .lwx-got{display:grid;gap:14px}.lwx-got>p{margin:0;color:var(--dim)}
 @media(max-height:480px){#title .two{grid-template-columns:repeat(4,auto)!important}.lwx-clip canvas{max-height:110px;width:auto;max-width:170px}#lwx-aim{top:calc(50% + 40px)}}`;
 const BIG = 3.4, FAR = 16; // the giant boss: scale, and metres away. So far off that it stands in the same direction for everyone in the room
@@ -42,14 +50,16 @@ export function create(g) {
     onMission: (text, xp) => { if (!on_('ranks')) return; gained.push('Mission done: +' + xp); setTimeout(() => { say('Mission done', '+' + xp + ' points'); snd.up(); }, 300); } });
 
   const mine = (s = g.pvp?.state) => s?.players.find((p) => p.id === s.me), kind = () => g.pvp?.state?.twist?.kind || null;
-  const bossName = () => (events.now() === 'yeti' ? 'Yeti' : null);
+  const four = createFour(g, { events, ranks }), giant = () => on_('giant') && !!g.vis;
+  const bossName = () => (giant() ? four.GIANT.name : events.now() === 'yeti' ? 'Yeti' : null), filming = () => on_('clips') || on_('replay');
 
   // ---------- Solo ----------
   const kites = [];
   let kiteAt = 5, recent = [], clean = 0, lastHp = 100;
   function clearKites() { for (const k of kites.splice(0)) k.free(); }
-  function newGame() { clearKites(); clips.reset(); ranks.fresh(); gained = []; recent = []; clean = 0; lastHp = S.hp; kiteAt = 5; $('over').querySelector('.lwx-got')?.remove(); }
+  function newGame() { clearKites(); clips.reset(); ranks.fresh(); gained = []; recent = []; clean = 0; lastHp = S.hp; kiteAt = 5; $('over').querySelector('.lwx-got')?.remove(); four.newGame(); }
   function solo(dt) {
+    four.solo(dt); if (S.mode !== 'play') return;
     if (S.hp < lastHp) clean = 0; lastHp = S.hp;
     events.snowfall(events.now() === 'yeti' && S.bossE, dt);
     if (events.now() === 'dashain' && kites.length < 2 && (kiteAt -= dt) <= 0) { kiteAt = 9 + Math.random() * 6; kites.push(events.kite()); note('A kite is up. Look high and shoot it down'); }
@@ -61,18 +71,20 @@ export function create(g) {
   }
   function killed(e, big) {
     if (e.type === 'node') return;
+    const p = e.pos.clone().project(camera), seen = p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1, x = seen ? p.x : 0, y = seen ? p.y : 0;
     ranks.did(S.gun === 'khukuri' && S.slash <= 0 && !big ? 'knifeDown' : 'none'); ranks.did(big ? 'boss' : 'down');
     if (++clean === 8) { clean = 0; ranks.did('clean'); }
     const now = performance.now(); recent = recent.filter((t) => now - t < 2500); recent.push(now);
-    if (big) clips.mark(60, 'Boss down', S.bossName); else if (recent.length > 1) clips.mark(recent.length * 8, ['', '', 'Double', 'Triple'][recent.length] || recent.length + ' in a row', 'Wave ' + S.wave); else clips.mark(4, 'Drone down', 'Wave ' + S.wave);
+    if (big) clips.mark(60, 'Boss down', S.bossName, x, y); else if (!seen) return; else if (recent.length > 1) clips.mark(recent.length * 8, ['', '', 'Double', 'Triple'][recent.length] || recent.length + ' in a row', 'Wave ' + S.wave, x, y); else if (S.gun === 'khukuri') clips.mark(7, 'Khukuri', 'Wave ' + S.wave, x, y); else clips.mark(4, 'Drone down', 'Wave ' + S.wave, x, y);
   }
   function summary(people) {
-    const card = on_('clips') ? clips.card({ people }) : null, box = el('div', { className: 'lwx-got' }), m = ranks.mission, n = ranks.next;
+    const card = filming() ? clips.card({ people }) : null, box = el('div', { className: 'lwx-got' }), m = ranks.mission, n = ranks.next;
     if (!card && !on_('ranks')) return null;
     box.append(...[card, on_('ranks') && el('p', { textContent: [...gained, ranks.name + (n ? `, ${n.left} points to ${n.name}` : ', the top rank'), m.done ? null : `Today: ${m.text} (${m.did}/${m.need})`].filter(Boolean).join('. ') })].filter(Boolean));
     return box;
   }
-  function over() { clearKites(); events.snowfall(false, 0); ranks.did('played'); $('over').querySelector('.lwx-got')?.remove(); { const got = summary(false); if (got) $('again').before(got); } chip(); }
+  function over() { clearKites(); events.snowfall(false, 0); ranks.did('played'); $('over').querySelector('.lwx-got')?.remove(); { const got = summary(false); if (got) $('again').before(got); } chip(); replay(false); }
+  const replay = (people) => { if (on_('replay')) clips.replay({ people, sound: () => snd.boom(null, false, 'drone_die') }); };
 
   // ---------- friend modes ----------
   let foe = null, front = null, faceT = 0, dry = 0, row = 0, step = -1, wasZombie = null, warned = 0;
@@ -87,7 +99,7 @@ export function create(g) {
   function clearFoe() { if (!foe) return; scene.remove(foe.g); foe.v?.dispose(); foe = null; $('boss').hidden = $('bossn').hidden = true; }
   function tidy() { clearFoe(); for (const c of ['night', 'zombie', 'nocover', 'nokit', 'boss']) cls(c, false); aimText.textContent = ''; events.snowfall(false, 0); }
   function begin() {
-    tidy(); clips.reset(); ranks.fresh(); gained = []; row = 0; step = -1; wasZombie = null; front = null; faceT = 0; warned = 0;
+    tidy(); four.clean(); clips.reset(); ranks.fresh(); gained = []; row = 0; step = -1; wasZombie = null; front = null; faceT = 0; warned = 0;
     const k = kind(); cls('nocover', k === 'boss'); cls('nokit', k === 'gungame'); cls('boss', k === 'boss'); cls('night', k === 'zombie');
     loadout();
   }
@@ -103,7 +115,8 @@ export function create(g) {
     if (k === 'boss') bossTick(dt, s, me, live);
   }
   function build() {
-    const o = new THREE.Group(), v = events.now() === 'yeti' ? events.yeti() : g.vis?.boss('overlord');
+    const o = new THREE.Group(), v = giant() ? g.vis.drone('striker') : events.now() === 'yeti' ? events.yeti() : g.vis?.boss('overlord');
+    if (v && giant()) v.object3d.scale.multiplyScalar(CONFIG.droneSize * four.GIANT.scale / BIG);
     if (v) { v.object3d.rotation.y = Math.PI; o.add(v.object3d); } else o.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 1), new THREE.MeshStandardMaterial({ color: 0x2a322f, emissive: 0xff4260, emissiveIntensity: 0.3 })));
     o.scale.setScalar(BIG); scene.add(o); snd.wave(true); return { g: o, v, pos: new V3(), base: null, hp: 1 };
   }
@@ -143,6 +156,7 @@ export function create(g) {
   const on = {
     state: (s) => {
       if (s.phase !== 'live' && s.phase !== 'countdown') { if (S.mode !== 'pvp') tidy(); }
+      if (s.phase === 'countdown' || s.phase === 'lobby') clips.closeReplay();
       if (s.phase === 'lobby') { g.pvp.resultCard = null; if (told !== s.code + s.me) { told = s.code + s.me; g.pvp.setRank?.(ranks.level); if (lines.mine) g.pvp.shareLine?.(lines.mine); } }
     },
     line: (d) => lines.got(d),
@@ -170,7 +184,9 @@ export function create(g) {
     },
     respawn: (d) => { if (d.mine) loadout(); },
     shotRefused: (d) => { const t = { friendly: kind() === 'zombie' ? 'Same side. Find the others' : '', wrong_gun: 'That gun does not count right now' }[d.reason]; if (t) g.tell(t, true); },
-    matchEnd: (d) => { const s = g.pvp.state, me = mine(s); ranks.did('played'); if (d.winners.includes(me?.team || me?.id)) ranks.did('won'); clips.mark(0, '', ''); g.pvp.resultCard = summary(s.mode !== 'boss'); tidy(); },
+    matchEnd: (d) => { const s = g.pvp.state, me = mine(s); ranks.did('played'); if (d.winners.includes(me?.team || me?.id)) ranks.did('won'); clips.mark(0, '', ''); g.pvp.resultCard = summary(s.mode !== 'boss'); tidy();
+      // Victory or Defeat has the screen first. If the next match is already starting, there is no replay.
+      if (on_('replay')) setTimeout(() => { if (S.mode === 'lobby' && !['live', 'countdown', 'lobby'].includes(g.pvp?.state?.phase)) replay(s.mode !== 'boss'); }, d.winners.includes(me?.team || me?.id) ? 2100 : 3300); },
   };
   let told = '';
   function enter(pvp) { told = ''; pvp.rankName = (n) => (on_('ranks') && RANKS[n]) || ''; pvp.resultCard = null; return Object.entries(on).map(([k, f]) => pvp.on(k, f)); }
@@ -210,7 +226,7 @@ export function create(g) {
 
   const night = (x, w, h) => { const f = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.26, w / 2, h / 2, Math.min(w, h) * 0.62); f.addColorStop(0, '#0000'); f.addColorStop(1, '#04080aa8'); x.fillStyle = f; x.fillRect(0, 0, w, h); };
   return {
-    kites, clips, lines, ranks, events, newGame, solo, cut, killed, over, begin, tick, hitFoe, enter, leave, show, get foe() { return foe; },
+    kites, clips, lines, ranks, events, four, giant: () => giant() && four.giant(), title: () => four.title(), boltHit: (b) => four.boltHit(b), get ownWaves() { return four.ownWaves; }, bestKey: () => (S.temple ? 'lw-best-temple' : 'lw-best'), newGame, solo, cut, killed, over, begin, tick, hitFoe, enter, leave, show, get foe() { return foe; },
     did: (what) => ranks.did(what),
     boss: () => (events.now() === 'yeti' ? events.yeti() : null), bossName,
     /** Loot looks like an oil lamp during Tihar. */
@@ -228,8 +244,8 @@ export function create(g) {
     frame(dt) {
       events.tick(dt); clock += dt; for (const d of lamps) { d.tick(clock); d.face(); }
       const live = S.mode === 'play' || (S.mode === 'pvp' && g.pvp?.state?.phase === 'live');
-      if (on_('clips')) clips.frame(dt, live, g.zoom(), kind() === 'zombie' ? night : undefined);
-      if (!live && S.mode === 'title' && kites.length) clearKites();
+      clips.smooth = on_('replay'); if (filming()) clips.frame(dt, live, g.zoom(), kind() === 'zombie' ? night : undefined);
+      if (S.mode === 'title') { if (kites.length) clearKites(); if (four.pads.length || four.temple) four.clean(); }
     },
   };
 }

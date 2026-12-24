@@ -1,5 +1,5 @@
 // Best-tag clips. The last few seconds of play are kept as small pictures in this phone's memory. When a good moment happens,
-// they are set aside; a video is made only when the player taps for it. Nothing is uploaded, and leaving the page forgets it all.
+// they are set aside; a video is made only when the player taps for it. The replay plays the same pictures full screen. Nothing is uploaded, and leaving the page forgets it all.
 
 const FPS = 12, BEFORE = 3.5, AFTER = 1.3, LONG = 640;
 
@@ -8,7 +8,7 @@ export function createClips({ video, gl, store, note = () => {} }) {
   const able = !!(film.toBlob && film.captureStream && window.MediaRecorder);
   let on = able && store.get('lw-clips') !== '0', roll = [], due = 0, slow = 0, busy = false, best = null, open = null, step = 1 / FPS, stopped = false;
 
-  let limit = 12; // milliseconds one picture may cost
+  let limit = 12, smooth = false; // milliseconds one picture may cost
 
   /** Same crop as the page: the camera picture covers the screen, the 3D layer lies over it. */
   function draw(scale, extra) {
@@ -27,7 +27,7 @@ export function createClips({ video, gl, store, note = () => {} }) {
   function frame(dt, live, scale = 1, extra) {
     if (!on || stopped || !live) { if (!live && roll.length && !open) roll = []; return; }
     if ((due -= dt) > 0 || busy) return;
-    due = Math.max(0, due + step);
+    due = Math.max(0, due + (smooth ? step * FPS / 18 : step)); // the slow replay needs more pictures
     const t0 = performance.now();
     try { draw(scale, extra); } catch { stopped = true; return; }
     busy = true;
@@ -40,13 +40,13 @@ export function createClips({ video, gl, store, note = () => {} }) {
   }
   function trim() { const now = performance.now() / 1000; if (!open) while (roll.length && now - roll[0].at > BEFORE + 0.5) roll.shift(); }
 
-  /** Something worth keeping just happened. The highest score of a match is the one that stays. */
-  function mark(score, title, detail = '') {
+  /** Something worth keeping just happened. The highest score of a match is the one that stays. x and y say where on the picture, -1 to 1. */
+  function mark(score, title, detail = '', x = 0, y = 0) {
     if (!on || stopped || !roll.length) return;
     const now = performance.now() / 1000;
-    if (open) { if (score >= open.score) Object.assign(open, { score, title, detail, tag: now, until: now + AFTER }); return; }
+    if (open) { if (score >= open.score) Object.assign(open, { score, title, detail, x, y, tag: now, until: now + AFTER }); return; }
     if (best && score < best.score) return;
-    open = { score, title, detail, tag: now, until: now + AFTER };
+    open = { score, title, detail, x, y, tag: now, until: now + AFTER };
   }
   function close() {
     const from = open.tag - BEFORE, frames = roll.filter((f) => f.at >= from);
@@ -55,7 +55,7 @@ export function createClips({ video, gl, store, note = () => {} }) {
     trim();
   }
   const finish = () => { if (open) close(); };
-  const reset = () => { roll = []; best = open = null; };
+  const reset = () => { roll = []; best = open = null; closeReplay(); };
 
   // ---- playing it back, and making the video ----
   const load = (f) => new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(f.blob); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = no; i.src = u; });
@@ -75,6 +75,45 @@ export function createClips({ video, gl, store, note = () => {} }) {
     ctx.fillText('Lightwars AR', w / 2, h - 22 * u);
     ctx.shadowBlur = 0;
   }
+  // ---- the replay: fills the screen at the end of a round, slow around the kill, moving in on it ----
+  let show = null;
+  const closeReplay = () => { if (!show) return; show.over = true; show.el.remove(); const { done } = show; show = null; done?.(); };
+  /** Plays the best moment over the whole screen. Answers false when there is none. The game never waits for it, and Skip is always there. */
+  function replay({ people = false, sound, done } = {}) {
+    finish(); closeReplay();
+    if (!best) return false;
+    const c = best, me = show = { over: false, done }, make = (tag, cls, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+    const el = me.el = make('section', 'lwx-replay'), view = document.createElement('canvas'), name = make('div', 'k'), bar = make('div', 'a'), hint = make('em', '', people ? 'It shows your friend, so ask before you post it.' : '');
+    const again = make('button', '', 'Watch again'), share = make('button', '', 'Make video'), skip = make('button', 'p', 'Skip');
+    name.append(make('b', '', c.title), make('span', '', c.detail)); bar.append(again, share, skip); el.append(view, make('div', 'r', 'REPLAY'), name, hint, bar); el.setAttribute('aria-label', 'Replay of your best moment'); document.body.append(el);
+    again.hidden = share.hidden = hint.hidden = true; skip.onclick = closeReplay; let images = null, file = null, turn = 0;
+    const ctx = view.getContext('2d'), tag = c.tag - c.start, end = c.frames.at(-1).at - c.start, from = Math.max(0, tag - 1.9);
+    async function play() {
+      const mine = ++turn; let t = from, last = performance.now(), hit = false; again.hidden = share.hidden = hint.hidden = true; skip.textContent = 'Skip';
+      while (!me.over && mine === turn && t < end) {
+        const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; t = Math.min(end, t + dt * (t > tag - 0.35 && t < tag + 0.55 ? 0.3 : 1));
+        if (!hit && t >= tag) { hit = true; sound?.(); }
+        let i = c.frames.findIndex((f) => f.at - c.start > t); if (i < 0) i = c.frames.length - 1; const a = Math.max(0, i - 1), ta = c.frames[a].at, tb = c.frames[i].at, mix = tb > ta ? Math.min(1, Math.max(0, (t + c.start - ta) / (tb - ta))) : 1;
+        const e = Math.min(1, Math.max(0, (t - tag + 0.9) / 0.9)), z = 1 + 0.5 * e * e * (3 - 2 * e), w = view.width, h = view.height, fx = Math.max(-0.75, Math.min(0.75, c.x)) * w / 2, fy = -Math.max(-0.6, Math.min(0.6, c.y)) * h / 2;
+        ctx.setTransform(z, 0, 0, z, w / 2 - fx * (z - 1) - w / 2 * z, h / 2 - fy * (z - 1) - h / 2 * z); ctx.globalAlpha = 1; ctx.drawImage(images[a], 0, 0); ctx.globalAlpha = mix; ctx.drawImage(images[i], 0, 0); ctx.globalAlpha = 1;
+        await new Promise((r) => setTimeout(r, 16));
+      }
+      if (!me.over && mine === turn) { again.hidden = share.hidden = false; hint.hidden = !people; skip.textContent = 'Continue'; }
+    }
+    again.onclick = play;
+    share.onclick = async () => {
+      if (file) return void give(file);
+      share.disabled = again.disabled = true; share.textContent = 'Making video';
+      try { file = await makeVideo(c, images); share.textContent = navigator.canShare?.({ files: [file] }) ? 'Save or share' : 'Save video'; share.disabled = false; }
+      catch (e) { console.warn('[clips]', e); share.textContent = 'This phone could not make the video'; }
+      again.disabled = false;
+    };
+    Promise.all(c.frames.map(load)).then((all) => { images = all; view.width = all[0].naturalWidth; view.height = all[0].naturalHeight; return play(); }).catch((e) => { console.warn('[clips]', e); if (show === me) closeReplay(); });
+    return true;
+  }
+  /** The video of a clip, made on a canvas of its own. */
+  async function makeVideo(c, images) { const v = document.createElement('canvas'); v.width = images[0].naturalWidth; v.height = images[0].naturalHeight; return record(v.getContext('2d'), c, images); }
+
   /** Runs the clip on a canvas in real time. Slows down just after the tag. */
   async function run(ctx, c, images, alive, once) {
     const end = c.frames.at(-1).at - c.start, tag = c.tag - c.start;
@@ -147,5 +186,5 @@ export function createClips({ video, gl, store, note = () => {} }) {
     a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
   }
 
-  return { frame, mark, card, reset, able, get on() { return on; }, set on(v) { on = able && v; store.set('lw-clips', v ? '1' : '0'); reset(); }, set limit(v) { limit = v; }, get best() { return best; }, get stopped() { return stopped; } };
+  return { frame, mark, card, replay, closeReplay, reset, able, get on() { return on; }, set on(v) { on = able && v; store.set('lw-clips', v ? '1' : '0'); reset(); }, set limit(v) { limit = v; }, set smooth(v) { smooth = v; }, get showing() { return !!show; }, get best() { return best; }, get stopped() { return stopped; } };
 }
