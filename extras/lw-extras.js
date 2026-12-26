@@ -1,10 +1,10 @@
 // Everything extra around the game: Gun Game, Zombie Night and Boss Fight on screen, best-moment clips, death lines,
 // ranks with a daily mission, festival events, floor power-ups, the giant drone, the kill replay and Defend the temple. The page calls the hooks returned by create(); without this file it plays as before.
-import { createClips } from './clips.js?v=40';
-import { createLines } from './lines.js?v=40';
-import { createRanks, RANKS } from './ranks.js?v=40';
-import { createEvents } from './events.js?v=40';
-import { createFour } from './four.js?v=40';
+import { createClips } from './clips.js?v=41';
+import { createLines } from './lines.js?v=41';
+import { createRanks, RANKS } from './ranks.js?v=41';
+import { createEvents } from './events.js?v=41';
+import { createFour } from './four.js?v=41';
 
 const CSS = `
 #lwx-dark{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 50%,#04080a26 min(26vw,22vh),#04080ab8 min(62vw,48vh))}
@@ -51,7 +51,7 @@ export function create(g) {
 
   const mine = (s = g.pvp?.state) => s?.players.find((p) => p.id === s.me), kind = () => g.pvp?.state?.twist?.kind || null;
   const four = createFour(g, { events, ranks }), giant = () => on_('giant') && !!g.vis;
-  const bossName = () => (giant() ? four.GIANT.name : events.now() === 'yeti' ? 'Yeti' : null), filming = () => on_('clips') || on_('replay');
+  const bossName = () => (four.giantHere() || (giant() && !S.bossE) ? four.GIANT.name : events.now() === 'yeti' ? 'Yeti' : null), filming = () => on_('clips') || on_('replay');
 
   // ---------- Solo ----------
   const kites = [];
@@ -78,12 +78,12 @@ export function create(g) {
     if (big) clips.mark(60, 'Boss down', S.bossName, x, y); else if (!seen) return; else if (recent.length > 1) clips.mark(recent.length * 8, ['', '', 'Double', 'Triple'][recent.length] || recent.length + ' in a row', 'Wave ' + S.wave, x, y); else if (S.gun === 'khukuri') clips.mark(7, 'Khukuri', 'Wave ' + S.wave, x, y); else clips.mark(4, 'Drone down', 'Wave ' + S.wave, x, y);
   }
   function summary(people) {
-    const card = filming() ? clips.card({ people }) : null, box = el('div', { className: 'lwx-got' }), m = ranks.mission, n = ranks.next;
+    const card = on_('clips') ? clips.card({ people }) : null, box = el('div', { className: 'lwx-got' }), m = ranks.mission, n = ranks.next;
     if (!card && !on_('ranks')) return null;
     box.append(...[card, on_('ranks') && el('p', { textContent: [...gained, ranks.name + (n ? `, ${n.left} points to ${n.name}` : ', the top rank'), m.done ? null : `Today: ${m.text} (${m.did}/${m.need})`].filter(Boolean).join('. ') })].filter(Boolean));
     return box;
   }
-  function over() { clearKites(); events.snowfall(false, 0); ranks.did('played'); $('over').querySelector('.lwx-got')?.remove(); { const got = summary(false); if (got) $('again').before(got); } chip(); replay(false); }
+  function over() { clearKites(); events.snowfall(false, 0); ranks.did('played'); $('over').querySelector('.lwx-got')?.remove(); { const got = summary(false); if (got) $('gain').after(got); } chip(); replay(false); }
   const replay = (people) => { if (on_('replay')) clips.replay({ people, sound: () => snd.boom(null, false, 'drone_die') }); };
 
   // ---------- friend modes ----------
@@ -226,7 +226,7 @@ export function create(g) {
 
   const night = (x, w, h) => { const f = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.26, w / 2, h / 2, Math.min(w, h) * 0.62); f.addColorStop(0, '#0000'); f.addColorStop(1, '#04080aa8'); x.fillStyle = f; x.fillRect(0, 0, w, h); };
   return {
-    kites, clips, lines, ranks, events, four, giant: () => giant() && four.giant(), title: () => four.title(), boltHit: (b) => four.boltHit(b), get ownWaves() { return four.ownWaves; }, bestKey: () => (S.temple ? 'lw-best-temple' : 'lw-best'), newGame, solo, cut, killed, over, begin, tick, hitFoe, enter, leave, show, get foe() { return foe; },
+    kites, clips, lines, ranks, events, four, safe: () => four.safe(), giant: () => giant() && four.giant(), title: () => four.title(), boltHit: (b) => four.boltHit(b), get ownWaves() { return four.ownWaves; }, bestKey: () => (S.temple ? 'lw-best-temple' : 'lw-best'), newGame, solo, cut, killed, over, begin, tick, hitFoe, enter, leave, show, get foe() { return foe; },
     did: (what) => ranks.did(what),
     boss: () => (events.now() === 'yeti' ? events.yeti() : null), bossName,
     /** Loot looks like an oil lamp during Tihar. */

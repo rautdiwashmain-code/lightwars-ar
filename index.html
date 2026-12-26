@@ -26,12 +26,16 @@ const frame = document.createElement('iframe'), touch = matchMedia('(pointer:coa
 const lwShell = window.lwShell = { turn: 0, inset: {}, changed: null, tilt, fit, full };
 const android = /Android/.test(navigator.userAgent), iphone = /iP(hone|od)/.test(navigator.userAgent), alone = navigator.standalone || matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches;
 /* Android: the game asks for the whole screen, without the clock or the browser's bars, on a tap in its menus. Refused is fine too. */
+let guard = false;
 function full() {
+  if (android && !guard) { guard = true; history.pushState({ lw: 1 }, ''); }
   const d = document.documentElement; if (!android || document.fullscreenElement || !d.requestFullscreen) return;
   d.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}).finally(soon);
 }
 /* The keyboard makes the window small: never turn the game around while someone types. */
 const typing = () => { try { return /INPUT|TEXTAREA/.test(frame.contentDocument.activeElement?.tagName); } catch { return false; } };
+/* Android's Back button goes one step back inside the game, and leaves it only from the home screen. */
+addEventListener('popstate', () => { if (!guard) return; let more = false; try { more = frame.contentWindow.lwBack?.(); } catch {} if (more) history.pushState({ lw: 1 }, ''); else { guard = false; history.back(); } });
 let side = 90, seen = '', last = 0;
 /* Which way round: gravity decides, once the phone is clearly on its side. */
 function tilt(x) { const want = x > .6 ? 90 : x < -.6 ? 270 : side; if (want !== side) { side = want; fit(); } }
@@ -50,7 +54,7 @@ const soon = () => { fit(); for (const t of [60, 250, 600, 1200]) setTimeout(() 
 addEventListener('resize', fit); document.addEventListener('fullscreenchange', soon); addEventListener('orientationchange', soon); visualViewport?.addEventListener('resize', () => setTimeout(fit, 60));
 for (const t of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
 frame.allow = 'camera; microphone; accelerometer; gyroscope; magnetometer; autoplay; fullscreen; screen-wake-lock; clipboard-write; web-share; geolocation';
-frame.title = 'Lightwars AR'; frame.src = 'play.html?v=40' + location.search.replace('?', '&') + location.hash; soon(); document.body.append(frame); frame.onload = () => frame.contentWindow.focus();
+frame.title = 'Lightwars AR'; frame.src = 'play.html?v=41' + location.search.replace('?', '&') + location.hash; soon(); document.body.append(frame); frame.onload = () => frame.contentWindow.focus();
 </script>
 </body>
 </html>

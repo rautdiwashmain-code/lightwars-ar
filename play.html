@@ -212,7 +212,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #rocket,#flash,#mine,#mark{--rb:44px!important;bottom:max(6px,calc(var(--b) - 12px))}
 #mine{left:calc(50% - 104px)!important}#rocket{left:calc(50% - 50px)!important}#flash{left:calc(50% + 4px)!important}#mark{left:calc(50% + 58px)!important}
 body:not(.lwc-edit) #hud:not(.bagged) :is(#rocket,#flash,#mine,#mark):not(.lwc-pin){display:none}
-body:not(.lwc-edit) #hud.bagged #slots button:not(.lwc-pin){visibility:hidden}
+body:not(.lwc-edit) #hud.bagged #slots button{visibility:hidden}
 .lwc-edit #slots{bottom:58px!important}
 #dodge{left:calc(var(--l) + var(--in) + var(--big) + 12px);bottom:calc(var(--low) + 58px)}
 #hpn,#amn{top:calc(var(--t) + 50px);font-size:15px}#hp,#sh{top:calc(var(--t) + 70px + var(--bh))!important;height:8px}#mag{top:calc(var(--t) + 70px);width:10px}#radar{width:48px;height:48px}
@@ -324,6 +324,30 @@ body:not(.lwc-edit) :is(#reload.full,#reload.now):not(.lwc-pin){opacity:0!import
 @media(max-height:350px) and (orientation:landscape){#home #gunbtn{bottom:0}#title h1{font-size:22px!important}}
 #smith.skin .opts{grid-template-columns:repeat(4,1fr)!important}#smith.skin .opts button{display:grid;justify-items:center;text-align:center;padding:8px 4px!important;gap:4px;min-height:74px}#smith.skin .opts button i{position:static!important;width:100%;max-width:56px;height:24px}#smith.skin .opts span{font-size:13px;line-height:1.1}#smith.skin .stats{display:none}@media(max-height:350px) and (orientation:landscape){#smith.skin .opts button{min-height:62px;padding:4px 2px!important;gap:1px}#smith.skin .opts button i{height:18px}#smith.skin .opts span{font-size:12px;white-space:nowrap}}#smith.skin .big{font-size:16px!important}
 @media(orientation:landscape){#boss:not([hidden])~#msg{top:calc(var(--t) + 96px)!important}}
+/* ---------- the way back: the same small arrow, top left, on every screen ---------- */
+.back.fix,#leave{position:fixed;left:max(16px,var(--sal,0px));top:max(10px,var(--sat,0px));z-index:3;width:44px;height:44px;display:grid;place-items:center;font:600 20px/1 Saira,system-ui,sans-serif;color:#fff}
+#leave{left:var(--l);top:var(--t);margin:-8px;border:8px solid #0000;background:#30343ccc;background-clip:padding-box;border-radius:50%;padding:0 2px 3px 0}#hud .tl{margin-left:38px}
+#title.pick header h1{visibility:hidden}#title.pick #unpick{position:fixed;left:max(16px,var(--sal,0px));top:max(10px,var(--sat,0px));z-index:3}
+#over .row button{white-space:nowrap;font-size:16px;padding:0 10px;letter-spacing:.04em}#armory .acts .big,#armory .acts .chip{white-space:nowrap;padding:0 8px;font-size:clamp(12px,1.9vw,16px)}#pause h2,#camhelp h2{font:italic 800 28px/1.1 Saira,system-ui,sans-serif!important;text-transform:uppercase;letter-spacing:.02em}
+/* ---------- results ---------- */
+.sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.sheet>div{position:relative;background:#1b3868e6;border-left:3px solid #59b7e8;padding:8px 10px 7px;display:grid;gap:2px;min-width:0}.sheet b{font:italic 800 20px/1.1 Saira,system-ui,sans-serif;font-variant-numeric:tabular-nums}.sheet span{font-size:12px;line-height:1.2;color:#dbe6f7}.sheet .best{border-color:#ffd23e}.sheet i{position:absolute;right:0;top:0;font:700 10px/1 Saira,system-ui,sans-serif;color:#10160a;background:#ffd23e;padding:3px 5px}
+#over .card{max-width:860px;display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)!important;gap:20px;align-items:center;margin:auto}#over .card>*{grid-column:auto!important}.resl{display:grid;gap:8px;justify-items:start;text-align:left}.resl h2{font:italic 800 30px/1.05 Saira,system-ui,sans-serif;text-transform:uppercase;margin:0}#over #fs{text-align:left}#over #fs .num{font-size:52px;line-height:1}.resr{display:grid;gap:10px;min-width:0}.resr .row{display:flex;gap:10px}.resr .row>*{flex:1;width:auto;min-height:50px}.resr .row .big{flex:1.6}
+.lwl .rs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:end}.lwl .rs .podium{margin:0;max-width:none}.lwl .rs>div:last-child{display:grid;gap:10px}.lwl .rs .sheet{grid-template-columns:repeat(4,1fr)}.lwl .rs ul{align-self:start}
+@media(orientation:portrait){#over .card,.lwl .rs{grid-template-columns:1fr!important}.lwl .rs .sheet{grid-template-columns:repeat(2,1fr)}}
+/* ---------- short screens: small Android phones, sideways ---------- */
+@media(max-height:350px) and (orientation:landscape){
+.sheet>div{padding:5px 8px 4px}.sheet b{font-size:16px}.sheet span{font-size:11px}.resl h2{font-size:22px}#over #fs .num{font-size:36px}.resr{gap:7px}.resr .row>*{min-height:44px}#over .card{gap:14px;padding-left:44px}.resl{gap:4px}
+#title.pick .foot .two{display:flex!important}#title.pick .foot{flex-direction:row}#title.pick .foot .two button:not(#go2){display:none}
+#pause .card{grid-template-columns:repeat(3,1fr);gap:6px 8px;padding-left:44px}#pause .big,#pause .line{min-height:42px;font-size:14px;padding:4px 8px}#pause h2{font-size:22px!important}#pause small{display:none}
+}
+@media(max-height:350px) and (orientation:landscape){
+#armory,#smith{padding-top:8px;padding-bottom:6px}#armory header,#smith header{min-height:44px}#armory header h2,#smith header h2{font-size:18px}#armory .main{align-items:center;gap:10px}#armory .main img{max-height:100%;max-width:100%;height:auto;min-height:0;object-fit:contain}#armory .stats{gap:2px;font-size:12px}#armory .acts{margin-top:4px}#armory .acts .big,#armory .acts .chip{min-height:42px}#armory nav{overflow-x:auto;flex:none}#armory nav button{min-height:40px;flex:0 0 auto}
+}
+@media(max-height:350px) and (orientation:landscape){#camhelp .card{max-width:600px;grid-template-columns:1fr 1fr;gap:8px 12px}#camhelp h2,#camhelp p{grid-column:1/-1;margin:0}#camhelp h2{font-size:20px!important}#camhelp p{font-size:14px;line-height:1.35}#camhelp button:not(.back){min-height:44px;font-size:14px;padding:4px 10px}}
+@media(max-height:300px) and (orientation:landscape){
+#armory header,#smith header{position:absolute;left:max(16px,var(--sal,0px));top:8px;width:52%;z-index:2}#armory .main,#smith .main{margin-top:0;flex:1;min-height:0}#armory .main>img,#smith .main>img{margin-top:34px;max-height:calc(100% - 34px)}#smith .side2{gap:4px}#armory .acts .big{font-size:13px;padding:0 8px;white-space:nowrap}#smith nav{flex:none}#smith nav button{min-height:38px}#smith #credits{margin-left:auto}
+#title.pick .foot{position:fixed;left:max(205px,30%);top:62px;width:auto;z-index:3;margin:0}#title.pick .foot #tell{position:fixed;left:16px;right:16px;bottom:4px;font-size:13px}#pick .mode b{font-size:17px}#pick{gap:6px 4px}
+}
 body.out:not(.grey) :is(#hp,#hpn,#amn,#mag,#stains,#fire,#aim,#grenade,#shield,#reload,#slots,#lowam,#dodge,#bag,#ret,#arrows,#radar,#mine,#mark,#rmed,#rocket,#flash,#map,#scope){visibility:hidden}
 </style>
 <script>if (window === top && /play\.html$/.test(location.pathname) && location.hash !== '#test') location.replace('./' + location.search + location.hash);</script>
@@ -334,6 +358,7 @@ body.out:not(.grey) :is(#hp,#hpn,#amn,#mag,#stains,#fire,#aim,#grenade,#shield,#
 
 <div id="photos" style="position:fixed;inset:0;pointer-events:none"></div>
 <div id="hud" hidden>
+  <button id="leave" aria-label="Back">‹</button>
   <div id="marks" style="position:absolute;inset:0;pointer-events:none"></div>
   <div class="top">
     <div class="tl"><button id="pbtn" aria-label="Pause"><svg viewBox="0 0 16 18" width="16" height="18" fill="#fff"><path d="M1 0h5v18H1zM10 0h5v18h-5z"/></svg></button><div><div id="clock" class="num" hidden></div><div class="pts"><div id="score" class="num">0</div><div id="combo" class="num"></div></div></div></div>
@@ -384,7 +409,7 @@ body.out:not(.grey) :is(#hp,#hpn,#amn,#mag,#stains,#fire,#aim,#grenade,#shield,#
   <div id="home">
     <button id="gunbtn"><img alt=""><b></b><span>Tap to change</span></button>
     <button id="skinbtn"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 0 20c2 0 2-2 1-3s0-3 2-3h3a4 4 0 0 0 4-4c0-6-5-10-10-10z"/><circle cx="7.500" cy="10" r="1.200"/><circle cx="12" cy="6.500" r="1.200"/><circle cx="16.500" cy="10" r="1.200"/></svg><small>Skin and parts</small><b></b></button>
-    <button id="play">Play</button>
+    <button id="play" disabled>Loading</button>
   </div>
   <div id="pick">
     <div class="ptop"><button class="back" id="unpick" aria-label="Back">‹</button><h2>Choose mode</h2><label>Name <input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" placeholder="Player"></label><button id="friends" class="chip">More modes</button><button id="joinb" class="chip">Join a room</button></div>
@@ -399,7 +424,7 @@ body.out:not(.grey) :is(#hp,#hpn,#amn,#mag,#stains,#fire,#aim,#grenade,#shield,#
     <small id="note"><span id="best"></span></small>
   </div>
 </section>
-<section id="around" class="screen" hidden><div class="card"><h2>Check your surroundings</h2><ul><li>My space is open, well lit, and clear of stairs, traffic, water and fragile things.</li><li>The people around me know that I am playing.</li><li>I will look where I step, and never point the phone at the sun.</li><li>The game flashes. If flashing lights can make me ill, I will not play.</li></ul><div class="row"><button id="notyet" class="line">Back</button><button id="agree" class="big">I agree</button></div></div></section>
+<section id="around" class="screen" hidden><button class="back fix" aria-label="Back">‹</button><div class="card"><h2>Check your surroundings</h2><ul><li>My space is open, well lit, and clear of stairs, traffic, water and fragile things.</li><li>The people around me know that I am playing.</li><li>I will look where I step, and never point the phone at the sun.</li><li>The game flashes. If flashing lights can make me ill, I will not play.</li></ul><div class="row"><button id="notyet" class="line">Back</button><button id="agree" class="big">I agree</button></div></div></section>
 <section id="armory" class="screen" hidden><header><button class="back" aria-label="Back">‹</button><div><h2></h2><small></small></div></header><div class="main"><img alt=""><div><div class="stats"></div><div class="acts"><button class="big">Use this gun</button><button id="upg" class="chip">Upgrade</button></div></div></div><nav aria-label="Guns"></nav></section>
 <section id="smith" class="screen" hidden><header><button class="back" aria-label="Back">‹</button><div><h2></h2><small></small></div><b id="credits"></b></header><div class="main"><img alt=""><div class="side2"><div class="stats"></div><div class="opts"></div><p id="smsay" role="status"></p><button class="big"></button></div></div><nav aria-label="Parts"></nav></section>
 <section id="setup" class="screen" hidden><header><button class="back" aria-label="Back">‹</button><h2>Settings</h2></header><div class="split"><nav aria-label="Settings"><button data-t="game">Game</button><button data-t="extras">Extras</button><button data-t="help">Help</button></nav><div class="panes">
@@ -407,28 +432,32 @@ body.out:not(.grey) :is(#hp,#hpn,#amn,#mag,#stains,#fire,#aim,#grenade,#shield,#
 <div data-p="extras"><p id="setsay"></p><div class="list" id="setlist"></div></div>
 <div data-p="help"><h3>How to play</h3><p>Stay in your spot and turn with the phone. Hold AIM to look down the sight, and FIRE to shoot.</p><p>Solo: shoot the drones before they shoot you. Every fourth wave is a boss.</p><p>With friends: open a room, and give them the four letters. The last one standing wins. Health comes back by itself for the first two minutes, up to 350.</p><h3>If the aim drifts</h3><p>Pause, face forward, and tap “Set this direction as front”.</p><h3>If a shot does not count</h3><p>Turn on more light, and keep the other player whole in the picture.</p></div></div></div></section>
 <div id="pvp" class="lob" hidden></div>
-<section id="pause" class="screen" hidden><div class="card"><h2>Paused</h2><small id="hands"></small><small id="rate"></small>
+<section id="pause" class="screen" hidden><button class="back fix" aria-label="Home">‹</button><div class="card"><h2>Paused</h2><small id="hands"></small><small id="rate"></small>
   <button id="resume" class="big">Resume</button><button id="center" class="line">Set this direction as front</button>
-  <button id="camera2" class="line">Camera: off</button><button id="lens" class="line" hidden>Lens: 1x</button><button id="setbtn2" class="line">Settings</button><button id="mute" class="line">Sound: on</button><button id="layout" class="line" hidden>Customize buttons</button><button id="place" class="line" hidden></button><button id="quit" class="line">Quit to title</button></div></section>
-<section id="camhelp" class="screen" hidden><div class="card"><h2>Turn on your camera</h2><p id="camwhy"></p>
+  <button id="camera2" class="line">Camera: off</button><button id="lens" class="line" hidden>Lens: 1x</button><button id="setbtn2" class="line">Settings</button><button id="mute" class="line">Sound: on</button><button id="layout" class="line" hidden>Customize buttons</button><button id="place" class="line" hidden></button><button id="quit" class="line">Home</button></div></section>
+<section id="camhelp" class="screen" hidden><button class="back fix" aria-label="Home">‹</button><div class="card"><h2>Turn on your camera</h2><p id="camwhy"></p>
   <button id="camtry" class="big">Try again</button><button id="camlink" class="line" hidden>Copy the link</button><button id="camskip" class="line">Play without camera</button></div></section>
-<section id="over" class="screen" hidden><div class="card"><h2>Lights out</h2><div id="fs"><div class="num"></div><span></span></div>
-  <div class="stats"><div><b class="num" id="s1"></b><span>Wave reached</span></div><div><b class="num" id="s2"></b><span>Drones down</span></div><div><b class="num" id="s3"></b><span>Accuracy</span></div></div>
-  <small id="gain"></small>
-  <button id="again" class="big">Play again</button><button id="camera3" class="line" hidden>Play again with camera</button><button id="overquit" class="line">Quit to title</button></div></section>
+<section id="over" class="screen" hidden><button class="back fix" aria-label="Home">‹</button><div class="card">
+  <div class="resl"><h2>Lights out</h2><div id="fs"><div class="num"></div><span></span></div><small id="gain"></small></div>
+  <div class="resr"><div id="sheet"></div><div class="row"><button id="overquit" class="line">Home</button><button id="again" class="big">Play again</button><button id="camera3" class="line" hidden>Camera on</button></div></div></div></section>
 
 <!-- Optional parts: the game falls back to simple built-in sounds and shapes if a file is missing -->
-<script src="audio/lightwars-audio.js?v=40"></script>
-<script src="shield/lw-shield.js?v=40"></script>
-<script src="map/lw-map.js?v=40"></script>
-<script src="voice/lw-voice.js?v=40"></script>
-<script src="controls/lw-controls.js?v=40"></script>
-<script src="cover/lw-cover.js?v=40"></script>
-<script src="visuals/lw-visuals.global.js?v=40"></script>
-<script src="visuals/lw-bombs.js?v=40"></script>
+<script>
+/* Play wakes up once the whole game has loaded. If something did not arrive, the button says so and tries again. */
+(() => { const b = document.getElementById('play'), stuck = () => { if (!b.disabled || !/Loading|slow/i.test(b.textContent)) return; b.disabled = false; b.textContent = 'Tap to reload'; b.onclick = () => location.reload(); };
+  window.addEventListener('error', e => { if (b.disabled && !e.target?.src) setTimeout(stuck, 300); }, true); window.addEventListener('unhandledrejection', () => setTimeout(stuck, 300)); setTimeout(() => { if (b.disabled) b.textContent = 'Loading, slow internet'; }, 12000); setTimeout(stuck, 45000); })();
+</script>
+<script src="audio/lightwars-audio.js?v=41"></script>
+<script src="shield/lw-shield.js?v=41"></script>
+<script src="map/lw-map.js?v=41"></script>
+<script src="voice/lw-voice.js?v=41"></script>
+<script src="controls/lw-controls.js?v=41"></script>
+<script src="cover/lw-cover.js?v=41"></script>
+<script src="visuals/lw-visuals.global.js?v=41"></script>
+<script src="visuals/lw-bombs.js?v=41"></script>
 <script type="module">
-import { MED, walkDetector } from './pvp/med.js?v=40';
-import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=40';
+import { MED, walkDetector } from './pvp/med.js?v=41';
+import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=41';
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
   colors: { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f, night: 0x0b110f, power: 0x59d8ff },
@@ -555,14 +584,15 @@ const PARTS = {
   grip: { name: 'Grip', stat: 'Reload', by: [1, .9, .8, .7], names: ['Factory grip', 'Short grip', 'Upright grip', 'Angled grip'] },
 };
 const PRICE = [0, 20, 50, 100], BASE = Object.fromEntries(Object.entries(CONFIG.guns).map(([id, g]) => [id, { ...g }]));
-const kept = (k, d) => { try { return { ...d, ...JSON.parse(store.get(k)) }; } catch { return d; } };
-const gear = kept('lw-gear', { credits: 60, own: {}, fit: {}, skin: {}, drones: 0, tags: 0, wave: 0, wins: 0 }), keepGear = () => store.set('lw-gear', JSON.stringify(gear));
+/* Saved data, kept only where it is still the right kind: a damaged save must never stop the game. */
+const kept = (k, d) => { let was; try { was = JSON.parse(store.get(k)); } catch {} const same = (a, b) => typeof a === typeof b && a !== null && Array.isArray(a) === Array.isArray(b) && (typeof a !== 'number' || (Number.isFinite(a) && a >= 0)); return Object.fromEntries(Object.entries(d).map(([n, v]) => [n, was && same(was[n], v) ? was[n] : v])); };
+const gear = kept('lw-gear', { credits: 60, own: {}, fit: {}, skin: {}, drones: 0, tags: 0, wave: 0, wins: 0, longest: 0, mostTags: 0 }), keepGear = () => store.set('lw-gear', JSON.stringify(gear));
 const lvl = (id, slot) => { const n = gear.fit[id]?.[slot] | 0; return n > 0 && n < 4 && gear.own[slot + n] ? n : 0; };
 const fitOf = id => Object.fromEntries(Object.keys(PARTS).map(k => [k, lvl(id, k)]));
 /* What a gun does with these parts on. */
 function withParts(id, fit) {
   const g = { ...BASE[id] }, by = k => PARTS[k].by[fit[k] || 0];
-  if (fit.optic) { const [a, b] = g.zoom || [1.3, 1.5]; g.zoom = [a, Math.min(8, b * by('optic'))]; }
+  if (fit.optic) { const [a, b] = g.zoom || [1.3, 1.5], k = PARTS.optic.by, all = k[k.length - 1]; g.zoom = [a, b * all > 8 ? b + (8 - b) * (by('optic') - 1) / (all - 1) : b * by('optic')]; } // 8x is the most, reached with the last scope
   if (g.falloff) g.falloff /= by('muzzle') ** .5; else g.kick = (g.kick || 0) * by('muzzle');
   g.damage = Math.round(g.damage * by('barrel') * 5) / 5; g.rate *= by('trigger'); if (fit.mag) g.mag = Math.max(g.mag + fit.mag, Math.round(g.mag * by('mag'))); g.most = Math.max(g.most || 0, g.mag); g.reload *= by('grip');
   return g;
@@ -607,7 +637,7 @@ function pickSlot(i) {
   S.slash = 0; useGun(id); if (S.aiming) scope.open(); S.cool = Math.max(S.cool, .3); gunDip = 1; buzz(15); snd.fx(id === 'khukuri' ? 'khukuri_draw' : 'weapon_swap', null, () => snd.play('square', 300, 160, .08, .15)); note(CONFIG.guns[id].name);
 }
 const swapGun = () => { let i = slots.indexOf(S.gun); do i = (i + 1) % 4; while (!canUse(slots[i])); pickSlot(i); };
-function lootGun(id) { const was = slots.indexOf(S.gun); if (slots[0] === id || slots[1] === id) return fillGun(id); slots[2] = id; fillGun(id); if (was === 2) useGun(id); else pickSlot(2); }
+function lootGun(id) { const was = slots.indexOf(S.gun), a = has(id), G = CONFIG.guns[id]; if (a && slots.includes(id)) { a.reserve = Math.min(Math.max(G.most, a.reserve), a.reserve + G.mag + G.reserve); return; } slots[2] = id; fillGun(id); if (was === 2) useGun(id); else pickSlot(2); }
 /* Earned, so it goes into the slot without pulling the gun out of your hands. */
 function unlock(why) {
   if (extras?.locked() || !ex('earned')) return;
@@ -615,7 +645,16 @@ function unlock(why) {
   const id = CONFIG.premium.gun; if (!canUse(id)) return; S.streak = 0; const held = S.gun === slots[2]; slots[2] = id; fillGun(id); if (held) useGun(id);
   say(CONFIG.guns[id].name + ' unlocked', why); snd.up(); buzz([40, 40, 40, 40, 120]); const b = $('slots').children[2]; b.classList.remove('won'); void b.offsetWidth; b.classList.add('won');
 }
-function resetGuns() { tune(); if (S.mode !== "play" || !S.wave) earned = 0; S.streak = 0; S.led = false; S.ammo = {}; slots[0] = myGun; slots[1] = ex('second') ? myGun === 'mg' ? 'pulse' : 'mg' : null; slots[2] = null; slots[3] = ex('khukuri') ? 'khukuri' : null; for (const id of slots) if (id && !CONFIG.guns[id].melee) fillGun(id); S.lastGun = myGun; useGun(myGun); }
+/* An extra switched while a Solo game waits changes only its own part of what you carry. */
+function refit(k) {
+  if (k === 'khukuri') slots[3] = own.khukuri ? 'khukuri' : null;
+  if (k === 'second') { slots[1] = own.second ? myGun === 'mg' ? 'pulse' : 'mg' : null; if (slots[1] && !has(slots[1])) fillGun(slots[1]); }
+  if (k === 'crates') for (const id of slots) if (has(id)) S.ammo[id].reserve = own.crates ? CONFIG.guns[id].reserve : Infinity;
+  if (k === 'rockets') { if (own.rockets) Object.assign(S.kit, S.kitWas || { rocket: CONFIG.kit.rocket, flash: CONFIG.kit.flash }); else { S.kitWas = { rocket: S.kit.rocket, flash: S.kit.flash }; S.kit.rocket = S.kit.flash = 0; } }
+  if (k === 'meds') { S.med = null; if (own.meds) S.meds = S.medsWas ?? MED.start; else { S.medsWas = S.meds; S.meds = 0; } }
+  if (!slots.includes(S.gun)) useGun(slots[0]); if (!slots.includes(S.lastGun)) S.lastGun = slots[0];
+}
+function resetGuns() { tune(); S.streak = 0; S.led = false; S.ammo = {}; slots[0] = myGun; slots[1] = ex('second') ? myGun === 'mg' ? 'pulse' : 'mg' : null; slots[2] = null; slots[3] = ex('khukuri') ? 'khukuri' : null; for (const id of slots) if (id && !CONFIG.guns[id].melee) fillGun(id); S.lastGun = myGun; useGun(myGun); }
 const GUN_ART = {
   deagle: 'M35.6 25.5L35.1 25.2L35.2 24.2L33.7 17.4L32.0 17.9L26.8 17.4L25.6 16.2L25.2 13.0L17.2 13.0L14.1 11.3L13.5 8.6L11.2 8.4L11.0 5.3L11.2 4.2L12.0 3.8L12.0 2.5L12.6 2.5L13.6 3.8L14.1 3.8L14.1 3.4L14.6 3.4L14.7 3.8L15.2 3.4L15.7 3.4L15.7 3.8L16.2 3.8L16.2 3.4L16.8 3.8L17.2 3.8L17.3 3.4L17.7 3.4L17.8 3.8L18.3 3.4L18.8 3.4L18.9 3.8L19.4 3.4L19.9 3.8L20.3 3.8L20.4 3.4L20.8 3.4L20.9 3.8L21.4 3.4L21.9 3.4L22.0 3.8L22.5 3.4L22.9 3.4L23.0 3.8L23.4 3.8L23.5 3.4L24.0 3.8L24.5 3.4L25.0 3.4L25.1 3.8L26.0 3.4L26.1 3.8L28.4 4.0L28.7 7.4L29.0 4.2L44.8 4.5L45.0 5.1L43.9 6.1L43.5 6.0L43.3 8.6L44.9 10.4L43.2 11.7L39.0 12.6L38.9 16.5L40.9 23.3L41.6 23.4L41.6 24.4zM43.0 4.1L42.2 4.0L42.2 2.7L43.1 2.8zM32.4 17.0L33.1 15.8L32.5 12.9L31.0 13.0L30.7 14.6L29.6 16.2L29.1 16.0L29.8 14.2L29.6 13.0L26.3 13.0L26.4 15.4L27.1 16.4z', ar15: 'M41.8 7.9L27.5 7.6L31.7 7.6L31.4 4.9L34.8 4.9L34.9 7.1L34.5 7.6L41.7 7.4zM27.0 10.5L12.1 10.4L12.0 9.6L2.1 9.8L2.0 8.7L12.0 8.6L12.2 7.4L26.4 7.4L27.1 7.9zM29.1 23.1L25.6 21.9L26.8 19.6L27.5 16.5L27.3 8.1L53.7 8.2L54.0 16.0L51.7 15.6L50.0 12.9L47.6 10.8L45.8 10.5L45.4 10.1L42.5 10.2L42.4 9.7L42.4 11.7L39.8 12.6L39.7 14.7L40.8 18.9L41.3 19.0L40.9 19.6L37.6 20.2L36.7 15.5L35.8 15.8L32.5 15.3L31.9 14.5L31.9 12.5L31.5 12.5L30.2 19.9zM35.9 15.2L36.3 14.6L36.0 12.8L35.2 12.7L34.3 14.8L34.0 14.6L34.3 12.7L32.4 12.9L32.8 14.9z', ak47: 'M23.4 22.6L21.2 19.7L23.2 17.9L24.6 15.4L25.3 11.7L26.0 11.6L25.7 9.0L25.4 10.7L16.9 10.4L16.6 10.7L16.4 9.5L2.2 9.6L2.0 8.4L5.6 8.5L6.2 5.4L6.8 5.5L7.4 8.5L13.5 8.5L13.7 7.1L14.7 6.8L23.3 6.8L23.6 7.8L24.5 6.7L27.5 6.5L27.6 5.7L27.7 7.2L27.1 7.3L27.3 8.9L27.8 8.9L27.9 7.3L39.9 7.3L40.3 9.1L45.8 9.2L54.0 10.2L53.2 16.4L42.5 12.1L40.2 11.4L37.9 11.8L37.8 14.1L39.4 18.9L35.9 19.5L35.5 19.3L34.8 14.9L30.5 14.7L30.0 13.9L30.0 11.8L29.2 11.8L28.9 13.0L28.8 12.2L28.3 15.7L27.1 18.5L25.4 20.8zM17.0 8.7L23.5 8.4L23.5 8.1L15.6 8.1L15.7 8.5L16.8 8.4zM16.3 10.0L4.8 9.8L16.3 9.7zM34.0 14.6L34.4 13.8L34.1 12.1L33.2 12.1L32.3 14.1L32.3 12.1L30.4 12.3L31.0 14.3z', scar: 'M29.4 22.6L25.5 21.6L26.6 16.5L25.7 11.8L14.7 12.1L13.9 11.7L13.9 11.2L2.2 11.3L2.0 9.9L12.1 10.0L12.2 9.7L10.7 9.7L10.6 9.1L12.2 9.1L12.2 9.6L12.6 8.9L13.7 8.9L13.9 9.9L14.1 8.4L14.4 8.6L29.0 8.4L29.2 8.6L29.1 7.8L29.8 7.7L29.9 5.4L32.5 5.4L32.7 7.7L34.2 7.7L34.5 8.6L41.2 8.4L41.2 8.9L42.4 9.3L43.4 9.2L43.9 8.4L49.7 8.3L50.7 9.3L52.4 9.5L53.0 10.4L53.1 9.8L53.6 9.9L54.0 16.0L53.4 18.0L52.9 18.0L53.0 17.4L49.4 17.4L47.8 14.8L45.8 13.1L41.3 12.0L41.0 13.3L39.2 13.8L39.0 15.3L40.3 20.3L40.7 20.4L40.8 20.9L37.0 21.6L36.1 16.9L35.2 17.2L31.8 16.7L31.3 16.2L31.0 13.9L30.7 15.6L30.3 16.0zM35.3 16.6L35.7 16.0L35.4 14.1L34.5 14.2L33.8 16.1L33.4 16.1L33.7 14.1L31.6 14.4L32.1 16.2z',
   pulse: 'M27.6 24.3L27.2 23.8L26.2 15.7L25.7 15.3L25.1 13.6L24.9 15.9L24.3 16.6L20.6 17.1L19.7 16.8L18.7 21.9L14.6 21.2L16.3 16.1L16.3 13.5L13.3 12.7L12.9 10.8L10.0 10.8L6.8 11.8L3.1 17.3L0.7 18.0L0.8 8.5L10.4 8.3L10.8 8.8L12.9 8.8L13.1 8.3L13.7 8.3L14.1 7.7L14.5 8.0L14.8 7.7L15.1 8.0L15.5 7.7L15.8 8.0L16.1 7.7L16.5 8.0L16.8 7.7L19.3 8.0L19.7 7.7L20.0 8.0L20.1 7.0L20.9 6.9L20.9 3.9L21.8 3.7L25.4 4.0L25.4 6.9L26.5 7.3L27.0 8.0L27.4 7.7L27.7 8.0L28.0 7.7L28.3 8.0L30.9 7.7L31.1 8.2L32.3 7.7L32.6 8.0L33.0 7.7L33.3 8.0L33.6 7.7L34.0 8.0L34.3 7.7L34.6 8.0L35.0 7.7L35.3 8.0L35.6 7.7L36.0 8.0L36.2 7.7L36.6 8.0L36.9 7.7L37.2 8.0L37.6 7.7L37.9 8.0L38.2 7.7L38.6 8.0L38.9 7.7L39.2 8.0L39.6 7.7L42.1 8.0L42.5 7.7L42.8 8.0L43.1 7.7L43.5 8.0L44.0 7.4L45.5 7.5L45.9 8.3L46.7 8.5L46.7 9.2L55.5 9.1L55.5 10.5L55.1 10.6L46.7 10.4L46.7 11.0L46.2 11.2L31.3 11.3L31.2 12.5L30.3 14.3L30.3 15.7L29.8 16.0L30.9 22.9L31.3 23.5zM20.8 16.5L24.0 16.0L24.4 14.0L22.3 13.8L22.6 15.8L22.2 16.0L21.3 13.8L20.5 13.8L20.1 15.8L20.3 16.4z', mg: 'M2 8h8V5h16v3h6v-2h20v3H34v2h18v3H34v2h-6l2 8h-9l-2-7h-3l-2 5H6l2-6H2z',
@@ -825,7 +864,8 @@ function useMed() {
 function startMed() { S.med = { t: MED.ms / 1000, gun: S.gun, walked: walkDetector() }; S.firing = false; snd.play('noise', 1800, 500, .4, .15); buzz(20); note('Healing. Stand still'); }
 function stopMed(why) { if (!S.med) return; S.med = null; if (S.mode === 'pvp') pvp?.stopMed(); snd.no(); note(why); }
 function healed(n) { S.med = null; snd.up(); buzz([30, 40, 30]); note('Health +' + n * HPX); }
-function takeMed() { if (!ex('meds')) return; if (S.meds >= MED.max) return note(`You already carry ${MED.max} med kits`); if (S.mode === 'pvp') pvp?.takeMed?.(); else S.meds++; }
+function takeMed() { if (!ex('meds')) { if (S.mode === 'play') { const n = Math.round(Math.min(40, CONFIG.player.hp - S.hp)); S.hp += n; note(n ? 'Health +' + n * HPX : 'Your health is full'); } return; } // without the extra, a med crate heals at once
+  if (S.meds >= MED.max) return note(`You already carry ${MED.max} med kits`); if (S.mode === 'pvp') pvp?.takeMed?.(); else S.meds++; }
 function tickMed(dt) {
   const m = S.med; if (!m) return;
   if (S.mode === 'pvp' && (!S.alive || pvp?.state?.phase !== 'live')) { S.med = null; return; }
@@ -931,9 +971,10 @@ function clearField() {
   for (const e of S.foes) gone(e); for (const k of ['bolts', 'shots', 'orbs']) { for (const b of S[k]) { scene.remove(b.o); b.trail?.stop?.(); b.pv?.dispose(); b.o.userData.free?.(); } S[k] = []; } drawStains([]);
   for (const f of fx) scene.remove(f.o); fx.length = 0; S.foes = []; vis?.fx.clearMarks?.(); cover?.reset(); bombs?.clear();
 }
+const shutMenus = () => { for (const id of ['armory', 'smith', 'setup', 'around', 'camhelp']) $(id).hidden = true; };
 function newGame() {
-  clearField(); showcase.visible = false; resetGuns(); S.spin = S.slash = 0;
-  Object.assign(S, { mode: 'play', t: 0, hp: CONFIG.player.hp, score: 0, combo: 1, comboT: 0, wave: 0, queue: [], gap: 1.2, lamp: 0, lampT: 0, cool: 0, lootT: 7, supplied: 0, sos: 0, hitWho: 0, firing: false, aiming: false, kills: 0, fired: 0, landed: 0, kit: freshKit(), meds: ex('meds') ? MED.start : 0, med: null, dbl: 0, side: 0, slideT: 0, dodgeCd: 0, beatT: 0, beatN: 0, bossE: null, shake: 0, told: {} });
+  clearField(); shutMenus(); earned = 0; showcase.visible = false; resetGuns(); S.spin = S.slash = 0;
+  Object.assign(S, { mode: 'play', t: 0, hp: CONFIG.player.hp, score: 0, combo: 1, comboT: 0, wave: 0, queue: [], gap: 1.2, lamp: 0, lampT: 0, cool: 0, lootT: 7, supplied: 0, sos: 0, hitWho: 0, firing: false, aiming: false, kills: 0, fired: 0, landed: 0, kit: freshKit(), meds: ex('meds') ? MED.start : 0, med: null, dbl: 0, side: 0, slideT: 0, dodgeCd: 0, beatT: 0, beatN: 0, bossE: null, shake: 0, told: {}, hurtT: 0, white: 0, hitT: 0, dealt: 0, taken: 0, topCombo: 1, kitWas: null, medsWas: null, waveBest: gear.wave });
   shield?.reset(); shield?.setPlayer({ name: $('name').value }); recenter(); for (const id of ['title', 'over', 'pause']) $(id).hidden = true; $('hud').hidden = false; $('dodge').hidden = look.motion; camText(); layout?.refresh();
   $('white').style.opacity = $('hurt').style.opacity = 0; hud(true); extras?.newGame();
 }
@@ -971,9 +1012,10 @@ function markHit(from, name, part) {
 const bearing = p => wrap(Math.atan2(p.x - camera.position.x, -(p.z - camera.position.z)) - heading(camera.quaternion));
 function drawHit(dt) { S.hitWho = Math.max(0, (S.hitWho || 0) - dt); const on = S.hitWho > 0 && S.hitFrom; set('hd', on ? Math.min(1, S.hitWho).toFixed(2) : 0, v => $('from').style.opacity = v); if (on) $('from').style.transform = `rotate(${bearing(S.hitFrom).toFixed(3)}rad)`; }
 function hurt(n, from) {
+  if (extras?.safe?.()) return; // the temple is already saved or lost
   if (S.mode === 'play') markHit(from);
   ex('blood') && vis?.fx.hurtSplat?.('pulse');
-  if (S.mode !== 'play') return; S.hp -= n; S.streak = 0; S.combo = 1; S.shake = calm ? 0 : .25; S.hurtT = 1; snd.hurt(from); buzz(90);
+  if (S.mode !== 'play') return; S.taken += Math.min(n, Math.max(0, S.hp)); S.hp -= n; S.streak = 0; S.combo = 1; S.shake = calm ? 0 : .25; S.hurtT = 1; snd.hurt(from); buzz(90);
   if (S.hp <= 0) end();
 }
 function dodge(dir) { if (S.mode !== 'play' || S.dodgeCd > 0) return; S.dodgeCd = 1.3; S.slideT = .75; S.slide = dir || pick([-1, 1]); snd.play('noise', 900, 200, .2, .25); buzz(20); S.slideAxis = new V3(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize(); }
@@ -981,11 +1023,11 @@ function dodge(dir) { if (S.mode !== 'play' || S.dodgeCd > 0) return; S.dodgeCd 
 function damage(e, n, blast) {
   if (e.type === 'boss' && e.nodes.some(k => k.hp > 0)) { snd.armor(e.pos); return tell('Core is shielded. Break the nodes'); }
   if (e.type === 'shield' && !blast && !e.charge && !e.stun) { snd.armor(e.pos); burst(e.pos, C.foe, 3, 1.5); return tell('Wait for its shield to open, or use a rocket'); }
-  if (e.take) n = e.take(n); e.hp -= n; e.hitT = .1; showDamage(n); if (e.hp <= 0) kill(e); else snd.hit(e.pos);
+  if (e.take) n = e.take(n); S.dealt += Math.min(n, Math.max(0, e.hp)); e.hp -= n; e.hitT = .1; showDamage(n); if (e.hp <= 0) kill(e); else snd.hit(e.pos);
 }
 function kill(e) {
   const i = S.foes.indexOf(e); if (i < 0) return; S.foes.splice(i, 1); gone(e); const big = e.type === 'boss' || !!e.big; extras?.killed(e, big); e.onKill?.();
-  S.score += Math.round(e.d.pts * S.combo); S.kills++; earn(big ? 25 : Math.max(1, Math.round(e.d.pts / 100)), 'drones'); if (++S.streak >= CONFIG.premium.soloStreak) unlock(CONFIG.premium.soloStreak + ' kills without a hit'); S.combo = Math.min(8, S.combo + 1); S.comboT = 4.5;
+  S.score += Math.round(e.d.pts * S.combo); S.kills++; earn(big ? 25 : Math.max(1, Math.round(e.d.pts / 100)), 'drones'); if (++S.streak >= CONFIG.premium.soloStreak) unlock(CONFIG.premium.soloStreak + ' kills without a hit'); S.combo = Math.min(8, S.combo + 1); S.topCombo = Math.max(S.topCombo, S.combo); S.comboT = 4.5;
   burst(e.pos, C.foe, big ? 120 : 26, big ? 7 : 3.5); burst(e.pos, 0xffffff, big ? 50 : 10, big ? 5 : 2.4); vis ? vis.fx.explosion(e.pos, { size: big ? 3.2 : e.d.r * 2.6, color: C.foe, kind: big ? 'boss' : 'drone' }) : pop(e.pos, 0xffd0c8, big ? 7 : 2.2); ringFx(e.pos, C.foe, big ? 5 : 1.3); snd.boom(e.pos, big, big ? 'boss_die' : 'drone_die'); buzz(big ? [60, 40, 120] : 30);
   if (big) { S.bossE = null; for (const f of [...S.foes]) kill(f); S.kit = ex('rockets') ? { rocket: 5, grenade: 5, flash: 4 } : { ...freshKit(), grenade: 4 }; drop(e.pos, 'repair'); dropSupplies(); say(S.bossName + ' down', 'Weapons restocked'); }
   else if (e.type !== 'node' && Math.random() < .2) drop(e.pos);
@@ -1040,7 +1082,7 @@ function tickLoot(dt, dir, mine) {
 }
 function take(b) {
   if (b.kind === 'kite') return extras.cut(b); if (b.life <= 0) return;
-  if (b.kind === 'repair' && S.meds >= MED.max) { b.hold = 0; return tell(`You already carry ${MED.max} med kits`); }
+  if (b.kind === 'repair' && ex('meds') && S.meds >= MED.max) { b.hold = 0; return tell(`You already carry ${MED.max} med kits`); }
   if (b.i) { const now = performance.now(); if (now - (b.asked || -1e9) > 800) { b.asked = now; pvp?.takeLoot(b.i); } return; }
   b.life = 0; gain(b.kind, b.o.position);
 }
@@ -1074,13 +1116,13 @@ function pull(end) {
   beam(from, end, S.dbl > 0 ? C.power : C.you, P.width, S.gun === 'mg' ? .05 : .1); if (!vis) beam(from, end, 0xffffff, .006, .08); snd.shot();
   if (P.loot) { const soft = P.real && P.rate > 3; buzz(soft ? 12 : 35); S.shake = calm ? 0 : soft ? .025 : .08; }
   if (P.kick) { const k = P.kick * (S.aiming ? .4 : 1) * (S.gun === 'mg' ? S.spin : 1); S.kick.set(rnd(-k, k), rnd(-k * .5, k)); }
-  if (!a.mag) { if (P.loot && !a.reserve && slots.indexOf(S.gun) === 2) { delete S.ammo[S.gun]; slots[slots.indexOf(S.gun)] = null; const back = [S.lastGun, slots[0], slots[1], 'khukuri'].find(id => slots.includes(id) && canUse(id) && (CONFIG.guns[id].melee || left(id))) || 'khukuri'; pickSlot(slots.indexOf(back)); note(P.name + ' is empty'); } else startReload(); }
+  if (!a.mag) { if (P.loot && !a.reserve && slots.indexOf(S.gun) === 2) { delete S.ammo[S.gun]; slots[slots.indexOf(S.gun)] = null; const back = [S.lastGun, slots[0], slots[1], 'khukuri'].find(id => slots.includes(id) && canUse(id) && (CONFIG.guns[id].melee || left(id))) || slots[0]; pickSlot(slots.indexOf(back)); note(P.name + ' is empty'); } else startReload(); }
   return P;
 }
 /* Khukuri: the swing starts now and lands a moment later, at the point of contact. */
 function swing() { S.cool += 1 / CONFIG.guns.khukuri.rate; guns.khukuri?.slash?.(); S.slash = guns.khukuri?.hitAt || .12; snd.fx('khukuri_slash', null, () => snd.play('noise', 5000, 700, .16, .3)); }
 function tickSlash(dt) {
-  if (!(S.slash > 0) || (S.slash -= dt) > 0) return; if (guarding()) return; if (S.mode === 'pvp') { const why = pvp.fire('khukuri', { aimed: false })?.reason; if (why === 'too_close') tell('Step back a little, then slash', true); else if (why === 'too_far') tell('Get a little closer to slash', true); return; }
+  if (!(S.slash > 0) || (S.slash -= dt) > 0) return; if (guarding()) return; if (S.mode === 'pvp') { const why = pvp.fire('khukuri', { aimed: false })?.reason; S.fired++; if (why === 'too_close') tell('Step back a little, then slash', true); else if (why === 'too_far') tell('Get a little closer to slash', true); return; }
   const G = CONFIG.guns.khukuri, near = (p, rad) => { const v = p.clone().sub(camera.position), d = v.length(); return d - rad < G.reach && v.dot(fwd) > d * G.cone; }; let n = 0; S.fired++;
   for (const b of S.bolts) if (b.life > 0 && near(b.o.position, .1)) { b.life = 0; n++; S.score += 15; pop(b.o.position, C.foe, .8); }
   for (const o of S.orbs) if (o.life > 0 && near(o.o.position, .2)) take(o);
@@ -1239,8 +1281,9 @@ function fadeFx(dt) {
 function end() {
   S.mode = 'over'; S.firing = S.aiming = false; const bk = extras?.bestKey() || 'lw-best', best = Math.max(+store.get(bk) || 0, S.score), rec = S.score > (+store.get(bk) || 0); store.set(bk, best); $('over').querySelector('h2').textContent = extras?.title() || 'Lights out'; snd.quiet(); snd.music('off'); snd.boom(null, true, 'lose'); buzz([80, 60, 200]);
   $('fs').firstChild.textContent = S.score.toLocaleString(); $('fs').lastChild.textContent = rec ? 'New best score' : 'Best: ' + best.toLocaleString();
-  $('gain').textContent = '+' + earned + ' credits for gun parts';
-  $('s1').textContent = S.wave; $('s2').textContent = S.kills; $('s3').textContent = (S.fired ? Math.round(S.landed / S.fired * 100) : 0) + '%'; $('hud').hidden = true; $('over').hidden = false; extras?.over(); $('hurt').style.opacity = 0; $('white').style.opacity = 0;
+  $('gain').textContent = `+${earned} credits. You have ${gear.credits.toLocaleString()} for gun parts`;
+  const longer = !S.temple && S.t > gear.longest + 1, first = !gear.longest; if (longer) { gear.longest = Math.round(S.t); keepGear(); }
+  $('sheet').replaceChildren(sheet([['Time survived', clockText(S.t), longer && !first], ['Wave reached', S.wave, !S.temple && S.waveBest > 0 && S.wave > S.waveBest], ['Drones down', S.kills], ['Accuracy', percent(S.landed, S.fired)], ['Damage dealt', shown5(S.dealt)], ['Damage taken', shown5(S.taken)], ['Best combo', '×' + S.topCombo], ['Longest game', clockText(gear.longest)], ['Best wave', gear.wave]])); $('hud').hidden = true; $('over').hidden = false; extras?.over(); $('hurt').style.opacity = 0; $('white').style.opacity = 0;
 }
 
 /* ---------- HUD ---------- */
@@ -1299,7 +1342,7 @@ function hudSolo() {
 /* ---------- Title showcase ---------- */
 const showcase = new THREE.Group(); scene.add(showcase);
 { const add = (t, p, s) => { const m = model(t); m.g.position.set(...p); m.g.scale.setScalar(s); showcase.add(m.g); m.base = p[1]; return m; }; showcase.userData = [add('boss', [.15, .1, -4.6], 1), add('scout', [-1.15, 1, -6], 1), add('gunner', [1.5, 1.35, -7], 1), add('bomber', [-1.2, -.75, -5], .8)]; for (const m of showcase.userData) m.g.lookAt(0, .1, 0); }
-function toTitle() { $('camhelp').hidden = true; layout?.close(); S.mode = 'title'; $('title').classList.remove('pick'); showGun(); $('name').value = store.get('lw-name') || ''; closePvp(); shield?.stop(); shield?.reset(); snd.quiet(); snd.music('menu'); clearField(); stopCam(); look.motion = false; setBackdrop(false); showcase.visible = true; $('hud').hidden = $('pause').hidden = $('over').hidden = true; $('title').hidden = false; showExtras(); const b = +store.get('lw-best'); $('best').textContent = b ? 'Best: ' + b.toLocaleString() : ''; }
+function toTitle() { shutMenus(); $('over').querySelector('.lwx-got')?.remove(); layout?.close(); S.mode = 'title'; $('title').classList.remove('pick'); showGun(); $('name').value = store.get('lw-name') || ''; closePvp(); shield?.stop(); shield?.reset(); snd.quiet(); snd.music('menu'); clearField(); stopCam(); look.motion = false; setBackdrop(false); showcase.visible = true; $('hud').hidden = $('pause').hidden = $('over').hidden = true; $('title').hidden = false; showExtras(); const b = +store.get('lw-best'); $('best').textContent = b ? 'Best: ' + b.toLocaleString() : ''; }
 
 /* ---------- Player versus player: pvp/ owns rooms, health, score and hits; this page draws it ---------- */
 let voice = null, map = null, pvp = null, unmount = null, pvpOffs = [];
@@ -1335,12 +1378,12 @@ async function openPvp(first) {
   const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; }; vis?.loadHuman?.();
   try {
     if (!await openCam(1920, 1080)) { fail('Playing with friends needs the camera.'); return camHelp(() => openPvp(first)); }
-    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=40'), import('./pvp/lobby.js?v=40'), import('./pvp/shop.js?v=40')]);
-    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own, countdownMs: 2500 }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=40')).mountMarks($('marks'), pvp, $('cam'));
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=41'), import('./pvp/lobby.js?v=41'), import('./pvp/shop.js?v=41')]);
+    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own, countdownMs: 2500 }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=41')).mountMarks($('marks'), pvp, $('cam'));
     voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     map = window.LWMap?.create({ pvp, canvas: $('map'), heading: () => look.seen && window.LWCover ? window.LWCover.heading(look.q) : null, zoom: () => scope.hw, note: t => S.mode === 'pvp' && note(t), onChange: on => $('place').textContent = 'Share my location: ' + (on ? 'on' : 'off') }) ?? null; $('place').textContent = 'Share my location: off';
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
-    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=40'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, gun: p => p.id === pvp?.state?.me ? gunPic(p.look?.gun) : gunPic(p.look?.gun, {}, skins()[0]?.id), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
+    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=41'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, sheet: () => matchSheet(pvp?.state), gun: p => p.id === pvp?.state?.me ? gunPic(p.look?.gun) : gunPic(p.look?.gun, {}, skins()[0]?.id), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up() }); unmount = () => { offLobby(); offShop(); };
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { home.forEach(b => b.disabled = false); if ($('tell').textContent === 'Opening the camera') $('tell').textContent = said; }
 }
@@ -1354,7 +1397,7 @@ function drawAlive(s, me) {
 const sight = on => $('ticks').setAttribute('stroke', on ? '#ff4260' : '#fff');
 const freshKit = () => ({ ...CONFIG.kit, ...(ex('rockets') ? null : { rocket: 0, flash: 0 }) }), restock = () => Object.assign(S, { seen: false, kit: freshKit() });
 function beginMatch() {
-  clearField(); Object.assign(S, { mode: 'pvp', t: 0, hp: 100, alive: true, meds: MED.start, med: null, side: 0, slideT: 0, cool: 0, spin: 0, lootN: 0, slash: 0, lootClock: undefined, dbl: 0, lamp: 0, lampT: 0, firing: false, aiming: false, bossE: null, told: {}, count: 0, hurtT: 0, white: 0, combo: 1, wave: 0, queue: [], mixT: 0, fakes: [] }); S.meds = ex('meds') ? MED.start : 0; showExtras(); restock(); resetGuns(); shield?.reset(); shield?.setPlayer({ name: who(pvp?.state?.me) }); ex('shield') && shield?.start().then(ok => ok && S.mode === 'pvp' && note('Hold up your left hand for a shield'));
+  clearField(); shutMenus(); earned = 0; Object.assign(S, { fired: 0, landed: 0, dealt: 0, taken: 0, heads: 0, ended: null, liveAt: performance.now(), outAt: 0 }); Object.assign(S, { mode: 'pvp', t: 0, hp: 100, alive: true, meds: MED.start, med: null, side: 0, slideT: 0, cool: 0, spin: 0, lootN: 0, slash: 0, lootClock: undefined, dbl: 0, lamp: 0, lampT: 0, firing: false, aiming: false, bossE: null, told: {}, count: 0, hurtT: 0, white: 0, combo: 1, wave: 0, queue: [], mixT: 0, fakes: [] }); S.meds = ex('meds') ? MED.start : 0; showExtras(); restock(); resetGuns(); shield?.reset(); shield?.setPlayer({ name: who(pvp?.state?.me) }); ex('shield') && shield?.start().then(ok => ok && S.mode === 'pvp' && note('Hold up your left hand for a shield'));
   $('pvp').className = 'lob off'; $('hud').hidden = false; camText(); $('mic').hidden = !voice; $('dodge').hidden = true; $('alive').hidden = false; takeLoadout(); layout?.refresh(); $('radar').hidden = true; $('map').hidden = $('place').hidden = !map; $('mark').hidden = false; $('clock').hidden = false; $('boss').hidden = $('bossn').hidden = true; for (const a of arrows) a.style.opacity = 0; eyeAt.set(0, 0, 0); extras?.begin();
 }
 function endMatch() { if (S.mode !== 'pvp') return; outView(false); standUp(); photos?.clear(); layout?.close(); drawStains([]); S.mode = 'lobby'; S.firing = S.aiming = false; shield?.stop(); shield?.reset(); clearField(); snd.quiet(); snd.music('menu'); $('hud').hidden = $('pause').hidden = true; $('pvp').className = 'lob'; $('hurt').style.opacity = $('white').style.opacity = 0; sight(false); }
@@ -1364,6 +1407,14 @@ function banner(a, b) { const e = $('banner'); e.firstChild.textContent = b ? a 
 /* The word fills the screen over the camera for two seconds, then the steps come up. */
 function victory(word, won, by) { const v = $('vic'), box = $('pvp'); if (by) { v.className = 'by'; v.replaceChildren(gunPic(by.gun, {}, skins()[0]?.id), Object.assign(document.createElement('small'), { textContent: 'Tagged by' }), Object.assign(document.createElement('b'), { textContent: by.name })); v.hidden = false; box.style.visibility = 'hidden'; clearTimeout(victory.t); victory.t = setTimeout(() => victory(word, won), 1200); return; } v.textContent = word; v.className = won ? '' : 'lost'; v.hidden = false; box.style.visibility = 'hidden'; clearTimeout(victory.t); victory.t = setTimeout(() => { v.hidden = true; box.style.visibility = ''; }, 2000); }
 let outBy = null, offline = 0;
+/* ---------- The results sheet: only numbers this phone really counted ---------- */
+const clockText = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, percent = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) + '%' : '0%', shown5 = n => Math.round(n * HPX).toLocaleString();
+function sheet(rows) { const g = document.createElement('div'); g.className = 'sheet'; for (const [name, value, best] of rows.filter(Boolean)) { const d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = value; s.textContent = name; if (best) { d.className = 'best'; const i = document.createElement('i'); i.textContent = 'New best'; d.append(i); } d.prepend(b, s); g.append(d); } return g; }
+function matchSheet(s) {
+  const me = s?.players.find(p => p.id === s.me); if (!me || !S.ended) return null; const coop = ['boss', 'zombie'].includes(s.mode), w = s.result?.winners || [], score = p => (w.length === 1 && w[0] === p.id ? 1e6 : 0) + (p.step ?? 0) * 1e3 + p.tags, place = 1 + s.players.filter(p => score(p) > score(me)).length, now = S.ended.at, best = me.tags > S.ended.was;
+  if (me.tags > gear.mostTags) { gear.mostTags = me.tags; keepGear(); }
+  return sheet([!coop && !s.teams && ['Place', `${place}${['st', 'nd', 'rd'][place - 1] || 'th'} of ${s.players.length}`], ['Tags', me.tags, best], ['Accuracy', percent(S.landed, S.fired)], ['Headshots', S.heads], ['Damage dealt', shown5(coop ? me.dealt ?? S.dealt : S.dealt)], ['Damage taken', shown5(S.taken)], [oneLife() ? 'Time survived' : 'Match time', clockText(((oneLife() && S.outAt || now) - S.liveAt) / 1000)], ['Credits earned', '+' + S.ended.earned]]);
+}
 const oneLife = () => { const s = roomNow(); return !!s && ['ffa', 'teams'].includes(s.mode) && !ex('respawn'); };
 const pvpEvents = {
   marked: d => { snd.fx('aim_on'); buzz(20); if (!d.byMe) note(who(d.by) + ' marked ' + who(d.id)); },
@@ -1377,14 +1428,14 @@ const pvpEvents = {
   medStop: d => { if (d.mine) S.med = null; },
   healed: d => { if (d.mine) healed(d.amount); },
   looted, supplyDrop: () => { if (extras?.noLoot()) return; snd.fx('pickup', null, null, .5); note('Supply drop coming down. Look for the gold beam'); },
-  matchStart: () => { $('tagcard').classList.remove('on'); snd.fx('countdown_go'); },
+  matchStart: () => { S.liveAt = performance.now(); $('tagcard').classList.remove('on'); snd.fx('countdown_go'); },
   suddenDeath: () => { pill('Sudden death · No healing', 3000); $('wave').classList.add('sudden'); setTimeout(() => $('wave').classList.remove('sudden'), 3000); snd.fx('countdown'); },
-  damaged: d => { if (d.mine) { if (d.blocked) shield?.absorb(d.raw); if (d.damage) { ex('blood') && vis?.fx.hurtSplat?.(markOf(d.weapon)); if (d.weapon === 'rocket' || d.weapon === 'grenade') { vis?.fx.explosion(new V3(rnd(-.5, .5), -.7, -1.7), { size: 1.6, color: C.foe, kind: d.weapon }); snd.boom(null, true, d.weapon === 'rocket' ? 'explosion' : 'grenade_explode'); } S.hurtT = 1; snd.hurt(); markHit(null, who(d.by), d.spot?.part); buzz(90); } } else if (d.byMe) { S.hitT = .16; if (d.damage) showDamage(d.damage); snd.fx(d.blocked ? 'hit_armor' : 'hit');  vis?.fx.impact(new V3(0, 0, -5), { color: C.you, size: .5 }); buzz(20); } },
-  eliminated: d => { if (d.mine || d.byMe) photos?.tagged(d.id); if (d.mine) { outBy = { name: who(d.by), gun: CONFIG.guns[d.weapon] ? d.weapon : 'pulse', at: performance.now() }; S.streak = 0; tagCard(who(d.by), d.weapon); S.firing = S.aiming = false; vis?.fx.goDown?.(gun); buzz([80, 60, 200]); snd.fx('lose'); } else if (d.byMe) { earn(10, 'tags'); pill('Tagged ' + who(d.id)); if (++S.streak >= CONFIG.premium.tagStreak) unlock(CONFIG.premium.tagStreak + ' tags in a row'); snd.fx('drone_die'); if (!dropFighter(d.id, d.box)) vis?.fx.explosion(new V3(0, 0, -5), { size: 1.4, color: C.foe }); buzz([40, 30, 80]); } },
+  damaged: d => { if (d.mine) S.taken += d.damage; else if (d.byMe) { S.dealt += d.damage; if (!['grenade', 'rocket', 'flash', 'mine'].includes(d.weapon)) { S.landed += d.hits || 1; if (d.spot?.part === 'head') S.heads += d.hits || 1; } } if (d.mine) { if (d.blocked) shield?.absorb(d.raw); if (d.damage) { ex('blood') && vis?.fx.hurtSplat?.(markOf(d.weapon)); if (d.weapon === 'rocket' || d.weapon === 'grenade') { vis?.fx.explosion(new V3(rnd(-.5, .5), -.7, -1.7), { size: 1.6, color: C.foe, kind: d.weapon }); snd.boom(null, true, d.weapon === 'rocket' ? 'explosion' : 'grenade_explode'); } S.hurtT = 1; snd.hurt(); markHit(null, who(d.by), d.spot?.part); buzz(90); } } else if (d.byMe) { S.hitT = .16; if (d.damage) showDamage(d.damage); snd.fx(d.blocked ? 'hit_armor' : 'hit');  vis?.fx.impact(new V3(0, 0, -5), { color: C.you, size: .5 }); buzz(20); } },
+  eliminated: d => { if (d.mine || d.byMe) photos?.tagged(d.id); if (d.mine) { S.outAt = performance.now(); outBy = { name: who(d.by), gun: CONFIG.guns[d.weapon] ? d.weapon : 'pulse', at: performance.now() }; S.streak = 0; tagCard(who(d.by), d.weapon); S.firing = S.aiming = false; vis?.fx.goDown?.(gun); buzz([80, 60, 200]); snd.fx('lose'); } else if (d.byMe) { earn(10, 'tags'); pill('Tagged ' + who(d.id)); if (++S.streak >= CONFIG.premium.tagStreak) unlock(CONFIG.premium.tagStreak + ' tags in a row'); snd.fx('drone_die'); if (!dropFighter(d.id, d.box)) vis?.fx.explosion(new V3(0, 0, -5), { size: 1.4, color: C.foe }); buzz([40, 30, 80]); } },
   respawn: d => { if (d.mine) { vis?.fx.rise?.(); restock(); if (!pvp?.state?.rules || pvp.state.rules.loot !== false) resetGuns(); shield?.setHeld(false); say('Back in', 'Shielded for a moment'); snd.fx('respawn'); } },
   blinded: d => { if (d.mine) { S.white = 2; snd.fx('flash_bang'); } else if (d.byMe) note(who(d.id) + ' is blinded'); },
   shotRefused: d => { const t = { friendly: 'That is your team', shielded: 'They are shielded for a moment' }[d.reason]; if (t) tell(t, true); },
-  matchEnd: d => { const s = pvp.state, me = s?.players.find(p => p.id === s.me), mine = d.winners.includes(me?.team || me?.id), coop = ['boss', 'zombie'].includes(s?.mode), drew = !coop && mine && d.winners.length > 1, won = mine && !drew; endMatch(); earn(won ? 40 : 20, won && 'wins'); snd.fx(won ? 'win' : 'lose'); victory(drew ? 'Draw' : won ? 'Victory' : 'Defeat', won, !won && outBy && performance.now() - outBy.at < 800 ? outBy : null); outBy = null; },
+  matchEnd: d => { const s = pvp.state, me = s?.players.find(p => p.id === s.me), mine = d.winners.includes(me?.team || me?.id), coop = ['boss', 'zombie'].includes(s?.mode), drew = !coop && mine && d.winners.length > 1, won = mine && !drew; endMatch(); earn(won ? 40 : 20, won && 'wins'); S.ended = { at: performance.now(), earned, was: gear.mostTags }; snd.fx(won ? 'win' : 'lose'); victory(drew ? 'Draw' : won ? 'Victory' : 'Defeat', won, !won && outBy && performance.now() - outBy.at < 800 ? outBy : null); outBy = null; },
   connection: c => { clearInterval(offline); if (c.ok) return note('Back online'); const say = () => S.mode === 'pvp' ? note('Connection lost. Reconnecting') : clearInterval(offline); say(); offline = setInterval(say, 2000); },
   error: d => { if (d?.code !== 'no_detector') return endMatch(); toTitle(); $('tell').textContent = 'The player finder did not load, so the match could not start. Check your connection and reload.'; },
 };
@@ -1450,7 +1501,7 @@ function tickPvp(dt) {
   if (s.phase === 'countdown') { if (!s.round && !S.count) { S.count = 1; $('tagcard').classList.remove('on'); banner(MODE_NAME[s.mode] || 'Go', s.teams ? (me.team === 'sun' ? 'Sun team' : 'Moon team') : ''); } const n = Math.ceil(s.msLeft / 1000); if (s.round && n !== S.count && n > 0 && !(s.round && (n > 3 || s.round.stage !== 'shop'))) { S.count = n; say(String(n), 'Spread out'); snd.fx('countdown'); } }
   tickBodies(s); drawAlive(s, me); handleGun(dt); if (live && S.firing && !S.reload && loaded(S.gun) && !S.cool && !guarding()) {
     if (CONFIG.guns[S.gun].melee) swing(); else {
-    const id = S.gun; barrel(laser.dir); S.kick.set(0, 0); pull(new V3(0, 0, -30)); S.kick.set(0, 0); pvp.fire(id, { aimed: S.aiming }); }
+    const id = S.gun; barrel(laser.dir); S.kick.set(0, 0); pull(new V3(0, 0, -30)); S.kick.set(0, 0); pvp.fire(id, { aimed: S.aiming }); S.fired++; }
   }
   for (const k of S.shots) { k.life -= dt; if (k.kind === 'grenade') k.v.y -= 6 * dt; k.o.position.addScaledVector(k.v, dt); k.o.lookAt(k.o.position.clone().add(k.v)); if (k.life <= 0) { k.trail?.stop?.(); k.pv?.dispose(); scene.remove(k.o); const p = k.o.position; vis ? vis.fx.explosion(p, { size: k.kind === 'rocket' ? 1.9 : 3, color: C.you, kind: k.kind }) : pop(p, C.you, 3); snd.boom(p, true, k.kind === 'rocket' ? 'explosion' : 'grenade_explode'); } } S.shots = S.shots.filter(k => k.life > 0);
   if (live && look.seen) {
@@ -1558,10 +1609,10 @@ async function camOn(useWide = wide.on) {
 function camOff() { stopCam(); shield?.stop(); setBackdrop(false); camText(); }
 const flipCam = () => stream ? camOff() : camOn();
 $('camera').onclick = $('camera2').onclick = flipCam; $('lens').onclick = () => camOn(!wide.on); $('camtry').onclick = () => { $('camhelp').hidden = true; camRetry ? camRetry() : camOn(); };
-$('camskip').onclick = () => { $('camhelp').hidden = true; if (pvp) return toTitle(); if (S.mode === 'title') $('go2').click(); else if ($('pause').hidden) { S.mode = 'play'; $('hud').hidden = false; } };
+$('camskip').onclick = () => { $('camhelp').hidden = true; if (pvp) return toTitle(); if (S.mode === 'title') plain(!!S.temple); else if ($('pause').hidden) { S.mode = 'play'; $('hud').hidden = false; } };
 /* A call, the lock screen or another app can end the camera. Get it back as soon as the game is on screen again. */
 async function reviveCam() {
-  if (document.hidden || !stream || camBusy || S.mode === 'title') return; if (stream.getVideoTracks()[0]?.readyState !== 'ended') { $('cam').play().catch(() => {}); return; }
+  if (document.hidden || !stream || camBusy || S.mode === 'title' || S.mode === 'over') return; if (stream.getVideoTracks()[0]?.readyState !== 'ended') { $('cam').play().catch(() => {}); return; }
   camBusy = true; const size = pvp ? [1920, 1080] : [1280, 720], ok = await openCam(...size, wide.on); camBusy = false;
   if (S.mode === 'title') return stopCam();
   if (ok) { setBackdrop(true); if (S.mode === 'pvp') $('hud').hidden = false; } else { if (!pvp) { if (S.mode === 'play') S.mode = 'pause'; setBackdrop(false); } camHelp(pvp ? async () => { if (!await openCam(1920, 1080)) return camHelp(camRetry); setBackdrop(true); if (S.mode === 'pvp') $('hud').hidden = false; } : null); }
@@ -1569,7 +1620,8 @@ async function reviveCam() {
 }
 document.addEventListener('visibilitychange', reviveCam); addEventListener('pageshow', reviveCam);
 async function startAR() {
-  snd.start(); $('go').disabled = true; $('go').querySelector('span').textContent = 'Waiting for access'; let motion = false, cam = false, retry = false;
+  const home = [...document.querySelectorAll('#title button')]; if (home.some(b => b.disabled)) return; home.forEach(b => b.disabled = true);
+  snd.start(); $('go').querySelector('span').textContent = 'Waiting for access'; let motion = false, cam = false, retry = false;
   try {
     // Hosted on claude.ai the page asks for its own permission first, and reloads once allowed.
     if (perms && ['camera', 'motion'].some(k => pstate[k] && pstate[k] !== 'granted' && pstate[k] !== 'unavailable')) { try { sessionStorage.setItem('lw-asked', '1'); } catch {} await perms.request(['camera', 'motion']); for (const k of ['camera', 'motion']) pstate[k] = await perms.state(k); }
@@ -1578,7 +1630,8 @@ async function startAR() {
     cam = await openCam(1280, 720);
     motion = await waitMotion();
   } catch {}
-  $('go').disabled = false; $('go').querySelector('span').textContent = 'Drones and bosses';
+  home.forEach(b => b.disabled = false); $('go').querySelector('span').textContent = 'Drones and bosses';
+  if (!motion && S.temple && !matchMedia('(pointer: coarse)').matches) return plain(true); // a computer plays the temple with the mouse
   if (!motion && !(cam && onAndroid)) { stopCam(); setBackdrop(false); $('tell').textContent = retry && !S.tried ? 'Motion access was not given. Tap start once more.' : matchMedia('(pointer: coarse)').matches ? 'No motion signal here. For AR, open this page’s link in Safari or Chrome on your phone and allow camera and motion. If you said no before, clear this site’s data and reload.' : 'This device has no motion sensor. Open this page on your phone for AR, or play here with the mouse.'; if (S.tried && matchMedia('(pointer: coarse)').matches) { camError = 'Motion'; camHelp(startAR); } S.tried = true; return; }
   if (!cam) return camHelp(startAR);
   look.motion = motion; look.late = !motion; setBackdrop(true); newGame(); raiseHand(); if (!motion) note(DRAG);
@@ -1586,8 +1639,8 @@ async function startAR() {
 }
 try { if (sessionStorage.getItem('lw-asked')) { sessionStorage.removeItem('lw-asked'); $('tell').textContent = 'Access allowed. Tap start once more to enter.'; } } catch {}
 document.addEventListener('click', e => { if (e.target.closest('#title button, #around button, #pause button, #over button')) shell?.full?.(); }, true); document.addEventListener('focusout', () => setTimeout(() => shell?.fit?.(), 300));
-let invited = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (invited.length === 4) $('play').textContent = 'Join ' + invited; else invited = '';
-const pickMode = on => { if (on && invited) { const code = invited; invited = ''; $('play').textContent = 'Play'; return void openPvp({ join: true, code }); } $('title').classList.toggle('pick', on); }; let agreed = location.hash === '#test'; $('play').onclick = () => { if (agreed) pickMode(true); else $('around').hidden = false; }; $('agree').onclick = () => { agreed = true; $('around').hidden = true; pickMode(true); }; $('notyet').onclick = () => $('around').hidden = true; $('skinbtn').onclick = () => { looking = myGun; if (skins().length > 1) slot = 'skin'; openSmith(); }; $('unpick').onclick = $('tabhome').onclick = () => pickMode(false); $('tabguns').onclick = () => openArmory(); $('go').onclick = () => { S.temple = false; startAR(); }; $('temple').onclick = () => { S.temple = true; $('go').hidden ? $('go2').click() : startAR(); }; $('friends').onclick = () => openPvp(); $('ffa').onclick = () => openPvp({ mode: 'ffa' }); $('team').onclick = () => openPvp({ join: true }); $('joinb').onclick = () => openPvp({ join: true });
+let invited = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (invited.length === 4) $('play').textContent = 'Join ' + invited; else { invited = ''; $('play').textContent = 'Play'; } $('play').disabled = false;
+const pickMode = on => { if (on && invited) { const code = invited; invited = ''; $('play').textContent = 'Play'; return void openPvp({ join: true, code }); } $('title').classList.toggle('pick', on); }; let agreed = location.hash === '#test'; $('play').onclick = () => { if (agreed) pickMode(true); else $('around').hidden = false; }; $('agree').onclick = () => { agreed = true; $('around').hidden = true; pickMode(true); }; $('notyet').onclick = () => $('around').hidden = true; $('skinbtn').onclick = () => { looking = myGun; if (skins().length > 1) slot = 'skin'; openSmith(); }; $('unpick').onclick = $('tabhome').onclick = () => pickMode(false); $('tabguns').onclick = () => openArmory(); $('go').onclick = () => { S.temple = false; startAR(); }; $('temple').onclick = () => { if ($('go').hidden) return plain(true); S.temple = true; startAR(); }; $('friends').onclick = () => openPvp(); $('ffa').onclick = () => openPvp({ mode: 'ffa' }); $('team').onclick = () => openPvp({ join: true }); $('joinb').onclick = () => openPvp({ join: true });
 /* ---------- Gun screen: every gun drawn from its own 3D model, with its real numbers ---------- */
 const shots = {};
 function gunPic(id, fit = guns[id] && CONFIG.guns[id] && !CONFIG.guns[id].melee ? fitOf(id) : {}, skin = skinOf(id), focus) {
@@ -1660,7 +1713,7 @@ function drawSetup() {
 function flip(k) {
   own[k] = !own[k]; store.set('lw-extras', JSON.stringify(own)); drawSetup();
   if (!pvp && S.ammo && S.kit) { // a Solo game is waiting behind this screen
-    if (k === 'rockets') Object.assign(S.kit, freshKit(), { grenade: S.kit.grenade }); if (k === 'meds') S.meds = own.meds ? MED.start : 0; if (k === 'shield') own.shield ? stream && raiseHand() : shield?.stop(); if (['khukuri', 'crates', 'second', 'earned'].includes(k)) resetGuns(); if (k === 'crates' && !own.crates) { for (const o of S.orbs) freeCrate(o); S.orbs = []; }
+    refit(k); if (k === 'shield') own.shield ? stream && raiseHand() : shield?.stop(); if (k === 'crates' && !own.crates) { for (const o of S.orbs) freeCrate(o); S.orbs = []; }
   } else if (pvp?.state?.phase === 'lobby') sendLook(); // the room hears about it
   showExtras();
 }
@@ -1669,7 +1722,8 @@ function openSetup(e, t) { drawSetup(); setTab(t || (S.mode === 'lobby' ? 'extra
 for (const b of $('setup').querySelectorAll('nav button')) b.onclick = () => setTab(b.dataset.t);
 $('setbtn').onclick = $('setbtn2').onclick = openSetup; $('setup').querySelector('.back').onclick = () => $('setup').hidden = true;
 showGun(); showExtras();
-$('go2').onclick = ev => { if (ev.isTrusted) S.temple = false; snd.start(); look.motion = false; stopCam(); setBackdrop(false); newGame(); };
+function plain(temple) { S.temple = temple; snd.start(); look.motion = false; stopCam(); setBackdrop(false); newGame(); }
+$('go2').onclick = () => plain(false);
 
 /* ---------- Controls ---------- */
 const drags = new Map();
@@ -1682,9 +1736,17 @@ hold($('fire'), () => { S.firing = true; if (guarding()) note('Lower your shield
 $('aim').addEventListener('pointermove', e => { if (!drags.has(e.pointerId)) return; scope.slide(2 ** ((scope.y - e.clientY) / 60)); scope.y = e.clientY; }); addEventListener('wheel', e => scope.slide(2 ** (-e.deltaY / 400)), { passive: true });
 hold($('rocket'), () => launch('rocket')); for (const k of ['grenade', 'flash']) { hold($(k), e => pinOut(k, e), e => throwOut(k, e)); $(k).addEventListener('pointermove', e => { if (bombs?.held && (look.motion || S.mode === 'pvp')) bombs.cancel = Math.hypot(e.clientX - bombAim.x, e.clientY - bombAim.y) > 90; }); } hold($('dodge'), () => dodge()); hold($('mark'), () => { if (!ex('marks')) return; const r = pvp?.mark(); if (!r?.id) { snd.no(); note('Point at an enemy to mark them'); } }); hold($('mine'), useMine); hold($('rmed'), useMed); [...$('slots').children].forEach((b, i) => hold(b, () => pickSlot(i)));
 
-const pause = () => { if (S.mode === 'pvp') { S.firing = S.aiming = false; $('center').hidden = true; $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('pause').querySelector('h2').textContent = 'Match still running'; return; } if (S.mode !== 'play') return; $('center').hidden = false; $('pause').querySelector('h2').textContent = 'Paused'; S.mode = 'pause'; shield?.setHeld(false); snd.quiet(); S.firing = S.aiming = false; look.keys = {}; document.exitPointerLock?.(); $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('hud').hidden = true; };
+let pausedAt = -1e9; const pause = () => { if ($('pause').hidden) pausedAt = performance.now(); if (S.mode === 'pvp') { S.firing = S.aiming = false; $('center').hidden = true; $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('pause').querySelector('h2').textContent = 'Match still running'; return; } if (S.mode !== 'play') return; $('center').hidden = false; $('pause').querySelector('h2').textContent = 'Paused'; S.mode = 'pause'; shield?.setHeld(false); snd.quiet(); S.firing = S.aiming = false; look.keys = {}; document.exitPointerLock?.(); $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('hud').hidden = true; };
 const resume = () => { if (S.mode === 'pvp') { $('pause').hidden = true; $('cam').play().catch(() => {}); return; } S.mode = 'play'; snd.start(); $('pause').hidden = true; $('hud').hidden = false; reviveCam(); };
-$('pbtn').onclick = pause; hold($('reload'), () => startReload(true)); hold($('bag'), () => $('bag').setAttribute('aria-pressed', String($('hud').classList.toggle('bagged')))); $('resume').onclick = resume; $('center').onclick = () => { recenter(); resume(); }; $('quit').onclick = $('overquit').onclick = toTitle; $('again').onclick = () => { snd.start(); newGame(); };
+$('pbtn').onclick = pause; hold($('reload'), () => startReload(true)); hold($('bag'), () => $('bag').setAttribute('aria-pressed', String($('hud').classList.toggle('bagged')))); $('resume').onclick = resume; $('center').onclick = () => { recenter(); resume(); }; $('quit').onclick = $('overquit').onclick = () => { if (performance.now() - pausedAt > 350) toTitle(); }; // a second tap meant for a button of the match must not leave it
+for (const id of ['pause', 'over', 'camhelp']) $(id).querySelector('.back').onclick = $('quit').onclick; $('around').querySelector('.back').onclick = () => $('around').hidden = true; $('leave').onclick = pause;
+/* One step back, for the arrow, the Escape key and the phone's own Back button. False means: this is already home. */
+function goBack() {
+  const open = ['setup', 'smith', 'armory', 'around', 'camhelp', 'over', 'pause'].find(id => !$(id).hidden); if (open) { $(open).querySelector('.back').click(); return true; }
+  if (S.mode === 'play' || S.mode === 'pvp') { pause(); return true; } if (!$('pvp').hidden) { ($('pvp').querySelector('.lwl:not([hidden]) .back') || { click: toTitle }).click(); return true; }
+  if ($('title').classList.contains('pick')) { pickMode(false); return true; } return false;
+}
+window.lwBack = goBack; $('again').onclick = () => { snd.start(); newGame(); };
 const showMute = () => $('mute').textContent = 'Sound: ' + (snd.on ? 'on' : 'off'); $('mute').onclick = () => { snd.on = !snd.on; store.set('lw-mute', snd.on ? '0' : '1'); snd.start(); showMute(); }; showMute();
 document.addEventListener('visibilitychange', () => document.hidden && pause());
 for (const t of ['contextmenu', 'dblclick', 'gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
@@ -1711,10 +1773,10 @@ for (const t of ['contextmenu', 'dblclick', 'gesturestart', 'gesturechange', 'ge
 // Desktop: the mouse is captured on click where the browser allows it
 $('gl').addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || S.mode !== 'play' || look.motion) return; if (document.pointerLockElement) e.button === 2 ? scope.open() : S.firing = true; else try { $('gl').requestPointerLock?.()?.catch?.(() => {}); } catch {} });
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { S.firing = false; S.aiming = false; } }); addEventListener('mousemove', e => { if (document.pointerLockElement && S.mode === 'play') turnBy(e.movementX * .6, e.movementY * .6); });
-addEventListener('keydown', e => { if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) k === 'rocket' ? launch(k) : pinOut(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') ex('shield') && shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') pinOut('grenade'); if (k === '3') pinOut('flash'); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat && (!['play', 'pause'].includes(S.mode) || ['setup', 'smith', 'armory', 'around'].some(id => !$(id).hidden))) return void goBack(); if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) k === 'rocket' ? launch(k) : pinOut(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') ex('shield') && shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') pinOut('grenade'); if (k === '3') pinOut('flash'); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === '2') throwOut('grenade'); if (e.key === '3') throwOut('flash'); if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
-try { extras = (await import('./extras/lw-extras.js?v=40')).create({ spawn, gone, shootAt, hurt, beam, polar, end, eye: () => eyeAt.clone(), get shield() { return shield; }, ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
+try { extras = (await import('./extras/lw-extras.js?v=41')).create({ spawn, gone, shootAt, hurt, beam, polar, end, eye: () => eyeAt.clone(), get shield() { return shield; }, ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
 catch (e) { console.warn('Extras not used', e); }
 toTitle();
 applied = ''; showExtras(); shell?.changed(); if (location.hash === '#test') window.lw = { gear, CONFIG, ex, own, setBackdrop, flip, openArmory, openSetup, gunPic, bombs, get extras() { return extras }, dropSupplies, wide, camOn, camOff, pace, keepPace, renderer, drawStains, cover, useMine, useMed, startReload, setLoadout, addAmmo, left, scope, steady, markHit, bearing, hurt, unlock, LOOT, placeLoot, take, look2: look, get gun() { return gun }, get stream() { return stream }, set stream(v) { stream = v }, view, fitView, laser, room, roomLight, swapGun, useGun, pickSlot, slots, lootGun, firstHit, barrel, get pvp() { return pvp }, shield, S, lampLevel, readLamp, step, look, camera, CONFIG, spawn, spawnBoss, nextWave, newGame, launch, dodge, drop, kill, scene, fx, render: () => renderer.render(scene, camera) }; else renderer.setAnimationLoop(frame);

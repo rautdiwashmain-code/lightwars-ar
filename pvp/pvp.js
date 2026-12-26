@@ -1,11 +1,11 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=40';
-import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=40';
-import { Radar, RADAR } from './radar.js?v=40';
-import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=40';
-import { watchRush, chargeDetector } from './rush.js?v=40';
-import { Lines, LINE } from './modes.js?v=40';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=40';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=41';
+import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=41';
+import { Radar, RADAR } from './radar.js?v=41';
+import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=41';
+import { watchRush, chargeDetector } from './rush.js?v=41';
+import { Lines, LINE } from './modes.js?v=41';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=41';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.

@@ -1,8 +1,8 @@
 // Ready-made room screens: make a room in one tap, join by link, QR code or four letters, start, results.
 // mountLobby(element, pvp, {onPlay, onClose, first}) returns an unmount function. `first` is {mode} to make a room at once,
 // or {join: true, code} to join one; without a code the letters are asked for. All player text is set as text, never HTML.
-import { COLOURS, MODES } from './pvp.js?v=40';
-import { LETTERS, cleanCode } from './net.js?v=40';
+import { COLOURS, MODES } from './pvp.js?v=41';
+import { LETTERS, cleanCode } from './net.js?v=41';
 
 const SAY = {
   room_not_found: 'No room with that code. Check the letters, and ask the host to keep the game open on their screen.', room_full: 'That room is full.',
@@ -37,7 +37,10 @@ const CSS = `
 .lwl .rm-side .go{margin-top:auto}.lwl details{border-top:1px solid var(--line)}.lwl summary{min-height:48px;display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}.lwl summary::before{content:'+';font-size:22px;width:16px}.lwl details[open] summary::before{content:'–'}.lwl summary::-webkit-details-marker{display:none}
 .lwl .rm-typing{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;flex:1}.lwl .rm-boxes{display:flex;gap:8px;justify-content:center}.lwl .rm-boxes i{width:58px;height:74px;display:grid;place-items:center;background:var(--panel);border-bottom:4px solid var(--line);font:800 52px/1 'Saira Extra Condensed',Impact,sans-serif}.lwl .rm-boxes i.on{border-color:#fff}
 .lwl .rm-pad{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.lwl .rm-pad button{padding:0;min-height:54px;font-size:22px;font-weight:700}.lwl .rm-pad:disabled button{opacity:.45}.lwl fieldset{border:0;margin:0;padding:0}
-@media(orientation:portrait){.lwl .rm-room,.lwl .rm-typing{grid-template-columns:1fr}}@media(max-height:350px){.lwl .rm-pad button{min-height:46px}.lwl .rm-qr{width:100px;height:100px}.lwl .rm-big4{font-size:46px}}`;
+@media(orientation:portrait){.lwl .rm-room,.lwl .rm-typing{grid-template-columns:1fr}}@media(max-height:350px){.lwl .rm-pad button{min-height:46px}.lwl .rm-qr{width:100px;height:100px}.lwl .rm-big4{font-size:46px}
+.lwl{gap:8px;padding-top:max(8px,var(--sat,0px));padding-bottom:max(8px,var(--sab,0px))}.lwl .rm-top .back{min-height:44px}.lwl .rm-room{align-items:start}.lwl .rm-invite{padding:8px 12px;gap:6px}.lwl .rm-invite .rm-big4~small{display:none}.lwl .rm-side{gap:6px}.lwl .rm-who{gap:4px}.lwl .rm-who li,.lwl .rm-who button{min-height:36px}.lwl .rm-side .go{min-height:46px;position:sticky;bottom:8px;z-index:1}
+.lwl .rm-boxes i{width:min(58px,9vw);height:56px;font-size:42px}.lwl .rm-pad{gap:4px}.lwl .rs{gap:12px;align-items:start}.lwl .rs>div:last-child{gap:6px}.lwl .rs .go,.lwl .rs button{min-height:44px}.lwl .rs .podium img{height:38px}.lwl .rs .podium>div{gap:3px}.lwl .rs .podium i{font-size:32px;padding-top:4px;height:calc(var(--h)*.5)}}
+@media(max-height:300px){.lwl .rm-side{display:grid;grid-template-columns:1fr 1fr}.lwl .rm-side>*{grid-column:1/-1;order:3}.lwl .rm-side .rm-who{order:1}.lwl .rm-side .rm-seg{grid-column:1;order:2;flex-wrap:nowrap;overflow-x:auto}.lwl .rm-seg button{padding:0 5px;font-size:12px;line-height:1.1}.lwl .rm-side .go{grid-column:2;order:2;padding:0 6px;font-size:14px;letter-spacing:.02em}.lwl .rs .sheet b{font-size:14px;white-space:nowrap}.lwl .rs .sheet span{font-size:10.5px}.lwl .rm-typing{gap:14px;align-items:start}.lwl .rm-pad button{min-height:44px}.lwl .rm-typing .go{min-height:46px}.lwl .rs .podium img{display:none}.lwl .rs .podium i{height:calc(var(--h)*.42)}}`;
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -53,7 +56,7 @@ function gunArt(d) {
   return svg;
 }
 
-export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun = '', first, modes = () => true } = {}) {
+export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun = '', first, modes = () => true, sheet = () => null } = {}) {
   const art = (p) => (typeof gun === 'function' ? gun(p) : gunArt(gun));
   let busy = '', playing = false, name = '', typed = cleanCode(first?.code), named = false, open = false, note = null;
   try { name = localStorage.getItem('lw-name') || ''; } catch { /* private browsing */ }
@@ -124,7 +127,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
     qrFor = code;
     qr.removeAttribute('src');
     try {
-      const { default: qrcode } = await import('./qrcode.js?v=40');
+      const { default: qrcode } = await import('./qrcode.js?v=41');
       const q = qrcode(0, 'M');
       q.addData(linkFor(code));
       q.make();
@@ -207,12 +210,14 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
     const title = twist ? twist : w.length > 1 ? 'Draw' : s.teams ? `${TEAM[w[0]]} team wins` : w[0] === s.me ? 'You win' : `${s.players.find((p) => p.id === w[0])?.name ?? 'Nobody'} wins`;
     return [
       top(title, leave), s.teams && el('p', { textContent: `Sun ${s.teams.sun}, Moon ${s.teams.moon}${s.round ? ' in rounds' : ''}` }),
-      solo && order.length > 1 && podium(s, order, (p) => (w.length === 1 && p.id === w[0] ? 1e6 : 0) + (p.step ?? 0) * 1e3 + p.tags),
-      el('ul', {}, ...order.map((p) => person(p, s))),
-      extra,
+      el('div', { className: 'rs' },
+        solo && order.length > 1 ? podium(s, order, (p) => (w.length === 1 && p.id === w[0] ? 1e6 : 0) + (p.step ?? 0) * 1e3 + p.tags) : el('ul', {}, ...order.map((p) => person(p, s))),
+        el('div', {}, sheet(), s.isHost ? el('div', { className: 'row' }, el('button', { textContent: 'Home', onclick: leave }), el('button', { className: 'go', textContent: 'Play again', onclick: () => pvp.rematch() }))
+          : el('div', { className: 'row' }, el('button', { textContent: 'Home', onclick: leave }), el('p', { textContent: `${s.players[0].name} can start another match.` })))),
+      err,
+      solo && order.length > 1 && el('ul', {}, ...order.map((p) => person(p, s))),
       pvp.resultCard,
-      s.isHost ? el('button', { className: 'go', textContent: 'Play again', onclick: () => pvp.rematch() }) : el('p', { textContent: 'The host can start another match.' }),
-      err, el('button', { textContent: 'Leave room', onclick: leave }),
+      extra && el('details', { open, ontoggle: (e) => { open = e.target.open; } }, el('summary', { textContent: 'Gun, look and other options' }), extra),
     ];
   }
 

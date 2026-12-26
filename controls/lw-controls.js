@@ -6,13 +6,15 @@
   const KEY = 'lw-buttons', SLOTS = 3, SIZE = [60, 180], FADE = [20, 100];
   const LABELS = { fire: 'Fire', aim: 'Aim', shield: 'Shield', rocket: 'Rocket', grenade: 'Grenade', flash: 'Flash bang', dodge: 'Dodge', pbtn: 'Pause', mine: 'Mine' };
   // Only exists in some modes, and shifts its neighbours when it does, so it is left out while hidden
-  const SOMETIMES = ['dodge'];
+  const BAGGED = ['rocket', 'flash', 'mine', 'mark'];
+  const SOMETIMES = ['dodge', 'walk', 'camera'];
   const clamp = (v, a, b) => Math.min(Math.max(a, b), Math.max(a, v));
   const copy = v => JSON.parse(JSON.stringify(v));
   const blank = i => ({ name: 'Preset ' + (i + 1), p: {}, l: {}, known: [] });
 
   const CSS = `
 .lwc-pin{position:fixed!important;margin:0!important}
+.lwc-set #slots{transform:none!important}
 .lwc-fade:not(.down){filter:opacity(var(--lwc-o))}
 .lwc-edit .screen{display:none!important}
 .lwc-edit #hud .lwc{opacity:1!important;outline:1.5px dashed #ffffff80;outline-offset:3px}
@@ -88,13 +90,13 @@
     }
     /* Where the stylesheet alone would put every button on this screen */
     function natural(list) {
-      const shut = hud.hidden, wasEdit = document.body.classList.contains('lwc-edit'), out = new Map();
-      document.body.classList.remove('lwc-edit'); hud.hidden = false; for (const i of list) unpin(i.el);
+      const shut = hud.hidden, bag = hud.classList.contains('bagged'), wasEdit = document.body.classList.contains('lwc-edit'), out = new Map();
+      document.body.classList.remove('lwc-edit'); hud.hidden = false; hud.classList.remove('lwc-set'); hud.classList.add('bagged'); for (const i of list) unpin(i.el);
       for (const { id, el } of list) {
         const h = el.hidden, down = el.classList.contains('down'); el.hidden = false; el.classList.remove('down');
         const r = el.getBoundingClientRect(); out.set(id, { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: r.width, h: r.height }); el.hidden = h; el.classList.toggle('down', down);
       }
-      hud.hidden = shut; document.body.classList.toggle('lwc-edit', wasEdit); return out;
+      hud.hidden = shut; hud.classList.toggle('bagged', bag); document.body.classList.toggle('lwc-edit', wasEdit); return out;
     }
     /* Kept in pixels from the nearest edge, so a layout stays under the thumb when the browser bars come and go */
     const enc = (cx, cy) => {
@@ -114,8 +116,9 @@
 
     function refresh() {
       const list = items(), set = current(); placed = new Map();
-      if (!set && !editing) { for (const i of list) unpin(i.el); return; }
-      const nat = natural(list), mine = set?.[side()] || {}, fresh = [];
+      hud.classList.toggle('lwc-set', !!set || editing); if (!set && !editing) { for (const i of list) unpin(i.el); return; }
+      const nat = natural(list); for (const i of [...list]) if (!nat.get(i.id).w) list.splice(list.indexOf(i), 1); // not on this screen at all
+      hud.classList.add('lwc-set'); const mine = set?.[side()] || {}, fresh = [];
       for (const i of list) {
         const v = mine[i.id] || {}, b = { ...nat.get(i.id), s: v.s ?? 100, o: v.o ?? 100 }; if (v.ax) Object.assign(b, dec(v)); placed.set(i.id, inside(b));
         if (set?.known.length && !set.known.includes(i.id) && !mine[i.id]) fresh.push(b);
@@ -126,7 +129,8 @@
         for (let r = 0; r <= 400 && !free(); r += 12) for (let a = 0; a < 16; a++) { b.cx = x + Math.cos(a * Math.PI / 8) * r; b.cy = y + Math.sin(a * Math.PI / 8) * r; inside(b); if (free()) break; }
         if (!free()) { b.cx = x; b.cy = y; inside(b); }
       }
-      for (const i of list) draw(i, placed.get(i.id));
+      // gadgets stay in the bag until the player gives them a place of their own
+      for (const i of list) !editing && BAGGED.includes(i.id) && !mine[i.id] ? unpin(i.el) : draw(i, placed.get(i.id));
       if (editing) panel();
     }
 

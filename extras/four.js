@@ -1,6 +1,6 @@
 // Four extras for the game, each with its own switch: floor power-ups (pads), the giant drone (giant), and Defend the temple (temple).
 // The fourth, the kill replay, is in clips.js. lw-extras.js calls the hooks returned here; with the switches off none of them does anything.
-import { createTemple } from './temple.js?v=40';
+import { createTemple } from './temple.js?v=41';
 
 const CSS = `
 #walk{position:absolute;left:calc(var(--l) + 236px);bottom:calc(var(--b) + 6px);width:72px;height:72px;border-radius:50%;border:2px solid #fff;background:var(--glass,#0b110f80);display:grid;place-items:center;align-content:center;font-size:13px;font-weight:600}
@@ -93,7 +93,7 @@ export function createFour(g, { events, ranks }) {
   function grab(p) {
     const green = p.kind === 'health', spot = new V3(p.x - at.x, F + 0.5, p.z - at.z).add(ahead(0.8)); p.wait = REST; p.show = 1.25; p.laid = false;
     snd.up(); snd.play('triangle', 420, 1260, 0.45, 0.2); g.buzz(40); g.vis?.fx.impact(spot, { color: green ? 0x39ff7a : 0xffc02e, size: 1.1 }); glint.style.boxShadow = `inset 0 0 110px 40px ${green ? '#39ff7a' : '#ffc02e'}`; shine = 1;
-    if (green) { S.hp = Math.min(CONFIG.player.hp, S.hp + 50); note('Health +250'); } else { S.dbl = 12; note('Double damage for 12 seconds'); }
+    if (green) { const n = Math.min(50, CONFIG.player.hp - S.hp); S.hp += n; note('Health +' + Math.round(n * 5)); } else { S.dbl = 12; note('Double damage for 12 seconds'); }
   }
   function tickPads(dt) {
     if (!ex('pads') || temple) { if (pads.length) dropPads(); return; }
@@ -121,17 +121,18 @@ export function createFour(g, { events, ranks }) {
   function giant() {
     if (!ex('giant')) return false;
     const h = g.heading(camera.quaternion), e = g.spawn('gunner', h, GIANT.far), turn = (x, y, z) => new V3(x, y, z).applyAxisAngle(camera.up, -h);
-    Object.assign(e, { d: { ...e.d, r: GIANT.r, dmg: 8, pts: 2500 }, big: GIANT.scale, nodes: [], hp: GIANT.hp * strong(), max: GIANT.hp * strong(), at: turn(0, 13, -15), turn, power: 0, broke: 0, chargeIn: 6, gunT: 2, brain: titan, take: (n) => { if (e.power > 0) e.broke += n; return n * (e.stun > 0 ? 2 : 1); }, onKill: () => { S.shake = 0.6; for (let i = 0; i < 7; i++) later(0.12 + i * 0.16, () => { const p = e.pos.clone().add(new V3(rnd(-2, 2), rnd(-1.4, 1.2), rnd(-1, 1))); g.vis?.fx.explosion(p, { size: rnd(1.4, 2.6), color: RED, kind: 'drone' }); if (i % 2) snd.boom(p, true); }); } });
+    Object.assign(e, { d: { ...e.d, r: GIANT.r, dmg: 8, pts: 2500 }, big: GIANT.scale, nodes: [], hp: GIANT.hp * strong(), max: GIANT.hp * strong(), at: turn(0, 13, -15), turn, power: 0, broke: 0, chargeIn: 6, gunT: 2, brain: titan, take: (n) => { const k = e.stun > 0 ? 2 : 1; if (e.power > 0 && (e.broke += n) >= GIANT.core) crack(e); return n * k; }, onKill: () => { S.shake = 0.6; for (let i = 0; i < 7; i++) later(0.12 + i * 0.16, () => { const p = e.pos.clone().add(new V3(rnd(-2, 2), rnd(-1.4, 1.2), rnd(-1, 1))); g.vis?.fx.explosion(p, { size: rnd(1.4, 2.6), color: RED, kind: 'drone' }); if (i % 2) snd.boom(p, true); }); } });
     e.pos.copy(e.at); S.bossE = boss = e; snd.fx('boss_spawn'); return true;
   }
+  /** Checked on every hit, so it also counts while a flash bang has it stunned. */
+  function crack(e) { e.power = e.charge = 0; e.stun = 3.6; e.chargeIn = 7; say('Core broken', 'Double damage. Fire now'); snd.fx('shield_break'); g.vis?.fx.explosion(e.pos, { size: 1.6, color: 0xffb01f, kind: 'drone' }); }
   function titan(e, dt) {
     const home = e.turn(0, 2.05, -GIANT.far);
     if (!e.landed) { e.at.lerp(home, Math.min(1, dt * 2.2)); if (e.at.y < 2.35) { e.landed = true; S.shake = 0.35; snd.boom(e.at, true); } return settle(e); }
     const w = S.t * 0.42; fly(e, e.turn(Math.sin(w) * 2.5, 1.95 + Math.sin(w * 2.3) * 0.35, -GIANT.far + Math.cos(w * 0.8) * 0.9), 1.6, dt); settle(e);
     if (e.power > 0) {
       e.power -= dt; e.charge = 0.65 * clamp(e.power / GIANT.power, 0.02, 1);
-      if (e.broke >= GIANT.core) { e.power = e.charge = 0; e.stun = 3.6; e.chargeIn = 7; say('Core broken', 'Double damage. Fire now'); snd.fx('shield_break'); g.vis?.fx.explosion(e.pos, { size: 1.6, color: 0xffb01f, kind: 'drone' }); }
-      else if (e.power <= 0) { e.charge = 0; e.chargeIn = 6; g.beam(e.pos, g.eye().add(new V3(0.2, -0.3, 0)), RED, 0.16, 0.5); snd.fx('rail_shot'); if (!g.shield?.block(e.pos, 20)) g.hurt(20, e.pos); }
+      if (e.power <= 0) { e.charge = 0; e.chargeIn = 6; g.beam(e.pos, g.eye().add(new V3(0.2, -0.3, 0)), RED, 0.16, 0.5); snd.fx('rail_shot'); if (!g.shield?.block(e.pos, 20)) g.hurt(20, e.pos); }
     } else if ((e.chargeIn -= dt) <= 0) { e.power = GIANT.power; e.broke = 0; note('It is charging. Hit it to break the core'); snd.fx('boss_charge'); }
     else if ((e.gunT -= dt) <= 0) { e.gunT = rnd(1.2, 2.1); for (let i = 0; i < 3; i++) later(i * 0.16, () => { if (S.foes.includes(e) && !e.stun) g.shootAt(e, rnd(-0.7, 0.7), rnd(-0.4, 0.4)); }); }
     if (!e.called && e.hp < e.max * 0.55) { e.called = true; note(GIANT.name + ' called for help'); g.spawn('scout'); g.spawn('scout'); }
@@ -152,7 +153,7 @@ export function createFour(g, { events, ranks }) {
     const az = rnd(0.25, 0.75) * (side || (Math.random() < 0.5 ? -1 : 1)), e = g.spawn(type, az, 16), hp = { gunner: 40, sniper: 30 }[type] || 20;
     Object.assign(e, { d: { ...e.d, dmg: type === 'bomber' ? 16 : you ? 7 : 5 }, hp: hp * strong(), max: hp * strong(), at: g.polar(az, 16, rnd(1.4, 2.8)), side, you, slot: rnd(0, 6), fire: rnd(1.6, 3.4), brain: type === 'bomber' ? diver : circler });
     e.goal = you ? null : goalAt(0.9); settle(e);
-    e.onKill = () => { const blade = S.gun === 'khukuri'; if (!blade && (ex('khukuri') || ++kills % 6)) return; const out = lit() < 5; lampHp = Math.min(100, lampHp + 20); lights(); if (out) { snd.play('triangle', 620, 1240, 0.4, 0.16); note(blade ? 'Khukuri kill. A lamp is lit again' : 'Six down. A lamp is lit again'); } };
+    e.onKill = () => { if (ended) return; const blade = S.gun === 'khukuri'; if (!blade && (ex('khukuri') || ++kills % 6)) return; const out = lit() < 5; lampHp = Math.min(100, lampHp + 20); lights(); if (out) { snd.play('triangle', 620, 1240, 0.4, 0.16); note(blade ? 'Khukuri kill. A lamp is lit again' : 'Six down. A lamp is lit again'); } };
   }
   function circler(e, dt) {
     e.slot += dt * 0.5; const goal = goalAt(1.75).add(new V3(Math.sin(e.slot * 0.7 + e.side * 1.5) + e.side * 2.4, Math.sin(e.slot * 1.7) * 0.3, -0.6 + Math.cos(e.slot) * 0.7)), d = fly(e, goal, 4.2, dt); settle(e);
@@ -198,7 +199,7 @@ export function createFour(g, { events, ranks }) {
     },
     /** A drone's shot that was aimed at the temple. The page moves it; this says whether it arrived. */
     boltHit(b) { if (b.o.position.distanceTo(b.goal) > 0.55) return; b.life = 0; g.vis?.fx.impact(b.o.position, { color: RED, size: 0.8 }); if (temple) strike(b.dmg); },
-    clean,
+    clean, safe: () => !!temple && ended, giantHere: () => !!boss && S.foes.includes(boss),
     get ownWaves() { return !!temple; }, get temple() { return temple && { lampHp, raid, won, ended }; }, get pads() { return pads; }, get walked() { return { at, counted }; }, move: (m) => to.add(ahead(m)),
     title: () => (S.temple ? (won ? 'The lamps still burn' : lampHp > 0 ? 'Lights out' : 'The temple went dark') : 'Lights out'),
   };
