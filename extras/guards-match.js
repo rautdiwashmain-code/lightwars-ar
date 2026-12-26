@@ -26,8 +26,8 @@ export function createGuardsMatch(g, { bossAt = () => null, buzz = () => {} } = 
 
   function load() {
     if (pair || loading || performance.now() < retry) return;
-    loading = import('./guards-pair.js?v=52').then(async (m) => {
-      const p = m.createPair(THREE, { vis: g.vis, snd, floor: CONFIG.floor, eye: () => new V3(), buzz });
+    loading = import('./guards-pair.js?v=53').then(async (m) => {
+      const p = m.createPair(THREE, { vis: g.vis, snd, floor: CONFIG.floor, eye: () => new V3(), buzz, scene, renderer: g.renderer });
       await p.load();
       pair = p;
     }).catch((e) => { console.warn('Guards did not load', e); retry = performance.now() + 5000; }).finally(() => { loading = null; });
@@ -64,8 +64,10 @@ export function createGuardsMatch(g, { bossAt = () => null, buzz = () => {} } = 
     return el;
   }
 
+  /** Nobody of your own side can be hurt, and neither can their guard. In Zombie Night the sides change while you play. */
+  const isMate = (p, s, me) => s.mode === 'boss' || (!!p.team && p.team === me.team) || (s.twist?.kind === 'zombie' && !!p.zombie === !!me.zombie);
   function arrive(p, s, me) {
-    const man = pair.make(p.keeper.kind), mine = p.id === s.me, mate = !mine && (s.mode === 'boss' || (!!p.team && p.team === me.team));
+    const man = pair.make(p.keeper.kind), mine = p.id === s.me, mate = !mine && isMate(p, s, me);
     const q = { man, id: p.id, kind: p.keeper.kind, mine, mate, side: mine ? 1 : hash(p.id) & 2 ? 1 : -1, a: headingNow(), spot: null, aim: null, aimUntil: 0 };
     world.add(man.g);
     q.tag = tagOf(q, p, mine, mate);
@@ -136,6 +138,8 @@ export function createGuardsMatch(g, { bossAt = () => null, buzz = () => {} } = 
     for (const [id, q] of up) {
       const p = s.players.find((x) => x.id === id);
       if (!p) { part(q, 'gone'); continue; }
+      const mate = !q.mine && isMate(p, s, me);
+      if (mate !== q.mate) { q.mate = mate; q.tag.style.setProperty('--c', mate ? '#b9f53a' : '#ff5a3c'); }
       stand(q, p);
       if (performance.now() > q.aimUntil && !q.mine) q.man.face(new V3(0, -0.3, 0));
       else if (q.aim) q.man.face(targetAt(q.aim, s, q.spot));

@@ -1,16 +1,17 @@
 // Adventure: a mode for one player. The Ash Host climbs out of your floor, wave after wave, and every eighth wave one of its five lords comes. You carry every gun,
 // call artillery, and call your guard, Blitz, to fight beside you. lw-extras.js calls the hooks returned here.
 // Nothing is loaded or drawn until the mode is started.
-import { createPeople } from './people.js?v=52';
-import { createGear } from './gear.js?v=52';
-import { createGrowls } from './growls.js?v=52';
-import { strike } from './moves.js?v=52';
-import { createLastStand } from './laststand.js?v=52';
-import { createWorkshop } from './workshop.js?v=52';
-import { createGuards, createGuardFight, GUARDS } from './guards.js?v=52';
-import { createHost, LORDS } from './host.js?v=52';
-import { SOULS, createTricks } from './souls.js?v=52';
-import { createShadows } from './shadows.js?v=52';
+import { createPeople } from './people.js?v=53';
+import { createGear } from './gear.js?v=53';
+import { createGrowls } from './growls.js?v=53';
+import { strike } from './moves.js?v=53';
+import { createLastStand } from './laststand.js?v=53';
+import { createWorkshop } from './workshop.js?v=53';
+import { createGuards, createGuardFight, GUARDS } from './guards.js?v=53';
+import { createHost, LORDS } from './host.js?v=53';
+import { SOULS, createTricks } from './souls.js?v=53';
+import { createShadows } from './shadows.js?v=53';
+import { LIGHT } from './roomlight.js?v=53';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SLOTS = ['pulse', 'scar', 'ak47', 'deagle', 'mg', 'launcher', 'khukuri'];
@@ -20,7 +21,7 @@ const CSS = `
 body.adv #radar,body.adv #dmg,body.adv #core,body.adv #lamps,body.adv .combo,body.adv #combo,body.adv #score,body.adv #grenade{display:none!important}
 body.adv #dodge,body.adv #wave:not(.boss){display:none!important}body.adv #hud .arrow{filter:opacity(.7)}
 .advb{position:fixed;z-index:1;width:54px;height:54px;border-radius:50%;border:2px solid #ffffffd9;background:var(--glass,#0b110f80);color:#fff;display:none;place-items:center;padding:0;touch-action:manipulation}
-#advd{position:fixed;inset:0;pointer-events:none;display:none;background:radial-gradient(ellipse at 50% 55%,#0b0e1a3d 30%,#05060ca6)}body.adv #advd{display:block}
+#advd{position:fixed;inset:0;pointer-events:none;display:none;background:radial-gradient(ellipse at 50% 55%,#0b0e1a3d 30%,#05060ca6)}body.adv #advd{display:block}#advd.real{background-image:none}
 body.adv .advb,body.gds #crewb{display:grid}.advb svg{width:28px;height:28px}.advb.down{background:#ffffff59}.advb.wait{border-color:#ffffff4d}.advb.wait svg{opacity:.4}
 .advb::after{content:"";position:absolute;inset:-2px;border-radius:50%;background:conic-gradient(#fff calc(var(--k,1)*1turn),#0000 0);-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,#0000 calc(100% - 3px),#000 calc(100% - 2px))}.advb.full::after{display:none}
 .advb span{position:absolute;right:-5px;top:-5px;min-width:20px;height:20px;border-radius:10px;background:#fff;color:#131a28;font:600 13px/20px Saira,system-ui,sans-serif;text-align:center}
@@ -34,7 +35,7 @@ body.adv #slots{gap:4px!important}body.adv #slots button{width:48px!important}bo
 @media(orientation:portrait){#pick.n6,#pick.n5,#pick.n4{grid-template-columns:1fr}}`;
 const ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 240" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#2a0f3f"/><stop offset=".6" stop-color="#b8322a"/><stop offset="1" stop-color="#ff9a3c"/></linearGradient></defs><rect width="300" height="240" fill="url(#a)"/><circle cx="212" cy="66" r="34" fill="#ffe7b0"/><path fill="#1a0b22" d="M0 200c60-18 120-8 170-14s90-10 130 2v52H0z"/></svg>`;
 
-export function createAdventure(g, { ranks }) {
+export function createAdventure(g, { ranks, guest }) {
   const { THREE, $, S, CONFIG, scene, camera, snd, vis, store, ex, slots } = g, V3 = THREE.Vector3, F = CONFIG.floor;
   const el = (html, to) => { const t = document.createElement('template'); t.innerHTML = html.trim(); const e = t.content.firstChild; to.append(e); return e; };
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS.replace('@SVG@', btoa(ART)).replace('@FACE@', new URL('./blitz.webp', import.meta.url).href) }));
@@ -53,7 +54,7 @@ export function createAdventure(g, { ranks }) {
     if (kit) return kit; if (busy) return busy;
     return (busy = (async () => {
       if (!vis) throw new Error('Adventure needs the 3D models'); const ok = await vis.loadHuman(); if (!ok) throw new Error('No body');
-      const room = () => tint, gear = createGear(THREE, { lamp, room }), people = createPeople(THREE, { vis, scene, floor: F }), sound = createGrowls({ snd, eye });
+      const room = () => tint, gear = createGear(THREE, { lamp, room }), people = createPeople(THREE, { vis, scene, floor: F, lamp }), sound = createGrowls({ snd, eye });
       const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), f = x.createRadialGradient(64, 64, 4, 64, 64, 64); f.addColorStop(0, '#000c'); f.addColorStop(0.5, '#0007'); f.addColorStop(1, '#0000'); x.fillStyle = f; x.fillRect(0, 0, 128, 128); const dark = new THREE.CanvasTexture(c);
       const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blob = (s, z = s) => { const m = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ map: dark, transparent: true, depthWrite: false, opacity: 0.75 })); m.scale.set(s, 1, z); m.position.y = F + 0.01; scene.add(m); return m; };
       const craft = createWorkshop(THREE, { gear, scene, floor: F }), guards = createGuards(THREE, { people, gear, craft }), host = createHost(THREE, { people, gear, craft }), shadows = createShadows(THREE, { scene, renderer: g.renderer, lamp, floor: F });
@@ -231,7 +232,7 @@ export function createAdventure(g, { ranks }) {
   const showPick = (v, s = 4) => { pickT = v ? s : 0; crewB.classList.toggle('call', v); };
   /** Calls Blitz. In the Last Stand the battle decides what the call means: he comes, or he does his worst. */
   function help(i = 0) {
-    if (S.mode === 'pvp') { const why = g.pvp?.summon?.(GUARDS[i].way, null); if (why) { snd.no(); g.note({ not_ready: 'Blitz is resting', one_at_a_time: 'Blitz is already here', off: 'The host has switched guards off', out: 'You are out. Call him when you are back' }[why] || 'Not now'); } else if (why === null) { showPick(false); g.buzz([30, 30, 30]); } return; } if (!on || S.mode !== 'play' || !kit) return; if (S.last) { if (!last.call(i)) snd.no(); else showPick(false); return; } if (pals.length) { const e = pals[0]; if (e.charge_ >= 1 && foes.length && e.state !== 'down' && !(e.greet > 0) && !(e.downT > 0)) last.release(e); else snd.no(); return; } if (rests[i] > 0) return snd.no(); showPick(false); rests[i] = RULES.helpFor + RULES.helpRest;
+    if (S.mode === 'pvp' || (S.mode === 'play' && !S.adventure)) { const why = S.mode === 'pvp' ? g.pvp?.summon?.(GUARDS[i].way, null) : guest?.call(); if (why) { snd.no(); g.note({ not_ready: 'Blitz is resting', one_at_a_time: 'Blitz is already here', off: 'The host has switched guards off', zombie: 'Zombies fight alone', loading: 'Blitz is on his way. Try again in a moment', out: 'You are out. Call him when you are back' }[why] || 'Not now'); } else if (why === null) { showPick(false); g.buzz([30, 30, 30]); } return; } if (!on || S.mode !== 'play' || !kit) return; if (S.last) { if (!last.call(i)) snd.no(); else showPick(false); return; } if (pals.length) { const e = pals[0]; if (e.charge_ >= 1 && foes.length && e.state !== 'down' && !(e.greet > 0) && !(e.downT > 0)) last.release(e); else snd.no(); return; } if (rests[i] > 0) return snd.no(); showPick(false); rests[i] = RULES.helpFor + RULES.helpRest;
     const c = GUARDS[i], h = g.heading(camera.quaternion) + 0.26, l = 2.7, e = hero(c, { x: Math.sin(h) * l, z: -Math.cos(h) * l }); e.state = 'down'; e.left = RULES.helpFor; e.charge_ = 0.4; e.no = i; e.hero.power = 3; e.y = 2.4; e.vy = 1; pals.push(e); g.buzz([30, 30, 30]); tell(c.name + ', ' + c.title, c.line, 2.6); kit.sound.play('gate', e.pos, { volume: 0.9, rate: 0.7 });
   }
   function palBrain(e, dt) {
@@ -333,8 +334,8 @@ export function createAdventure(g, { ranks }) {
   }
   function equip() { SLOTS.forEach((id, i) => { slots[i] = id; const G = CONFIG.guns[id]; if (!G.melee) S.ammo[id] = { mag: G.mag, reserve: Infinity }; }); if (!SLOTS.includes(S.gun)) g.useGun('pulse'); S.kit = { rocket: 0, grenade: 0, flash: 0 }; if (S.last) last.start(); }
   /** A friend match: the same button, but the match decides who may come. Runs every frame of a match. */
-  function match(dt, live) {
-    const q = g.pvp?.guardsReady?.(), show = !!(q?.on && live); document.body.classList.toggle('gds', show); if (!show) { if (pickT > 0) showPick(false); return; } if (pickT > 0 && (pickT -= dt) <= 0) showPick(false);
+  function match(dt, live, q = g.pvp?.guardsReady?.()) {
+    const show = !!(q?.can && q.on && live); document.body.classList.toggle('gds', show); if (!show) { if (pickT > 0) showPick(false); return; } if (pickT > 0 && (pickT -= dt) <= 0) showPick(false);
     const rest = Math.ceil((q.wait || 0) / 1000), can = !rest && !q.up; g.set('gk0', 'm', () => crewB.style.setProperty('--k', 1));
     g.set('advc', 'm' + can, () => { crewB.classList.add('full'); crewB.classList.toggle('wait', !can); }); g.set('advn', q.up ? 1 : rest || '', (v) => { crewB.lastChild.textContent = v; crewB.lastChild.hidden = !v; });
   }
@@ -344,7 +345,7 @@ export function createAdventure(g, { ranks }) {
     load, clean, trigger, help, strike: strikeAt, get on() { return on; }, get foes() { return foes; }, get kit() { return kit; }, get stage() { return stage; }, set stage(n) { stage = n; }, soldier, hold(v) { nextIn = v; plan = null; }, take: (e) => take(e, 0), tell, pose: (e, n) => act(e, n), set strikes(n) { strikes = n; }, set rests(v) { rests = v; }, get rests() { return rests; }, guard, showPick,
     last, newGame() { clean(); if ($('downs')) $('downs').textContent = S.adventure ? 'Enemies down' : 'Drones down'; if (S.adventure && ex('adventure') && vis) start(); else S.adventure = S.last = false; },
     solo(dt) {
-      if (!on) return; clock += dt; if (kit) { kit.sound.ready(); } const c = g.room, k = (x) => clamp(0.42 + x * 1.5, 0.42, 1); tint.setRGB(k(c[0]), k(c[1]), k(c[2])); tint.multiplyScalar(0.86); if (last.on) tint.lerp(DUSK, 0.75); if (dimT > 0) { dimT -= dt; tint.multiplyScalar(1 - 0.45 * Math.min(1, dimT * 3)); } mood.style.backgroundColor = dimT > 0 ? `rgba(4,3,8,${(0.55 * Math.min(1, dimT * 3)).toFixed(2)})` : ''; if (chainT > 0 && (chainT -= dt) <= 0) chain = 0; burstT -= dt; if (kit) kit.launcherMat.uniforms.tint.value.copy(tint);
+      if (!on) { if (!S.adventure) match(dt, true, guest?.state()); return; } clock += dt; if (kit) { kit.sound.ready(); } const c = g.room, k = (x) => clamp(0.42 + x * 1.5, 0.42, 1); tint.setRGB(k(c[0]), k(c[1]), k(c[2])); const real = !scene.background; g.set('advr', real, () => mood.classList.toggle('real', real)); lamp.value.copy(LIGHT.from).normalize(); if (!real) { tint.multiplyScalar(0.86); if (last.on) tint.lerp(DUSK, 0.75); } if (dimT > 0) { dimT -= dt; tint.multiplyScalar(1 - 0.45 * Math.min(1, dimT * 3)); } mood.style.backgroundColor = dimT > 0 ? `rgba(4,3,8,${(0.55 * Math.min(1, dimT * 3)).toFixed(2)})` : ''; if (chainT > 0 && (chainT -= dt) <= 0) chain = 0; burstT -= dt; if (kit) kit.launcherMat.uniforms.tint.value.copy(tint);
       for (const j of [...jobs]) if (j[0] <= clock && jobs.includes(j)) { jobs.splice(jobs.indexOf(j), 1); j[1](); if (S.mode !== 'play') return; } if ((cardT -= dt) <= 0) card.classList.remove('on'); if (openT > 0 && (openT -= dt) <= 0) $('slots').classList.remove('open');
       if (!kit || !g.guns.launcher) return; for (const b of S.bolts) if (b.spin && b.o.userData.spin) b.o.userData.spin.rotation.x -= b.spin * dt;
       for (const e of [...foes]) if (!e.gone) { tickFoe(e, dt); if (S.mode !== 'play') return; } for (const e of [...pals]) { tickFoe(e, dt); if (S.mode !== 'play') return; } if (!last.on) last.tickShows(dt); tickBodies(dt); tickShells(dt); tickLobs(dt); if (S.mode !== 'play') return; kit.shadows.on = true; for (const d of drums) d.o.material.uniforms.tint.value.copy(tint); if (S.mode !== 'play') return; if (last.on) last.tick(dt); else tickStage(dt); if (S.mode !== 'play') return; kit.shadows.draw(front);

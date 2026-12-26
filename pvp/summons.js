@@ -1,8 +1,9 @@
 // Guards that a player calls into a friend match. Runs only on the host's phone, like cover.js. No DOM, no network.
 // In code a called guard is a "keeper", because `guard` already means the hand shield. The drawing is in extras/guards-match.js.
-// Only an extra, for the modes below: the host switches `guards` on for the room. In Boss Fight a guard fights the boss beside you.
+// Only an extra, for the modes below: the host switches `guards` on for the room. In Boss Fight a guard
+// fights the boss beside you. In Zombie Night only survivors have one. In Rounds everyone may call one again in each round. A guard scores in no mode.
 
-export const GUARD_MODES = ['ffa', 'teams', 'boss'];
+export const GUARD_MODES = ['ffa', 'teams', 'boss', 'rounds', 'gungame', 'zombie'];
 export const KEEPERS = {
   firstMs: 8000,   // nobody opens a match with one
   restMs: 45000,   // from the moment the last one left
@@ -25,11 +26,17 @@ export class Summons {
   get allowed() { return GUARD_MODES.includes(this.m.mode) && !!this.m.extras?.guards; }
   waitOf(id) { return Math.max(0, Math.max(this.from ?? 0, this.readyAt.get(id) || 0) - this.m.now()); }
 
+  /** Zombies fight alone. */
+  turned(id) { return !!this.m.twist?.is?.(id); }
+  /** Between two rounds nobody has a guard. */
+  rest() { for (const id of [...this.up.keys()]) this.leave(id, 'time'); }
+
   /** Returns why not, or null. */
   call(id, { kind, target } = {}) {
     const m = this.m, p = m.players.get(id), k = Object.hasOwn(KEEPERS.kinds, kind) && KEEPERS.kinds[kind];
     if (!this.allowed) return 'off';
     if (m.phase !== 'live' || !p?.alive) return 'out';
+    if (this.turned(id)) return 'zombie';
     if (!k) return 'bad_kind';
     if (this.up.has(id)) return 'one_at_a_time';
     if (this.waitOf(id)) return 'not_ready';
@@ -58,7 +65,7 @@ export class Summons {
     return t && t.alive && !this.m.foul(owner, t) && this.m.now() >= t.shieldUntil ? t : null;
   }
   pick(owner, g) {
-    if (this.m.twist) return this.boss;
+    if (this.m.twist?.struck) return this.boss;
     const fresh = (id) => id && (g.took.get(id) || 0) < KEEPERS.most && this.fair(owner, id);
     const first = fresh(this.foes.get(owner.id)) || fresh(g.wanted);
     if (first) return first;
@@ -71,7 +78,7 @@ export class Summons {
     let changed = false;
     for (const [id, g] of [...this.up]) {
       const owner = m.players.get(id), k = KEEPERS.kinds[g.kind];
-      const why = !owner?.online ? 'gone' : !owner.alive ? 'owner_out' : now >= g.until ? 'time' : null;
+      const why = !owner?.online ? 'gone' : !owner.alive || this.turned(id) ? 'owner_out' : now >= g.until ? 'time' : null;
       if (why) { this.leave(id, why); changed = true; continue; }
       if (g.blow && now >= g.blow.at) {
         const { target } = g.blow;

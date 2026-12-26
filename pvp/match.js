@@ -1,11 +1,11 @@
 // Match rules. Runs only on the host's phone, which referees every hit. No DOM, no network.
-import { COLOURS } from './vision.js?v=52';
-import { Field } from './cover.js?v=52';
-import { EXTRA_MODES, makeTwist } from './modes.js?v=52';
-import { Rounds, ROUNDS } from './rounds.js?v=52';
-import { Meds, MED } from './med.js?v=52';
-import { Loot } from './loot.js?v=52';
-import { Summons } from './summons.js?v=52';
+import { COLOURS } from './vision.js?v=53';
+import { Field } from './cover.js?v=53';
+import { EXTRA_MODES, makeTwist } from './modes.js?v=53';
+import { Rounds, ROUNDS } from './rounds.js?v=53';
+import { Meds, MED } from './med.js?v=53';
+import { Loot } from './loot.js?v=53';
+import { Summons } from './summons.js?v=53';
 
 export const MODES = {
   ffa: { name: 'Free For All', maxPlayers: 4, teams: false, scoreLimit: 10, seconds: 300 },
@@ -384,7 +384,7 @@ export class Match {
       this.summons.begin();
       changed = true;
     }
-    if (this.phase !== 'live') return changed;
+    if (this.phase !== 'live') { if (this.phase === 'countdown' && this.summons.up.size) { this.summons.rest(); changed = true; } return changed; }
     if (this.twist?.tick()) changed = true;
     if (this.phase !== 'live') return changed;
     if (this.cover.tick()) changed = true;

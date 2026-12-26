@@ -1,12 +1,14 @@
 // Everything extra around the game: Gun Game, Zombie Night and Boss Fight on screen, best-moment clips, death lines,
 // ranks with a daily mission, festival events, floor power-ups, the giant drone, the kill replay and Defend the temple. The page calls the hooks returned by create(); without this file it plays as before.
-import { createClips } from './clips.js?v=52';
-import { createLines } from './lines.js?v=52';
-import { createRanks, RANKS } from './ranks.js?v=52';
-import { createEvents } from './events.js?v=52';
-import { createFour } from './four.js?v=52';
-import { createAdventure } from './adventure.js?v=52';
-import { createGuardsMatch } from './guards-match.js?v=52';
+import { createClips } from './clips.js?v=53';
+import { createLines } from './lines.js?v=53';
+import { createRanks, RANKS } from './ranks.js?v=53';
+import { createEvents } from './events.js?v=53';
+import { createFour } from './four.js?v=53';
+import { createAdventure } from './adventure.js?v=53';
+import { createGuardsMatch } from './guards-match.js?v=53';
+import { createGuardsSolo } from './guards-solo.js?v=53';
+import { createRoomLight } from './roomlight.js?v=53';
 
 const CSS = `
 #lwx-dark{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 50%,#04080a26 min(26vw,22vh),#04080ab8 min(62vw,48vh))}
@@ -52,16 +54,20 @@ export function create(g) {
     onMission: (text, xp) => { if (!on_('ranks')) return; gained.push('Mission done: +' + xp); setTimeout(() => { say('Mission done', '+' + xp + ' points'); snd.up(); }, 300); } });
 
   const mine = (s = g.pvp?.state) => s?.players.find((p) => p.id === s.me), kind = () => g.pvp?.state?.twist?.kind || null;
-  const keepers = createGuardsMatch(g, { buzz, bossAt: () => foe?.at || null }), adventure = createAdventure(g, { ranks }), four = createFour(g, { events, ranks }), giant = () => on_('giant') && !!g.vis;
+  const keepers = createGuardsMatch(g, { buzz, bossAt: () => foe?.at || null }), guest = createGuardsSolo(g), adventure = createAdventure(g, { ranks, guest }), four = createFour(g, { events, ranks }), giant = () => on_('giant') && !!g.vis;
   const bossName = () => (four.giantHere() || (giant() && !S.bossE) ? four.GIANT.name : events.now() === 'yeti' ? 'Yeti' : null), filming = () => on_('clips') || on_('replay');
+
+  // the light of the real room, for everyone who stands in it
+  const light = createRoomLight(THREE, { video: $('cam'), scale: () => (scene.background ? 0 : g.pictureScale()) }), held = new THREE.Quaternion();
+  const seeRoom = (dt) => light.tick(dt, S.mode === 'pvp' && look.seen ? held.copy(g.toPhone).invert() : camera.quaternion);
 
   // ---------- Solo ----------
   const kites = [];
   let kiteAt = 5, recent = [], clean = 0, lastHp = 100;
   function clearKites() { for (const k of kites.splice(0)) k.free(); }
-  function newGame() { clearKites(); clips.reset(); ranks.fresh(); gained = []; recent = []; clean = 0; lastHp = S.hp; kiteAt = 5; $('over').querySelector('.lwx-got')?.remove(); four.newGame(); adventure.newGame(); }
+  function newGame() { clearKites(); clips.reset(); ranks.fresh(); gained = []; recent = []; clean = 0; lastHp = S.hp; kiteAt = 5; $('over').querySelector('.lwx-got')?.remove(); light.reset(); four.newGame(); adventure.newGame(); guest.newGame(); }
   function solo(dt) {
-    four.solo(dt); if (S.mode !== 'play') return; adventure.solo(dt); if (S.mode !== 'play') return;
+    seeRoom(dt); four.solo(dt); if (S.mode !== 'play') return; guest.tick(dt); if (S.mode !== 'play') return; adventure.solo(dt); if (S.mode !== 'play') return;
     if (S.hp < lastHp) clean = 0; lastHp = S.hp;
     events.snowfall(events.now() === 'yeti' && S.bossE, dt);
     if (events.now() === 'dashain' && kites.length < 2 && (kiteAt -= dt) <= 0) { kiteAt = 9 + Math.random() * 6; kites.push(events.kite()); note('A kite is up. Look high and shoot it down'); }
@@ -101,12 +107,12 @@ export function create(g) {
   function clearFoe() { if (!foe) return; scene.remove(foe.g); foe.v?.dispose(); foe = null; $('boss').hidden = $('bossn').hidden = true; }
   function tidy() { clearFoe(); adventure.unmatch(); keepers.clear(); for (const c of ['night', 'zombie', 'nocover', 'nokit', 'boss']) cls(c, false); aimText.textContent = ''; events.snowfall(false, 0); }
   function begin() {
-    tidy(); four.clean(); adventure.clean(); clips.reset(); ranks.fresh(); gained = []; row = 0; step = -1; wasZombie = null; front = null; faceT = 0; warned = 0;
+    tidy(); light.reset(); guest.clear(); four.clean(); adventure.clean(); clips.reset(); ranks.fresh(); gained = []; row = 0; step = -1; wasZombie = null; front = null; faceT = 0; warned = 0;
     const k = kind(); cls('nocover', k === 'boss'); cls('nokit', k === 'gungame'); cls('boss', k === 'boss'); cls('night', k === 'zombie');
     loadout();
   }
   function tick(dt, s, me, live) {
-    adventure.match(dt, live); keepers.tick(dt, s, me);
+    seeRoom(dt); adventure.match(dt, live); keepers.tick(dt, s, me);
     const k = s.twist?.kind; if (!k) return;
     if (k === 'gungame') {
       if (me.step !== step) { step = me.step; loadout(); }
@@ -230,7 +236,7 @@ export function create(g) {
 
   const night = (x, w, h) => { const f = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.26, w / 2, h / 2, Math.min(w, h) * 0.62); f.addColorStop(0, '#0000'); f.addColorStop(1, '#04080aa8'); x.fillStyle = f; x.fillRect(0, 0, w, h); };
   return {
-    hitKeeper: (w) => keepers.hit(w), keepers, kites, clips, lines, ranks, events, four, safe: () => four.safe(), giant: () => giant() && four.giant(), won: () => adventure.won(), title: () => adventure.title() || four.title(), trigger: () => adventure.trigger(), slow: dt => adventure.slow(dt), warm: () => adventure.load().catch(() => {}), adventure, boltHit: (b) => four.boltHit(b), get ownWaves() { return four.ownWaves || adventure.on; }, bestKey: () => adventure.bestKey() || (S.temple ? 'lw-best-temple' : 'lw-best'), newGame, solo, cut, killed, over, begin, tick, hitFoe, enter, leave, show, get foe() { return foe; },
+    hitKeeper: (w) => keepers.hit(w), keepers, guest, light, kites, clips, lines, ranks, events, four, safe: () => four.safe(), giant: () => giant() && four.giant(), won: () => adventure.won(), title: () => adventure.title() || four.title(), trigger: () => adventure.trigger(), slow: dt => adventure.slow(dt), warm: () => adventure.load().catch(() => {}), adventure, boltHit: (b) => four.boltHit(b), get ownWaves() { return four.ownWaves || adventure.on; }, bestKey: () => adventure.bestKey() || (S.temple ? 'lw-best-temple' : 'lw-best'), newGame, solo, cut, killed, over, begin, tick, hitFoe, enter, leave, show, get foe() { return foe; },
     did: (what) => ranks.did(what),
     boss: () => (events.now() === 'yeti' ? events.yeti() : null), bossName,
     /** Loot looks like an oil lamp during Tihar. */
@@ -249,7 +255,7 @@ export function create(g) {
       events.tick(dt); clock += dt; for (const d of lamps) { d.tick(clock); d.face(); }
       const live = S.mode === 'play' || (S.mode === 'pvp' && g.pvp?.state?.phase === 'live');
       clips.smooth = on_('replay'); if (filming()) clips.frame(dt, live, g.zoom(), kind() === 'zombie' ? night : undefined);
-      if (S.mode === 'title') { if (kites.length) clearKites(); if (four.pads.length || four.temple) four.clean(); if (adventure.on) adventure.clean(); }
+      if (S.mode === 'title') { if (kites.length) clearKites(); if (four.pads.length || four.temple) four.clean(); if (adventure.on) adventure.clean(); if (guest.here) guest.clear(); adventure.unmatch(); }
     },
   };
 }

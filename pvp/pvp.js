@@ -1,12 +1,12 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=52';
-import { keeperTarget, GUARD_MODES } from './summons.js?v=52';
-import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=52';
-import { Radar, RADAR } from './radar.js?v=52';
-import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=52';
-import { watchRush, chargeDetector } from './rush.js?v=52';
-import { Lines, LINE } from './modes.js?v=52';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=52';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=53';
+import { keeperTarget, GUARD_MODES } from './summons.js?v=53';
+import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=53';
+import { Radar, RADAR } from './radar.js?v=53';
+import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=53';
+import { watchRush, chargeDetector } from './rush.js?v=53';
+import { Lines, LINE } from './modes.js?v=53';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=53';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
@@ -562,12 +562,12 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     /** What the Guards button shows: is it in this room, which one is out, and how long until the next. */
     guardsReady() {
       const s = room?.state, p = me(), on = !!s?.rules?.extras?.guards && GUARD_MODES.includes(s.mode);
-      return { on, up: p?.keeper?.kind ?? null, wait: on ? Math.max(0, (p?.keeperWait || 0) - (performance.now() - (room.stateAt ?? 0))) : 0 };
+      return { on, can: on && !p?.zombie, up: p?.keeper?.kind ?? null, wait: on ? Math.max(0, (p?.keeperWait || 0) - (performance.now() - (room.stateAt ?? 0))) : 0 };
     },
     /** Call a guard: 'blitz'. Returns null when asked for, or why not. `target` is a player id; without it, whoever is under the crosshair. */
     summon(kind, target = null) {
       const g = api.guardsReady();
-      const why = !g.on ? 'off' : room.state.phase !== 'live' || !me()?.alive ? 'out' : g.up ? 'one_at_a_time' : g.wait > 0 ? 'not_ready' : null;
+      const why = !g.on ? 'off' : !g.can ? 'zombie' : room.state.phase !== 'live' || !me()?.alive ? 'out' : g.up ? 'one_at_a_time' : g.wait > 0 ? 'not_ready' : null;
       if (why) return why;
       const seen = room.aim && performance.now() - room.aim.at < 3000 ? room.aim.seen?.id : null;
       room.send({ t: 'summon', kind, target: target ?? seen ?? undefined });

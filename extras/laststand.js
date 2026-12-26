@@ -1,11 +1,12 @@
-// The Last Stand: one long battle in five acts. Your room burns away, you hold alone against Kharvok and his army, you call your guard, Blitz,
+// The Last Stand: one long battle in five acts. It is fought in your own room: the camera
+// picture stays, and the made-up battlefield is only there when the camera is off. You hold alone against Kharvok and his army, you call your guard, Blitz,
 // you give the signal, the army breaks on them, and what is in all three of you goes into one last blow. All names and looks are our own.
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0], ease = (k) => k * k * (3 - 2 * k);
 const TWO = [0xe9f7ff, 0xa8dcff], HORDE = 130;
 
 export function createLastStand(c) {
   const { THREE, $, g, S, scene, camera, V3, F, kit, later, say, foes, bonePos, strike, blood, free, go, clearAway, dust } = c;
-  let on = false, act = '', t = 0, T = 0, stage = null, allies = [], king = null, sent = 0, down = 0, held = 0, won = false, batch = 0, light = [], names = [], dawn = 0, veil = 0, wasArena = true, rally = 0, cheer = 0, flash = 0;
+  let on = false, act = '', t = 0, T = 0, stage = null, allies = [], king = null, sent = 0, down = 0, held = 0, won = false, batch = 0, light = [], names = [], dawn = 0, veil = 0, rally = 0, cheer = 0, flash = 0;
   const prompt = document.createElement('div'); prompt.id = 'lastp'; $('hud').append(prompt);
   const dark = document.createElement('div'); dark.id = 'lastd'; $('hud').prepend(dark);
   document.head.append(Object.assign(document.createElement('style'), { textContent: '#lastd{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,#0000 20%,#000c 90%)}#lastd.w{background:#fff6e0}#lastp{position:fixed;left:50%;bottom:calc(var(--b) + 84px);transform:translateX(-50%);z-index:2;color:#fff;font:700 18px/1.2 Saira,system-ui,sans-serif;text-align:center;text-shadow:0 2px 8px #000;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}#lastp.on{opacity:1}#lastp i{display:block;width:220px;height:6px;margin:9px auto 0;border-radius:3px;background:linear-gradient(90deg,#ffd97a calc(var(--k,0)*100%),#ffffff40 0)}#lastp.dot i{display:none}' }));
@@ -31,6 +32,12 @@ export function createLastStand(c) {
       col+=vec3(1.,.32,.05)*hot*(1.-dawn)*(.55+.45*sin(time*1.7+a*20.));col*=mix(vec3(1.15,.86,.74),vec3(1.9,1.65,1.4),dawn);vec3 haze=mix(vec3(.30,.13,.085),vec3(.86,.72,.6),dawn);col=mix(col,haze,smoothstep(6.,36.,r)*.92);if(r>37.)discard;gl_FragColor=vec4(col,veil);
 #include <colorspace_fragment>
       }` })); ground.position.y = F - 0.004; ground.renderOrder = -8; G.add(ground);
+    // On your own floor: cracks with the fire of the battle in them, thickest where the gates open. The rest of the picture is your room.
+    const scar = new THREE.Mesh(new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2), sh({ uniforms: u, vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 p;uniform float time,dawn,veil;${NOISE}
+      void main(){float r=length(p),big=abs(fb(p*.8+3.)-.47),far=smoothstep(8.2,3.4,r)*smoothstep(.7,2.,r),some=smoothstep(.42,.62,fb(p*.45+11.));float hot=smoothstep(.013,.0,big)*some,edge=smoothstep(.05,.008,big)*some;
+      vec3 fire=mix(vec3(1.,.26,.03),vec3(1.,.72,.3),smoothstep(.006,.0,big))*(.7+.3*sin(time*1.7+p.x*3.+p.y*2.))*(1.-dawn);float a=max(hot*(1.-dawn*.6),edge*.62)*far*veil;gl_FragColor=vec4(mix(vec3(.02,.015,.012),fire,hot),a);
+#include <colorspace_fragment>
+      }` })); scar.position.y = F + 0.006; scar.renderOrder = -8; scar.visible = false; G.add(scar);
     // two armies far off: simple figures, drawn together
     const { rod, ball, cone } = kit().gear.geo, fig = (list) => { let P = [], N = []; for (const [geo, x, y, z, rx = 0, rz = 0] of list) { const q = geo.clone().toNonIndexed(); q.rotateX(rx); q.rotateZ(rz); q.translate(x, y, z); P.push(...q.attributes.position.array); N.push(...q.attributes.normal.array); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return o; };
     const man = (w) => fig([[rod(0.07, 0.05, 0.85, 6), -0.12, 0.43, -0.14, 0.3], [rod(0.07, 0.05, 0.85, 6), 0.12, 0.43, 0.14, -0.3], [rod(0.21, 0.14, 0.62, 7), 0, 1.13, 0], [ball(0.115, 8, 6), 0, 1.6, -0.03], [rod(0.05, 0.045, 0.6, 5), 0.33, 1.55, -0.06, 0, -0.5], [rod(0.05, 0.045, 0.55, 5), -0.27, 1.2, -0.2, 1, 0.3], w ? [rod(0.018, 0.018, 1.7, 4), 0.46, 2.0, -0.1, 0.25] : [rod(0.035, 0.012, 1.0, 4), 0.47, 2.25, -0.1, 0.2], w ? [cone(0.06, 0.22, 5), 0.46, 2.92, 0.12, 0.25] : [cone(0.09, 0.2, 5), 0, 1.76, -0.02]]);
@@ -41,7 +48,7 @@ export function createLastStand(c) {
     // embers
     const N = 260, E = new Float32Array(N * 3); for (let i = 0; i < N; i++) { E[i * 3] = rnd(-9, 9); E[i * 3 + 1] = rnd(0, 6); E[i * 3 + 2] = rnd(-12, 4); } const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(E, 3));
     const embers = new THREE.Points(eg, sh({ blending: THREE.AdditiveBlending, uniforms: { ...u, px: { value: 1 } }, vertexShader: 'uniform float time;varying float k;void main(){vec3 p=position;float s=fract(p.x*7.7);p.y=mod(p.y+time*(.25+s*.5),6.)+' + F.toFixed(2) + ';p.x+=sin(time*.8+p.z*3.)*.5;p.z+=cos(time*.6+p.x)*.4;k=.4+.6*sin(time*5.*s+p.x*9.);vec4 v=modelViewMatrix*vec4(p,1.);gl_PointSize=clamp((9.+s*16.)/-v.z,1.5,9.);gl_Position=projectionMatrix*v;}', fragmentShader: 'varying float k;uniform float dawn,veil;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(mix(vec3(1.,.42,.1),vec3(1.,.86,.55),dawn),smoothstep(.5,.0,r)*k*veil);}' })); embers.frustumCulled = false; G.add(embers);
-    return { u, G, horde, gates: [] };
+    return { u, G, horde, gates: [], sky, ground, scar };
   }
   /** A gate: a round tear in the air, black inside, burning at the edge in the colour of whoever comes out of it. */
   function gate(a, r, size, color, wait = 0) {
@@ -53,8 +60,10 @@ export function createLastStand(c) {
 #include <colorspace_fragment>
       }` })); m.scale.setScalar(size); m.position.copy(at(a, r, size * 0.33)); m.rotation.y = -a; m.renderOrder = 1; stage.G.add(m); stage.gates.push({ m, a, r, size, wait, t: 0, shut: 0 }); return m;
   }
+  /** Is the camera picture behind all this? */
+  const real = () => !g.scene.background;
   function tickStage(dt) {
-    const u = stage.u; u.time.value += dt; u.veil.value += (veil - u.veil.value) * Math.min(1, dt * 1.5); u.dawn.value += (dawn - u.dawn.value) * Math.min(1, dt * 0.8);
+    const u = stage.u, room = real(); stage.sky.visible = stage.ground.visible = stage.horde.m.visible = !room; stage.scar.visible = room; if (T > 1.6) g.arena.visible = false; u.time.value += dt; u.veil.value += (veil - u.veil.value) * Math.min(1, dt * 1.5); u.dawn.value += (dawn - u.dawn.value) * Math.min(1, dt * 0.8);
     for (let i = stage.gates.length - 1; i >= 0; i--) { const q = stage.gates[i]; if ((q.wait -= dt) > 0) continue; if (!q.t) { sound('gate', q.m.position, { volume: q.size > 3 ? 1.1 : 0.7, gap: 0.12, rate: rnd(0.85, 1.15) }); } q.t += dt; if (q.shut) q.shut += dt; const k = clamp(q.t / 1.1, 0, 1), s = q.shut ? clamp(1 - (q.shut - 1) / 0.8, 0, 1) : 1; q.m.material.uniforms.open.value = (1 - (1 - k) ** 3) * s * (1 + 0.02 * Math.sin(q.t * 9)); if (!s) { q.m.removeFromParent(); q.m.geometry.dispose(); q.m.material.dispose(); stage.gates.splice(i, 1); } }
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new V3(), Z = new V3(), clash = act === 'charge' || act === 'king' || act === 'last';
     for (const [side, A] of [[-1, stage.horde]]) if (A.m.visible) { A.men.forEach((q, i) => {
@@ -127,7 +136,7 @@ export function createLastStand(c) {
   function kingBrain(e, dt) {
     const b = e.body, r = Math.hypot(e.x, e.z); e.st += dt; e.open = true; b.h.flash = Math.min(b.h.flash, 0.06); const still = () => { b.speed *= Math.exp(-5 * dt); c.face(e, dt, 2.5); };
     if (act === 'last') { still(); b.lean = 0.42; if (Math.random() < dt * 8) dust(e.at_().add(new V3(rnd(-0.4, 0.4), rnd(-0.6, 0.6), 0)), 0.2, 0xff6a20); return true; } b.lean = 0; if (e.shock > 0 || b.act) { still(); return true; }
-    if (act !== 'king') { const p = act === 'gates' ? 7.4 : e.stand; if (Math.abs(r - p) > 0.2) go(e, e.x / r * p, e.z / r * p, 1.4, dt, { look: Math.atan2(e.x, e.z) }); else still(); if (act === 'alone' && (e.rest -= dt) < 0) { e.rest = rnd(8, 12); c.act(e, 'smash', { two: true, pace: 0.7, land: () => wave(e, 9) }); } return true; }
+    if (act !== 'king') { const p = act === 'gates' ? Math.min(7.4, e.stand) : e.stand; if (Math.abs(r - p) > 0.2) go(e, e.x / r * p, e.z / r * p, 1.4, dt, { look: Math.atan2(e.x, e.z) }); else still(); if (act === 'alone' && (e.rest -= dt) < 0) { e.rest = rnd(8, 12); c.act(e, 'smash', { two: true, pace: 0.7, land: () => wave(e, 9) }); } return true; }
     const man = allies.find((a) => a.hero && a.foe === e && !(a.downT > 0) && dist(a, e) < 4); // while your guard holds him, the king has no time for you
     if ((e.rest -= dt) > 0) { const near = man ? 4.5 : 2.7; if (r > near + 0.25) go(e, e.x / r * near, e.z / r * near, 1.35, dt, { turn: 3, near: 2 }); else still(); return true; }
     const low = e.hp < e.max * 0.5, m = man ? pick(['slash', 'chop', 'slash', 'chop', 'wave', 'throw']) : r < 3.4 ? pick(['slash', 'chop', 'wave']) : pick(['wave', 'throw']); e.rest = rnd(1.1, 2) * (low ? 0.65 : 1); sound('roar', e.pos, { rate: 0.62, volume: 0.9 });
@@ -169,7 +178,7 @@ export function createLastStand(c) {
     /** What the button shows for a guard: how full, and in what state. */
     stateOf(i) { const e = allies.find((q) => q.no === i); return act === 'gates' && !e ? [1, 'call'] : !e ? [0, 'wait'] : e.downT > 0 ? [1 - e.downT / 11, 'wait'] : [e.charge_ || 0, e.charge_ >= 1 ? 'call' : 'out']; }, get on() { return on; }, get act() { return act; }, get allies() { return allies; }, get king() { return king; }, get aided() { return aided; }, release, get won() { return won; }, to, set kills(n) { down = S.kills - n; },
     /** While this is true the trigger does not fire a shot. */ get capture() { return on && ['gates', 'last', 'win', 'fallen'].includes(act); },
-    start() { on = true; saves = 2; act = 'open'; t = T = 0; won = false; cheer = dawn = flash = rally = gap = sent = 0; list = []; stage = build(); veil = 1; wasArena = g.arena.visible; later(1.6, () => { if (on) g.arena.visible = false; }); const p = at(c.front(), 8.2); king = c.soldier('king', { x: p.x, z: p.z, king: true, big: 0, hp: 3400 }); king.stand = 8.2; king.hp = king.max = 3400; king.poiseMax = 520; king.state = 'hold'; king.rest = 9; king.big = 0; king.y = 0; king.reach_ = 1; king.pts = 5000; S.wave = 1; sound('bellow', king.pos, { rate: 0.6, volume: 1.3 }); say('The Last Stand', 'Everyone else is gone. Only you are left', 3); later(3.4, () => { say(king.name, king.fighter.story, 2.8); c.act(king, 'roar', { pace: 0.7 }); sound('roar', king.pos, { rate: 0.55, volume: 1.4 }); }); },
-    clean() { if (!stage) return; on = false; act = ''; king = null; ask(''); aided = null; dark.style.opacity = 0; for (const e of allies.splice(0)) { e.gone = true; clearAway({ e }); } for (const q of waves.splice(0)) { q.m.removeFromParent(); q.m.geometry.dispose(); q.m.material.dispose(); } for (const q of shows.splice(0)) { q.m.removeFromParent(); if (!q.sprite) q.m.geometry.dispose(); q.m.material.dispose(); } for (const q of light.splice(0)) { q.s.removeFromParent(); q.s.material.dispose(); } stage.G.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); }); stage.G.removeFromParent(); stage = null; if (wasArena) g.arena.visible = !g.scene.background ? false : true; },
+    start() { on = true; saves = 2; act = 'open'; t = T = 0; won = false; cheer = dawn = flash = rally = gap = sent = 0; list = []; stage = build(); veil = 1; const away = real() ? 6.2 : 8.2, p = at(c.front(), away); king = c.soldier('king', { x: p.x, z: p.z, king: true, big: 0, hp: 3400 }); king.stand = away; king.hp = king.max = 3400; king.poiseMax = 520; king.state = 'hold'; king.rest = 9; king.big = 0; king.y = 0; king.reach_ = 1; king.pts = 5000; S.wave = 1; sound('bellow', king.pos, { rate: 0.6, volume: 1.3 }); say('The Last Stand', 'Everyone else is gone. Only you are left', 3); later(3.4, () => { say(king.name, king.fighter.story, 2.8); c.act(king, 'roar', { pace: 0.7 }); sound('roar', king.pos, { rate: 0.55, volume: 1.4 }); }); },
+    clean() { if (!stage) return; on = false; act = ''; king = null; ask(''); aided = null; dark.style.opacity = 0; for (const e of allies.splice(0)) { e.gone = true; clearAway({ e }); } for (const q of waves.splice(0)) { q.m.removeFromParent(); q.m.geometry.dispose(); q.m.material.dispose(); } for (const q of shows.splice(0)) { q.m.removeFromParent(); if (!q.sprite) q.m.geometry.dispose(); q.m.material.dispose(); } for (const q of light.splice(0)) { q.s.removeFromParent(); q.s.material.dispose(); } stage.G.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); }); stage.G.removeFromParent(); stage = null; g.arena.visible = !!g.scene.background; },
   };
 }

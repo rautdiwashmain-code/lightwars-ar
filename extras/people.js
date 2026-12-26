@@ -4,7 +4,9 @@
 
 // Added to the body's own shader. style picks what the body is made of; everything is drawn from the place on the body, so no extra pictures are needed.
 export const STYLE = { human: 0, zombie: 1, stone: 2, metal: 3, lava: 4, ice: 5, mummy: 6, scales: 7, shadow: 8, bones: 9, ninja: 10, ash: 11 };
+import { LIGHT } from './roomlight.js?v=53';
 const HEAD = `
+  uniform vec3 high, low; uniform float keyK, grain_;
   uniform int style; uniform float seed, gore, glowK, flat_, floorY, fade_; uniform vec3 pants, glow, tone, eyes, soak; uniform float pantsK, eyesK, soakK, auraK; uniform vec3 aura, woundC; uniform vec4 wounds[8];
   float nz(vec3 p, float f) { p = p * f + seed; vec3 w = vec3(0.4, 0.2, 0.4); return texture2D(detail, p.xy).b * w.x + texture2D(detail, p.zy + 0.37).b * w.z + texture2D(detail, p.xz + 0.71).b * w.y; }
   float h1(vec3 p) { p = fract(p * 0.1031 + seed * 0.07); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -69,14 +71,15 @@ const pack = (mat) => {
   swap('vec3 n = normalize(vN), V', 'dress(c, t.rgb, k, cloth, hair, isHead, loose); if (style != 0) { skin = c; }\n vec3 n = normalize(vN), V');
   swap('float ao = mix(0.32', 'if (bumpK_ > 0.0) { vec3 dx = dFdx(vP), dy = dFdy(vP), r1 = cross(dy, n), r2 = cross(n, dx); float d = dot(dx, r1); n = normalize(abs(d) * n - sign(d) * (dFdx(bump_) * r1 + dFdy(bump_) * r2) * bumpK_ * 0.012); }\n float ao = mix(0.32');
   swap('col = col * tint', 'col -= shine * key * matte_; col += shine_ * (0.28 * pow(nh, 26.0) + 0.16 * rim) * step(0.0, l + 0.2);\n col = col * tint + lit_');
+  swap('vec3 sky = mix(vec3(0.3, 0.27, 0.24), vec3(0.72, 0.76, 0.82), n.y * 0.5 + 0.5)', 'vec3 sky = mix(vec3(0.3, 0.27, 0.24) * low, vec3(0.72, 0.76, 0.82) * high, n.y * 0.5 + 0.5)'); swap('+ key * 1.05', '+ key * keyK * 1.05'); swap('gl_FragColor = vec4(col, 1.0);', 'col += col * (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + lamp.x * 97.0 + tint.x * 53.0) * 43758.5) - 0.5) * grain_ * 4.0; gl_FragColor = vec4(col, 1.0);');
   const u = mat.uniforms, V = u.lo.value.constructor, C = u.shirt.value.constructor;
-  Object.assign(u, { style: { value: 0 }, seed: { value: 0 }, gore: { value: 0 }, glowK: { value: 1 }, flat_: { value: 0 }, floorY: { value: -99 }, fade_: { value: 0 }, pants: { value: new C() }, pantsK: { value: 0 }, glow: { value: new C() }, tone: { value: new C() }, eyes: { value: new C() }, eyesK: { value: 0 }, soak: { value: new C() }, soakK: { value: 0 }, aura: { value: new C() }, auraK: { value: 0 }, woundC: { value: new C(0.16, 0.012, 0.008) }, wounds: { value: new Float32Array(32) } });
+  Object.assign(u, { keyK: LIGHT.key, grain_: LIGHT.grain, high: LIGHT.high, low: LIGHT.low, style: { value: 0 }, seed: { value: 0 }, gore: { value: 0 }, glowK: { value: 1 }, flat_: { value: 0 }, floorY: { value: -99 }, fade_: { value: 0 }, pants: { value: new C() }, pantsK: { value: 0 }, glow: { value: new C() }, tone: { value: new C() }, eyes: { value: new C() }, eyesK: { value: 0 }, soak: { value: new C() }, soakK: { value: 0 }, aura: { value: new C() }, auraK: { value: 0 }, woundC: { value: new C(0.16, 0.012, 0.008) }, wounds: { value: new Float32Array(32) } });
   mat.needsUpdate = true; return u;
 };
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), frac = (x) => x - Math.floor(x), smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
-export function createPeople(THREE, { vis, scene, floor }) {
+export function createPeople(THREE, { vis, scene, floor, lamp }) {
   const V3 = THREE.Vector3, Q = THREE.Quaternion, X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
   const a = new V3(), b = new V3(), c = new V3(), d = new V3(), e = new V3(), q1 = new Q(), q2 = new Q(), q3 = new Q(), eu = new THREE.Euler();
 
@@ -89,7 +92,7 @@ export function createPeople(THREE, { vis, scene, floor }) {
       const h = (this.h = vis.human({ armed: false, look: { skin: look.skin ?? 'tan', hair: look.hair ?? 'short', hairColor: look.hairColor ?? 'black', beard: look.beard ?? 'none', shirt: look.shirt ?? 'grey' } }));
       this.o = h.object3d; this.size = size; this.bone = h.bone; this.rest = {}; this.gait = gait; this.look = look; this.head = head;
       { const at = {}; for (const n of h.bones) at[n.name] = n.position.clone().add(at[n.parent?.name] || new V3()); this.rest = at; }
-      this.u = pack(h.mat); const u = this.u, set = (k, v) => v !== undefined && u[k].value.set(v);
+      this.u = pack(h.mat); if (lamp) this.u.lamp = lamp; const u = this.u, set = (k, v) => v !== undefined && u[k].value.set(v);
       u.style.value = STYLE[look.style] ?? 0; u.seed.value = look.seed ?? Math.random() * 9; u.gore.value = look.gore ?? 0.5; set('tone', look.tone ?? 0x7d8a63); set('pants', look.pants); u.pantsK.value = look.pants === undefined ? 0 : 1; set('glow', look.glow); u.glowK.value = look.glow === undefined ? 0 : 1; set('eyes', look.eyes); u.eyesK.value = look.eyes === undefined ? 0 : 1.6;
       this.o.scale.setScalar(size); this.bulk(bulk, head);
       this.p = Math.random(); this.t = Math.random() * 9; this.speed = 0; this.act = null; this.lean = 0; this.hitV = 0; this.hitA = 0; this.hitZ = 0; this.hitZV = 0; this.up = 1; this.dead = -1; this.jaw = 0; this.kit = [];
