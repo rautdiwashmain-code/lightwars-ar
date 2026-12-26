@@ -1,22 +1,22 @@
 // Adventure: a mode for one player. The Ash Host climbs out of your floor, wave after wave, and every eighth wave one of its five lords comes. You carry every gun,
 // call artillery, and call your guard, Blitz, to fight beside you. lw-extras.js calls the hooks returned here.
 // Nothing is loaded or drawn until the mode is started.
-import { createPeople } from './people.js?v=55';
-import { createGear } from './gear.js?v=55';
-import { createGrowls } from './growls.js?v=55';
-import { strike } from './moves.js?v=55';
-import { createLastStand } from './laststand.js?v=55';
-import { createWorkshop } from './workshop.js?v=55';
-import { createGuards, createGuardFight, GUARDS } from './guards.js?v=55';
-import { createHost, LORDS } from './host.js?v=55';
-import { SOULS, createTricks } from './souls.js?v=55';
-import { createShadows } from './shadows.js?v=55';
-import { LIGHT } from './roomlight.js?v=55';
+import { createPeople } from './people.js?v=56';
+import { createGear } from './gear.js?v=56';
+import { createGrowls } from './growls.js?v=56';
+import { strike } from './moves.js?v=56';
+import { createLastStand } from './laststand.js?v=56';
+import { createWorkshop } from './workshop.js?v=56';
+import { createGuards, createGuardFight, GUARDS } from './guards.js?v=56';
+import { createHost, LORDS } from './host.js?v=56';
+import { SOULS, createTricks } from './souls.js?v=56';
+import { createShadows } from './shadows.js?v=56';
+import { LIGHT } from './roomlight.js?v=56';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SLOTS = ['pulse', 'scar', 'ak47', 'deagle', 'mg', 'launcher', 'khukuri'];
 const LAUNCHER = { name: 'Rocket launcher', model: 'scar', real: true, damage: 130, rate: 0.9, mag: 4, reserve: 8, most: 12, crate: 4, reload: 3.4, aimDamage: 1, aimRate: 1, zoom: [1.5, 3], kick: 0.05, width: 0.02, shell: true };
-export const RULES = { live: 6, helpFor: 30, helpRest: 14, strikes: 2, strikesMost: 4, heal: 40, easy: 0.72, spread: 0.95 }; // spread: how far to each side they come from, in radians, so you can stay seated
+export const RULES = { live: 6, helpFor: 30, helpRest: 14, strikes: 2, strikesMost: 4, heal: 40, easy: 0.72, plate: 0.76, spread: 0.95 }; // plate: how much of a bullet gets through their armour, set for guns that always have their best parts; spread: how far to each side they come from, in radians, so you can stay seated
 const CSS = `
 body.adv #radar,body.adv #dmg,body.adv #core,body.adv #lamps,body.adv .combo,body.adv #combo,body.adv #score,body.adv #grenade{display:none!important}
 body.adv #dodge,body.adv #wave:not(.boss){display:none!important}body.adv #hud .arrow{filter:opacity(.7)}
@@ -100,7 +100,7 @@ export function createAdventure(g, { ranks, guest }) {
   }
   /** A hit: where it lands decides what it does. */
   function take(e, n, blast) {
-    const z = e.zone; e.zone = null; e.lastHit = blast ? '' : z; const at = e.at_(); if (e.state === 'rise') n *= 0.6;
+    const z = e.zone; e.zone = null; e.lastHit = blast ? '' : z; const at = e.at_(); if (e.state === 'rise') n *= 0.6; if (z && !blast && !helped) n *= RULES.plate;
     if (z === 'guard' && !blast) { kit.sound.play('clank', at, { volume: 0.7 }); g.burst(bonePos(e.body, 'handL', A).clone(), 0xffe0a0, 8, 3); e.body.jolt(0.3, 0); e.guardHits = (e.guardHits || 0) + n; if (e.guardHits > 90) { e.guardHits = 0; stagger(e, 1.6); } return 0; }
     let k = blast ? 1 : { head: 2.4, limb: 0.65, core: 3.4 }[z] || 1; if (z === 'core') { g.burst(e.spot, 0xffc060, 26, 4); kit.sound.play('poof', at, { rate: 1.5, volume: 0.8 }); e.poise += n; } if (e.shock > 0) k *= 1.35; n = last.take(e, n * k);
     if (!blast) blood(e, z === 'head' ? bonePos(e.body, 'head', new V3()) : at, z === 'head' ? 1.3 : 0.8); kit.sound.play(z === 'head' || flesh(e) ? 'cut' : 'clank', at, { volume: z === 'head' ? 0.5 : 0.28, rate: z === 'head' ? 0.8 : 1.15 });
@@ -171,7 +171,7 @@ export function createAdventure(g, { ranks, guest }) {
   /** One soldier comes. kind is a name from host.js, o changes what it is: { size, hp, name, way, big, x, z, side, weak }. */
   function soldier(kind, o = {}) {
     const h = kit.host.make(kind, { ...o, lone: o.big }), K = h.K, ranged = ['shoot', 'gun', 'bomb', 'call'].includes(K.way), k = (1 + (S.wave - 1) * 0.04) * (o.weak ? 0.6 : 1), big = o.big, at = o.x !== undefined ? { x: o.x, z: o.z } : spot(big ? 6.8 : ranged ? rnd(5.8, 7.2) : rnd(4.8, 6.8), o.side);
-    const Q = SOULS[kind], e = add(h.body, { soul: Q, glow: Q.glow, trickT: rnd(2, 5), habitT: rnd(1.5, 5), hp: K.hp * k * (big ? 1 : Q.hp), speed: K.speed * Q.speed * rnd(0.94, 1.08), dmg: (last.act === 'alone' ? 0.6 : last.act === 'king' ? 0.42 : last.on ? 0.75 : Math.min(1.1, 0.42 + S.wave * 0.03)) * K.dmg * Q.dmg * (big && kind !== 'king' ? 1.4 : 1), pts: big ? 5000 : K.pts, poiseMax: K.poise * (big && kind !== 'king' ? 4.5 : 1), kind, way: K.way, stuff: 'ash', fighter: K, name: K.name, two: h.two, gun: false, shield: K.left === 'tower', core: K.core, reach: h.reach, size: h.size, mats: h.mats, worn: h, big, ...at });
+    const Q = SOULS[kind], e = add(h.body, { soul: Q, glow: Q.glow, trickT: rnd(2, 5), habitT: rnd(1.5, 5), hp: K.hp * k * (big ? 1 : Q.hp), speed: K.speed * Q.speed * rnd(0.94, 1.08), dmg: (last.act === 'alone' ? 0.6 : last.act === 'king' ? 0.42 : last.on ? 0.75 : Math.min(1.2, 0.46 + S.wave * 0.035)) * K.dmg * Q.dmg * (big && kind !== 'king' ? 1.4 : 1), pts: big ? 5000 : K.pts, poiseMax: K.poise * (big && kind !== 'king' ? 4.5 : 1), kind, way: K.way, stuff: 'ash', fighter: K, name: K.name, two: h.two, gun: false, shield: K.left === 'tower', core: K.core, reach: h.reach, size: h.size, mats: h.mats, worn: h, big, ...at });
     if (o.king) { e.state = 'hold'; return e; } if (!last.on && !big && !seen.has(kind)) { seen.add(kind); later(0.9, () => { if (!e.gone) tell(Q.temper, Q.about, 2.4); }); } if (kind === 'stalker') { e.state = 'appear'; e.fadeIn = 1; puffAt(e); return e; }
     e.y = -1.95 * e.size; e.riseT = big ? 3 : kind === 'brute' ? 2.2 : kind === 'axe' ? 0.9 : 1.6; openFloor(e.x, e.z, 1.5 * e.size); dust(new V3(e.x, F + 0.05, e.z), e.size > 1.3 ? 3 : 1); g.burst(new V3(e.x, F + 0.1, e.z), e.glow, e.size > 1.3 ? 50 : 22, 2.6); kit.sound.play('dirt', e.pos, { rate: e.size > 1.3 ? 0.6 : 1 }); return e;
   }

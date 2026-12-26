@@ -1,12 +1,12 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=55';
-import { keeperTarget, GUARD_MODES } from './summons.js?v=55';
-import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=55';
-import { Radar, RADAR } from './radar.js?v=55';
-import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=55';
-import { watchRush, chargeDetector } from './rush.js?v=55';
-import { Lines, LINE } from './modes.js?v=55';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=55';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=56';
+import { keeperTarget, GUARD_MODES } from './summons.js?v=56';
+import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=56';
+import { Radar, RADAR } from './radar.js?v=56';
+import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=56';
+import { watchRush, chargeDetector } from './rush.js?v=56';
+import { Lines, LINE } from './modes.js?v=56';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=56';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
