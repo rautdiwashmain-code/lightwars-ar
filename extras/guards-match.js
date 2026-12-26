@@ -26,7 +26,7 @@ export function createGuardsMatch(g, { bossAt = () => null, buzz = () => {} } = 
 
   function load() {
     if (pair || loading || performance.now() < retry) return;
-    loading = import('./guards-pair.js?v=47').then(async (m) => {
+    loading = import('./guards-pair.js?v=48').then(async (m) => {
       const p = m.createPair(THREE, { vis: g.vis, snd, floor: CONFIG.floor, eye: () => new V3(), buzz });
       await p.load();
       pair = p;
@@ -66,7 +66,7 @@ export function createGuardsMatch(g, { bossAt = () => null, buzz = () => {} } = 
 
   function arrive(p, s, me) {
     const man = pair.make(p.keeper.kind), mine = p.id === s.me, mate = !mine && (s.mode === 'boss' || (!!p.team && p.team === me.team));
-    const q = { man, id: p.id, kind: p.keeper.kind, mine, mate, side: mine ? (p.keeper.kind === 'pride' ? 1 : -1) : hash(p.id) & 2 ? 1 : -1, a: headingNow(), spot: null, aim: null, aimUntil: 0 };
+    const q = { man, id: p.id, kind: p.keeper.kind, mine, mate, side: mine ? 1 : hash(p.id) & 2 ? 1 : -1, a: headingNow(), spot: null, aim: null, aimUntil: 0 };
     world.add(man.g);
     q.tag = tagOf(q, p, mine, mate);
     up.set(p.id, q);
@@ -104,6 +104,8 @@ export function createGuardsMatch(g, { bossAt = () => null, buzz = () => {} } = 
     q.tag.hidden = out && !aimed; // out of the picture he only shows at its edge while he attacks you
     if (q.tag.hidden) return;
     x = clamp(x, 70, innerWidth - 70); y = out ? innerHeight * 0.42 : clamp(y, 112, innerHeight - 90);
+    const b = document.getElementById('arms')?.getBoundingClientRect(); // the name keeps clear of the Guns button
+    if (b?.width && x > b.left - 48 && x < b.right + 48 && y > b.top - 2 && y - 34 < b.bottom) x = b.left - 50;
     q.tag.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
     q.tag.classList.toggle('aim', aimed);
     q.tag.style.setProperty('--h', p.keeper.hp);
@@ -166,10 +168,10 @@ export function createGuardsMatch(g, { bossAt = () => null, buzz = () => {} } = 
     keeperUp: (d) => { if (d.id !== g.pvp.state.me && !up.get(d.id)?.mate) g.note(nameOf(d.id) + ' called a guard'); },
     keeperAim: (d) => {
       const q = up.get(d.id), s = g.pvp.state;
-      if (d.target === s.me) buzz(d.kind === 'pride' ? [60, 60, 60] : 30);
+      if (d.target === s.me) buzz([40, 40, 40]);
       if (!q) return;
       q.aim = d.target; q.aimUntil = performance.now() + d.ms + 250;
-      q.man.attack(targetAt(d.target, s, q.spot || at(q.a, 3)), d.ms, d.kind === 'pride');
+      q.man.attack(targetAt(d.target, s, q.spot || at(q.a, 3)), d.ms, Math.random() < 0.4);
     },
     keeperBlow: () => {},
     keeperFlinch: (d) => { const q = up.get(d.id); if (q) { q.aimUntil = 0; q.man.flinch(1); } if (d.by === g.pvp.state.me) g.note('You stopped his blow'); },

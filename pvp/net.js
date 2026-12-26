@@ -2,7 +2,7 @@
 // A network has host(code, on) and join(code, on), where `on` gets open(link), message(link, data), close(link).
 // A link has send(data) and close().
 
-import { relayHost, relayJoin } from './relay.js?v=47';
+import { relayHost, relayJoin } from './relay.js?v=48';
 
 export const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so codes never spell words
 export const makeCode = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => LETTERS[n % LETTERS.length]).join('');

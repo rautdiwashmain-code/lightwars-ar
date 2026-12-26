@@ -12,7 +12,7 @@ const VERT = `
   #endif
     vec4 w = modelMatrix * vec4(transformed, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * objectNormal; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const FRAG = `
-  uniform vec3 lamp, tint, aura; uniform float auraK, ember, clean, fine, flash, floorY, fade; varying vec4 vC; varying float vL; varying vec3 vN, vP, vR;
+  uniform vec3 lamp, tint, aura; uniform vec3 hot; uniform float auraK, ember, clean, fine, flash, floorY, fade; varying vec4 vC; varying float vL; varying vec3 vN, vP, vR;
   float h3(vec3 p) { return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.72))) * 43758.5); }
   float n3(vec3 p) { vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f); vec3 i = floor(p); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   void main() {
@@ -23,7 +23,7 @@ const FRAG = `
     vec3 sky = mix(vec3(0.3, 0.27, 0.24), vec3(0.72, 0.76, 0.82), n.y * 0.5 + 0.5), env = mix(vec3(0.12, 0.10, 0.09), vec3(1.0, 1.02, 1.06), smoothstep(-0.25, 0.7, r.y + (a - 0.5) * 0.35));
     vec3 col = c * (sky + vec3(1.0, 0.96, 0.9) * l) * mix(1.0, 0.42, g) + g * (c * env * 1.15 + (0.25 * pow(nh, 22.0) + 0.45 * pow(nh, 90.0)) * (0.2 + 1.3 * b * a)) + rim * sky * mix(0.045, 0.12, g);
     if (fine > 0.0) { float s = n3(vec3(vR.x * 40.0, vR.y * 420.0, vR.z * 40.0)); vec3 k = c * 0.95; vec3 e = mix(vec3(0.05, 0.05, 0.06), vec3(0.40, 0.42, 0.45), smoothstep(-0.55, -0.1, r.y)); e = mix(e, vec3(0.1, 0.1, 0.12), smoothstep(-0.06, 0.04, r.y)); e = mix(e, vec3(1.25, 1.28, 1.34), smoothstep(0.16, 0.62, r.y + 0.08 * sin(r.x * 5.0))); vec3 m = k * (0.16 + 0.35 * l) + (k * 1.5 + 0.05) * e * (0.85 + 0.2 * s) + (1.0 - 0.7 * worn) * mix(k, vec3(1.0), 0.4) * (0.55 * pow(nh, 40.0) + 0.8 * pow(nh, 260.0)) + rim * e * 0.35; col = mix(col, m, smoothstep(0.3, 0.8, g) * fine); }
-    col *= 1.0 - 0.45 * smoothstep(0.66, 0.9, a) * (1.0 - vL); col = mix(col * tint, vC.rgb * (1.3 + 0.5 * vL), vL); if (ember > 0.0) { vec3 w = vR + (vec3(n3(vR * 17.0), n3(vR * 17.0 + 7.0), n3(vR * 17.0 + 13.0)) - 0.5) * 0.05; float q = n3(w * 9.0) * 0.62 + n3(w * 27.0) * 0.38, m = smoothstep(0.52, 0.72, n3(vR * 4.3 + 5.0) * 0.75 + b * 0.25) * smoothstep(0.35, 0.6, vC.a), e = abs(q - 0.5), t = 0.35 + 0.65 * n3(vR * 38.0); col = mix(col, vec3(0.008), smoothstep(0.045, 0.012, e) * m * 0.85 * (1.0 - vL)); col += (vec3(1.5, 0.5, 0.1) * smoothstep(0.0105 * t, 0.0, e) + vec3(0.30, 0.035, 0.004) * smoothstep(0.045, 0.0, e)) * m * t * (1.0 - vL) * ember; col *= mix(1.0, 0.45 + 0.95 * n3(vR * 55.0), step(0.3, vL)); }
+    col *= 1.0 - 0.45 * smoothstep(0.66, 0.9, a) * (1.0 - vL); col = mix(col * tint, vC.rgb * (1.3 + 0.5 * vL), vL); if (ember > 0.0) { vec3 w = vR + (vec3(n3(vR * 17.0), n3(vR * 17.0 + 7.0), n3(vR * 17.0 + 13.0)) - 0.5) * 0.05; float q = n3(w * 9.0) * 0.62 + n3(w * 27.0) * 0.38, m = smoothstep(0.52, 0.72, n3(vR * 4.3 + 5.0) * 0.75 + b * 0.25) * smoothstep(0.35, 0.6, vC.a), e = abs(q - 0.5), t = 0.35 + 0.65 * n3(vR * 38.0); col = mix(col, vec3(0.008), smoothstep(0.045, 0.012, e) * m * 0.85 * (1.0 - vL)); col += (hot * 1.5 * smoothstep(0.0105 * t, 0.0, e) + hot * hot * 0.3 * smoothstep(0.045, 0.0, e)) * m * t * (1.0 - vL) * ember; col *= mix(1.0, 0.45 + 0.95 * n3(vR * 55.0), step(0.3, vL)); }
     col += aura * auraK * pow(1.0 - max(dot(normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), V), 0.0), 2.2); gl_FragColor = vec4(col + flash * vec3(0.8), 1.0);
     #include <colorspace_fragment>
   }`;
@@ -49,7 +49,7 @@ export function createGear(THREE, { lamp, room }) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('paint', new THREE.BufferAttribute(C, 4)); geo.setAttribute('lit', new THREE.BufferAttribute(L, 1)); geo.setIndex(new THREE.BufferAttribute(I, 1));
     return geo;
   }
-  const skin = () => new THREE.ShaderMaterial({ uniforms: { lamp, tint: { value: room() }, aura: { value: new THREE.Color(0) }, auraK: { value: 0 }, ember: { value: 0 }, clean: { value: 0 }, fine: { value: 0 }, flash: { value: 0 }, floorY: { value: -99 }, fade: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+  const skin = () => new THREE.ShaderMaterial({ uniforms: { lamp, tint: { value: room() }, aura: { value: new THREE.Color(0) }, auraK: { value: 0 }, ember: { value: 0 }, hot: { value: new THREE.Color(1, 0.33, 0.067) }, clean: { value: 0 }, fine: { value: 0 }, flash: { value: 0 }, floorY: { value: -99 }, fade: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
   const mesh = (pieces, mat = skin()) => { const m = new THREE.Mesh(Array.isArray(pieces) ? forge(pieces) : pieces, mat); m.frustumCulled = false; return m; };
 
   const STEEL = 0x9aa1a6, IRON = 0x4a4d50, GOLD = 0xd09a35, WOOD = 0x6a4426, DARK = 0x1d1e20, BONE = 0xd8ccb0, LEATHER = 0x4b2f1d;

@@ -111,7 +111,7 @@ export function createPeople(THREE, { vis, scene, floor }) {
       const B = this.bone, R = this.rest, T = this.t, z = this.gait === 'zombie' || this.gait === 'rush';
       const v = this.speed / this.size, run = smooth((v - 1.4) / 1.6), duty = mix(z ? 0.66 : 0.6, 0.36, run), stride = clamp(v * (z ? 0.95 : 0.62), 0, z ? 0.62 : 1.05), sway = Math.min(1, stride / 0.35);
       const act = this.act, k = act ? clamp(act.t / act.d, 0, 1) : 0, A = act ? act.f(k, this) : null; // { lean, twist, dip, L, R, step, tip }
-      const lean = this.lean + (A?.lean || 0) + (z ? 0.2 : 0.05) + run * 0.2 + this.hitA, twist = (A?.twist || 0) + (z ? Math.sin(this.p * TAU) * 0.16 : Math.sin(this.p * TAU) * 0.1 * sway) + this.hitZ, roll = (z ? Math.sin(this.p * TAU + 0.6) * 0.1 * (0.4 + sway) + Math.sin(T * 0.9) * 0.03 : Math.sin(this.p * TAU) * 0.03 * sway);
+      const lean = this.lean + (A?.lean || 0) + (z ? 0.2 : 0.05) + run * 0.2 + this.hitA, twist = (A?.twist || 0) + (z ? Math.sin(this.p * TAU) * 0.16 : Math.sin(this.p * TAU) * 0.1 * sway) + this.hitZ, roll = (z ? Math.sin(this.p * TAU + 0.6) * 0.1 * (0.4 + sway) + Math.sin(T * 0.9) * 0.03 : Math.sin(this.p * TAU) * 0.03 * sway) + (A?.side || 0);
       // hips
       const dip = (A?.dip || 0) + (z ? 0.045 : this.guard.R ? 0.05 : 0.012) + run * 0.05, bob = Math.abs(Math.sin(this.p * TAU)) * 0.028 * sway + run * 0.03 * Math.sin(this.p * TAU * 2), hip = B.hips.position;
       hip.set((z ? 0.035 : 0.02) * Math.sin(this.p * TAU) * sway, 0.895 - dip + bob - (this.sit || 0), (A?.z || 0)); B.hips.quaternion.setFromEuler(eu.set(-lean * 0.25, twist * 0.35, roll, 'YXZ'));
@@ -123,10 +123,10 @@ export function createPeople(THREE, { vis, scene, floor }) {
         const ph = frac(this.p + off), drag = z && s === 'L', on = ph < duty, x = on ? ph / duty : (ph - duty) / (1 - duty), w = on ? x - 0.5 : 0.5 - smooth(x), lift = on ? 0 : Math.sin(x * Math.PI) * mix(drag ? 0.02 : 0.085, 0.24, run) * sway;
         const side = sx * (z ? 0.1 : this.guard.R ? 0.15 : 0.1), sp = this.strafe, fz = w * stride * Math.cos(sp), fx = -w * stride * Math.sin(sp);
         const stance = this.guard.R ? (s === 'L' ? -0.17 : 0.15) * (1 - sway * 0.6) : 0; let ax = side + fx, ay = 0.102 + lift, az = fz + stance + 0.015;
-        const kick = A?.kick; if (A?.tuck) { ay = mix(ay, 0.5, A.tuck); az = mix(az, -0.2, A.tuck); } if (kick && s === 'R') { ax = mix(ax, kick[0], kick[3]); ay = mix(ay, kick[1], kick[3]); az = mix(az, kick[2], kick[3]); }
+        const kick = s === 'R' ? A?.kick : A?.kickL; if (A?.tuck) { ay = mix(ay, 0.5, A.tuck); az = mix(az, -0.2, A.tuck); } if (kick) { ax = mix(ax, kick[0], kick[3]); ay = mix(ay, kick[1], kick[3]); az = mix(az, kick[2], kick[3]); }
         b.copy(R['thigh' + s]).sub(R.spine).applyQuaternion(q1.copy(B.hips.quaternion).multiply(B.spine.quaternion)).add(a.copy(R.spine).sub(R.hips).applyQuaternion(hq)).add(hip); const from = this.tA.copy(b), par = this.qA.copy(q1);
-        this.reach('thigh' + s, 'shin' + s, 'foot' + s, from, this.tB.set(ax, ay, az), this.tC.set(sx * (z ? 0.05 : 0.16), 0, -1), par);
-        const tip = on ? Math.max(0, x - 0.72) * 1.6 * sway : (1 - x) * 0.45 * sway * (drag ? 1.5 : 1); B['foot' + s].quaternion.copy(this.qB.copy(q2).invert()).multiply(q3.setFromEuler(eu.set(-tip, -sx * (z ? 0.25 : 0.14), 0)));
+        this.reach('thigh' + s, 'shin' + s, 'foot' + s, from, this.tB.set(ax, ay, az), this.tC.set(sx * (z ? 0.05 : 0.16) + (kick?.[4] || 0), 0, -1), par);
+        const tip = on ? Math.max(0, x - 0.72) * 1.6 * sway : (1 - x) * 0.45 * sway * (drag ? 1.5 : 1); B['foot' + s].quaternion.copy(this.qB.copy(q2).invert()).multiply(q3.setFromEuler(eu.set(-tip, -sx * (z ? 0.25 : 0.14), 0))); if (kick?.[3] > 0) B['foot' + s].quaternion.slerp(q3.setFromEuler(eu.set(-0.55, 0, 0)), Math.min(1, kick[3])); /* in a kick the foot goes along with the shin */
       }
       // hands, in the space of the chest
       const swing = Math.sin(this.p * TAU);

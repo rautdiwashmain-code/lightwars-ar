@@ -10,10 +10,8 @@ export const KEEPERS = {
   most: 36,        // health one visit may take from one player, of 100
   bossTimes: 3,    // blows count this many times against the boss
   kinds: {
-    // Stands before its owner and takes half of what is aimed at them. Slow, heavy blows with a long warning.
-    pride: { hp: 260, soak: 0.5, damage: 18, firstMs: 2200, everyMs: 4300, warnMs: 1600, flinch: 45 },
-    // Never stands still, so it is hard to hit. Light shots, short warnings.
-    silence: { hp: 110, soak: 0, damage: 4, firstMs: 1200, everyMs: 1500, warnMs: 700, flinch: 22 },
+    // Bare hands. He takes a quarter of what is aimed at his owner, and strikes from a distance after a warning.
+    blitz: { hp: 190, soak: 0.25, damage: 9, firstMs: 2000, everyMs: 2600, warnMs: 1100, flinch: 34 },
   },
 };
 /** A shot at a guard names its owner like this. */

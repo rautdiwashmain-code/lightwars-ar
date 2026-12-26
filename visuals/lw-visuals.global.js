@@ -582,6 +582,19 @@ function createVisuals(THREE, opts = {}) {
   if (scene) scene.add(debris);
   const chunks = Array.from({ length: MAXD }, () => ({ on: false, p: new V3(), v: new V3(), q: new THREE.Quaternion(), ax: new V3(), col: new THREE.Color() }));
   let dNext = 0;
+  // Fired cases: one shape for all of them, sized and coloured per case
+  const MAXS = LOW ? 14 : 36, caseGeo = Kit.merge([{ geo: turn([[0, -0.5], [0.5, -0.5], [0.5, -0.47], [0.42, -0.45], [0.5, -0.42], [0.48, 0.22], [0.36, 0.32], [0.36, 0.5], [0.27, 0.5], [0.27, 0.1], [0, 0.1]], 10), m: new THREE.Matrix4(), color: 0xffffff, surf: [POLISHED, 0.26, 1] }]);
+  const casings = new THREE.InstancedMesh(caseGeo, hullMat(), MAXS), spent = Array.from({ length: MAXS }, () => ({ on: false, p: new V3(), v: new V3(), q: new THREE.Quaternion(), ax: new V3(), s: new V3(), col: new THREE.Color() })); let sLast = 0;
+  casings.frustumCulled = false; casings.count = 0; casings.name = 'lw-cases'; casings.setColorAt(0, new THREE.Color(1, 1, 1)); if (scene) scene.add(casings);
+  function stepCases(dt) {
+    let n = 0;
+    for (const d of spent) {
+      if (!d.on) continue; d.age += dt; if (d.age > d.life) { d.on = false; continue; }
+      d.v.addScaledVector(floorUp, -9.8 * dt); d.p.addScaledVector(d.v, dt); const under = 0.006 - above(d.p); if (under > 0) { d.p.addScaledVector(floorUp, under); const f = d.v.dot(floorUp); d.v.multiplyScalar(0.6).addScaledVector(floorUp, -f * 0.6 + Math.max(0, -f) * 0.35); d.w *= 0.6; }
+      casings.setMatrixAt(n, mat4.compose(d.p, d.q.premultiply(qt.setFromAxisAngle(d.ax, d.w * dt)), d.s)); casings.setColorAt(n++, d.col);
+    }
+    casings.count = n; casings.visible = n > 0; if (n) { casings.instanceMatrix.needsUpdate = true; casings.instanceColor.needsUpdate = true; casings.material.color.copy(room); }
+  }
   const mat4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = new V3();
 
 
@@ -695,7 +708,7 @@ function createVisuals(THREE, opts = {}) {
     turned = !!to;
     turnD.copy(to || turnD.identity()); turnQ.invert().premultiply(turnD); const d = turnQ.clone(); turnQ.copy(turnD); if (Math.abs(d.w) > 0.9999999) return;
     floorX.set(1, 0, 0).applyQuaternion(turnQ); floorUp.set(0, 1, 0).applyQuaternion(turnQ); floorZ.set(0, 0, 1).applyQuaternion(turnQ);
-    for (const L of [puffs, parts, chunks]) for (const s of L) if (s.on) { s.p.applyQuaternion(d); s.v.applyQuaternion(d); } for (const L of [scorches, waves, later]) for (const s of L) s.p.applyQuaternion(d); for (const t of trails) for (const p of t.pts) p.applyQuaternion(d);
+    for (const L of [puffs, parts, chunks, spent]) for (const s of L) if (s.on) { s.p.applyQuaternion(d); s.v.applyQuaternion(d); } for (const L of [scorches, waves, later]) for (const s of L) s.p.applyQuaternion(d); for (const t of trails) for (const p of t.pts) p.applyQuaternion(d);
   }
 
   const beams = Array.from({ length: 24 }, () => ({ on: false, a: new V3(), b: new V3() }));
@@ -968,7 +981,7 @@ function createVisuals(THREE, opts = {}) {
       if (d.hot > d.age && (d.acc += dt) > 0.03) { d.acc = 0; emit(d.p, ZERO, { life: 0.45, s0: d.s * 0.9, s1: d.s * 2.2, c: [0.22, 0.21, 0.21], cell: SMOKE, b: 0.6, cover: 1 }); emit(d.p, ZERO, { life: 0.12, s0: d.s * 1.6, s1: d.s, c: ORANGE, b: 0.9, cover: 0 }); } d.q.premultiply(qt.setFromAxisAngle(d.ax, d.w * dt));
       debris.setMatrixAt(n, mat4.compose(d.p, d.q, sc.setScalar(d.s * Math.min(1, (1 - k) * 3)))); debris.setColorAt(n, d.col); n++;
     }
-    debris.count = n; debris.visible = n > 0;
+    stepCases(dt); debris.count = n; debris.visible = n > 0;
     if (n) { debris.instanceMatrix.needsUpdate = true; debris.instanceColor.needsUpdate = true; }
   }
   function flushFx() {
@@ -1066,13 +1079,14 @@ function createVisuals(THREE, opts = {}) {
     }
     hit() { this.flash = 1; }
     setHealth(h) { this.health = clamp01(h); }
-    setCharge(c) { this.charge = clamp01(c); }
+    setCharge(c) { this.charge = clamp01(c); if (!this.reload && this.kind === 'blaster') this.gauge = this.charge; }
     setPhase(n) { if (n !== this.phase) { this.phase = n; this.flash = 1; } }
     setShield(b) { this.shield = !!b; }
     setSpin(v) { this.spin = clamp01(v); }
     setAim(b) { this.aiming = !!b; }
-    setSupport(b) { this.oneHand = !b; if (this.hold) for (const h of this.hold) if (h.userData.support) h.visible = !!b; } // false while the left hand is busy, such as with the shield
-    setReload(k) { this.reload = clamp01(k); } // 0 to 1 through a reload: the left hand drops away for the new magazine
+    setSupport(b) { this.oneHand = !b; if (this.hold) { if (this.act) this.act.dirty = true; else for (const h of this.hold) if (h.userData.support) h.visible = !!b; } } // false while the left hand is busy, such as with the shield
+    // 0 to 1 through a reload. left is how full the magazine still was, 0 to 1: an empty gun also has its bolt or slide worked, and a scatter gun gets only the shells it lacks.
+    setReload(k, left) { k = clamp01(k); if (k && !this.reload) { this.left = clamp01(left ?? 0); this.cued = 0; } this.reload = k; }
     // The look of the paint. Ids are in finishes; 'factory' is as it was made.
     setFinish(id) {
       const f = FINISHES.find((x) => x.id === id), u = this.hullMat.uniforms; if (!f || !u.fin) return; this.finish = id;
@@ -1086,7 +1100,7 @@ function createVisuals(THREE, opts = {}) {
         if (this.fitted[s]) { const g = this.fitted[s]; g.removeFromParent(); g.userData.mat.dispose(); delete this.fitted[s]; } if (!n) continue;
         const key = this.type + s + n; if (!partCache.has(key)) { const geo = K((k) => PART[s](k, n, M, this.type)); partCache.set(key, { geo, vol: bakeVolume({ a: { geo } }) }); }
         const { geo, vol } = partCache.get(key), mat = hullMat({ vol, tile: this.hullMat.uniforms.tile.value, wear: 0.3, finish: true }), u = mat.uniforms, U = this.hullMat.uniforms, g = new THREE.Group();
-        for (const n2 of ['tint', 'flash', 'fin', 'finA', 'finB', 'finC']) u[n2] = U[n2]; g.add(new THREE.Mesh(geo.hull, mat)); if (geo.glow) g.add(new THREE.Mesh(geo.glow, this.glowMat)); g.userData.mat = mat; g.name = 'part-' + s; this.part.frame.add(g); this.fitted[s] = g;
+        for (const n2 of ['tint', 'flash', 'fin', 'finA', 'finB', 'finC']) u[n2] = U[n2]; g.add(new THREE.Mesh(geo.hull, mat)); if (geo.glow) g.add(new THREE.Mesh(geo.glow, this.glowMat)); g.userData.mat = mat; g.name = 'part-' + s; ((s === 'mag' && !M.tube && (this.part.mag || this.part.drum)) || (s === 'optic' && this.part.cover) || this.part.frame).add(g); this.fitted[s] = g;
       }
       this.parts = now; if (this.part.optic) this.part.optic.visible = !now.optic; this.sight = now.optic ? M.rail[0] + LIFT[now.optic] : this.def.sight;
       const on = BARREL[now.barrel]; if (this.fitted.muzzle) this.fitted.muzzle.position.set(0, M.tip[0], M.tip[1] - on);
@@ -1106,7 +1120,7 @@ function createVisuals(THREE, opts = {}) {
       return out;
     }
     slash() { this.cut = 0; return this.duration || 0; }
-    fire() { this.kick = 1; if (this.def.onFire) this.def.onFire(this); }
+    fire() { this.kick = 1; if (this.act) shot(this); if (this.def.onFire) this.def.onFire(this); }
     breakWeak(w) {
       if (!w.alive) return; w.alive = false; this.flash = 1;
       w.object3d.getWorldPosition(t4); fx.explosion(t4.clone(), { size: w.radius * 2, color: this.color });
@@ -1598,6 +1612,9 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
     [...text].forEach((ch, i) => { const f = FONT[ch]; if (!f) return; for (let r = 0; r < 5; r++) { const row = +f[r]; for (let a = 0; a < 3; a++) { if (!(row & 4 >> a)) continue; let b = a; while (b < 2 && row & 4 >> b + 1) b++; const m = (a + b + 1) / 2 + i * 4; k.add(new THREE.PlaneGeometry(u * (b - a + 1), u).rotateY(s * Math.PI / 2), c, { p: [s * x, y + h - (r + 0.5) * u, z - s * m * u], surf: [PAINT, 0.9, 0] }); a = b; } } });
   };
   // Where parts go. rail: height and place of the sight; tip: height, end and thickness of the barrel; mag: foot of the magazine, its lean and size; under: where a front grip hangs.
+  // The two rounds that show at the lips of a full magazine. b and f are the back and front of it, forward counted up.
+  const rounds = (k, y, b, f, r) => { for (const [x, dy] of [[r * 0.45, r * 0.55], [-r * 0.45, -r * 0.35]]) { const L = f - b - 0.003, q = { p: [x, y + dy, -b - 0.0015] };
+    k.add(turn([[0, 0], [r, 0], [r, L * 0.03], [r * 0.86, L * 0.04], [r, L * 0.06], [r * 0.97, L * 0.58], [r * 0.62, L * 0.66], [r * 0.62, L * 0.74], [0, L * 0.74]], 12), C.brass, { ...q, surf: [POLISHED, 0.24, 1] }); k.add(turn([[0, L * 0.73], [r * 0.6, L * 0.73], [r * 0.54, L * 0.84], [r * 0.24, L * 0.97], [0, L]], 10), C.copper, { ...q, surf: [POLISHED, 0.28, 1] }); } };
   const MOUNTS = {
     pulse: { rail: [0.0725, 0.052], tip: [0.0435, -0.464, 0.0124], mag: [-0.186, -0.045, 0.14, 0.0225, 0.056], under: [0.0205, -0.287] },
     ar15: { rail: [0.0705, 0.05], tip: [0.043, -0.4945, 0.0113], mag: [-0.191, -0.052, 0.33, 0.0215, 0.056], under: [0.0195, -0.285] },
@@ -1606,7 +1623,7 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
     deagle: { rail: [0.0695, -0.06], tip: [0.046, -0.1735, 0.0108], mag: [-0.1445, 0.103, -0.14, 0.03, 0.056], under: null, pistol: true },
     machinegun: { rail: [0.0695, 0.05], tip: [0.036, -0.4985, 0.0145], mag: [-0.128, -0.045, 0, 0, 0], under: [-0.0045, -0.24], drum: true },
     scatter: { rail: [0.071, 0.045], tip: [0.028, -0.309, 0.0365], mag: [-0.026, -0.235, 0, 0, 0], under: null, tube: true },
-    rail: { rail: [0.054, 0.09], tip: [0.01, -0.455, 0.0375], mag: [-0.03, -0.03, 0, 0.04, 0.075], under: [-0.031, -0.25] },
+    rail: { rail: [0.054, 0.09], tip: [0.01, -0.455, 0.0375], mag: [-0.0845, -0.031, 0, 0.025, 0.066], under: [-0.031, -0.25] },
   };
   const LIFT = [0, 0.0215, 0.032, 0.0365]; // middle of each sight over the rail
   const clampOn = (k, y, z, l, w = 0.027) => { k.add(box(w, 0.0095, l, 0.0022), C.black, { p: [0, y + 0.0028, z] }); for (const d of [-0.32, 0.32]) screw(k, w / 2 + 0.0002, y + 0.0028, z + l * d, 0.0034); };
@@ -1724,17 +1741,14 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           k.add(plate(R(0.0212, 0.0235, 0.0105, 0.006), 0.292, 0.0032), G, { p: [0, 0.0435, 0.072] });
           k.add(box(0.0428, 0.0009, 0.286, 0.0003), C.bore, { p: [0, 0.0212, 0.072] });
           for (const x of [-1, 1]) { S([[-0.196, 0.03], [-0.128, 0.03], [-0.112, 0.041], [-0.112, 0.053], [-0.196, 0.053]], 0.004, 0.003, 0.0012, G, x * 0.0212); S([[0.0, 0.032], [0.062, 0.032], [0.062, 0.0535], [0.012, 0.0535]], 0.004, 0.003, 0.0012, G, x * 0.0212); }
-          S([[-0.094, 0.0315], [-0.014, 0.0315], [-0.014, 0.0545], [-0.094, 0.0545]], 0.0035, 0.0016, 0.0005, C.bore, 0.0209); S([[-0.09, 0.0335], [-0.018, 0.0335], [-0.018, 0.0525], [-0.09, 0.0525]], 0.0025, 0.0016, 0.0005, C.steel, 0.0212, [METAL, 0.34, 1]); // ejection port with the bolt inside
+          S([[-0.094, 0.0315], [-0.014, 0.0315], [-0.014, 0.0545], [-0.094, 0.0545]], 0.0035, 0.0016, 0.0005, C.bore, 0.0209); // ejection port, the bolt is its own part
           S([[-0.108, 0.031], [-0.096, 0.036], [-0.096, 0.052], [-0.108, 0.047]], 0.003, 0.008, 0.0024, G, 0.0225);
           { k.add(side(soft([[-0.082, 0.0455], [0.002, 0.0455], [0.002, 0.0505], [-0.082, 0.0505]], 0.0022), 0.0012, 0.0003), C.bore, { p: [-0.0212, 0, 0] }); }
-          k.add(turn([[0, 0], [0.0062, 0], [0.0068, 0.002], [0.0068, 0.012], [0.0055, 0.0145], [0, 0.0145]], 16).rotateY(Math.PI / 2), C.black, { p: [-0.0195, 0.048, 0.0125] }); // cocking knob on the left
           for (const [y, z] of [[0.008, 0.184], [0.007, -0.062], [-0.006, 0.09], [0.034, 0.186]]) screw(k, y > 0.03 ? 0.0222 : 0.0147, y, z, 0.0036, { c: C.black });
           k.add(turn([[0, 0], [0.006, 0], [0.006, 0.0026], [0, 0.003]], 16).rotateY(Math.PI / 2), C.black, { p: [-0.0142, -0.001, 0.146] }); k.add(box(0.0024, 0.0046, 0.021, 0.0009), C.black, { p: [-0.0168, 0.002, 0.14], r: [0.5, 0, 0] });
           k.add(turn([[0, 0], [0.0054, 0], [0.0054, 0.0024], [0, 0.0028]], 16).rotateY(-Math.PI / 2), C.black, { p: [0.0142, -0.004, 0.016] });
           railTop(k, 0.0675, -0.07, 0.205, 0.021, G);
-          // magazine, straight and ribbed
-          S([[-0.008, -0.04], [0.049, -0.047], [0.068, -0.17], [0.012, -0.18]], 0.005, 0.0225, 0.003, C.dark); for (let i = 0; i < 4; i++) S([[0.002 + i * 0.012, -0.066], [0.007 + i * 0.012, -0.0665], [0.022 + i * 0.012, -0.162], [0.017 + i * 0.012, -0.163]], 0.0015, 0.0242, 0.0008, C.dark);
-          S([[0.008, -0.176], [0.071, -0.165], [0.074, -0.176], [0.01, -0.188]], 0.003, 0.0275, 0.0024, C.rubber);
+          S([[-0.0085, -0.0475], [0.0495, -0.0545], [0.0495, -0.0555], [-0.0085, -0.0485]], 0.0004, 0.0235, 0.0002, C.bore); // the empty well
           // handguard: a rounded tube, long slots cut into every side, a collar at the back
           k.add(plate(R(0.0218, 0.0228, 0.0112), 0.236, 0.003), C.dark, { p: [0, 0.0435, -0.196], surf: [POLYMER, 0.56, 0] }); k.add(plate(R(0.0234, 0.0246, 0.0116), 0.016, 0.0018), G, { p: [0, 0.0435, -0.0775] });
           for (let i = 0; i < 4; i++) { const z = -0.118 - i * 0.05; for (const x of [-1, 1]) { k.add(side(soft([[-z - 0.018, 0.0385], [-z + 0.018, 0.0385], [-z + 0.018, 0.0485], [-z - 0.018, 0.0485]], 0.0046), 0.0014, 0.0003), C.bore, { p: [x * 0.0214, 0, 0] }); k.add(box(0.0076, 0.0012, 0.034, 0.0004), C.bore, { p: [x * 0.0182, 0.0247, z], r: [0, 0, x * 0.78] }); } k.add(box(0.0082, 0.0012, 0.034, 0.0004), C.bore, { p: [0, 0.0205, z] }); }
@@ -1747,6 +1761,18 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           k.add(turn([[0, -0.05], [0.0148, -0.05], [0.0155, -0.047], [0.0155, 0.06], [0, 0.06]], 22), C.black, { p: [0, 0.043, 0.262] });
           k.add(plate(R(0.0195, 0.0145, 0.0095, 0.006), 0.15, 0.005), C.dark, { p: [0, 0.052, 0.327] }); S([[-0.402, 0.046], [-0.258, 0.046], [-0.264, 0.024], [-0.318, 0.012], [-0.352, -0.05], [-0.378, -0.082], [-0.404, -0.082]], 0.008, 0.029, 0.007, C.dark); S([[-0.386, 0.02], [-0.336, 0.012], [-0.36, -0.035], [-0.386, -0.05]], 0.005, 0.0298, 0.0006, C.bore);
           for (const x of [-1, 1]) for (let i = 0; i < 3; i++) k.add(box(0.0012, 0.0026, 0.05, 0.0005), C.bore, { p: [x * 0.0194, 0.046 + i * 0.0062, 0.332] }); S([[-0.414, -0.088], [-0.4, -0.088], [-0.398, 0.066], [-0.41, 0.066]], 0.005, 0.034, 0.006, C.rubber);
+        }) },
+        mag: { geo: K((k) => {
+          const S = (pts, r, th, b, c) => k.add(side(soft(pts, r), th, b), c);
+          // magazine, straight and ribbed
+          S([[-0.008, -0.04], [0.049, -0.047], [0.068, -0.17], [0.012, -0.18]], 0.005, 0.0225, 0.003, C.dark); for (let i = 0; i < 4; i++) S([[0.002 + i * 0.012, -0.066], [0.007 + i * 0.012, -0.0665], [0.022 + i * 0.012, -0.162], [0.017 + i * 0.012, -0.163]], 0.0015, 0.0242, 0.0008, C.dark);
+          S([[0.008, -0.176], [0.071, -0.165], [0.074, -0.176], [0.01, -0.188]], 0.003, 0.0275, 0.0024, C.rubber);
+          S([[-0.0075, -0.045], [0.0485, -0.052], [0.0455, 0.004], [-0.0105, 0.009]], 0.003, 0.0205, 0.002, C.dark);
+        }) },
+        rounds: { in: 'mag', geo: K((k) => rounds(k, 0.0095, -0.0095, 0.047, 0.0046)) },
+        bolt: { geo: K((k) => k.add(side(soft([[-0.09, 0.0335], [-0.018, 0.0335], [-0.018, 0.0525], [-0.09, 0.0525]], 0.0025), 0.0016, 0.0005), C.steel, { p: [0.0212, 0, 0], surf: [METAL, 0.34, 1] })) },
+        knob: { geo: K((k) => {
+          k.add(turn([[0, 0], [0.0062, 0], [0.0068, 0.002], [0.0068, 0.012], [0.0055, 0.0145], [0, 0.0145]], 16).rotateY(Math.PI / 2), C.black, { p: [-0.0195, 0.048, 0.0125] }); // cocking knob on the left
         }) },
         fine: { in: 'frame', geo: K((k) => finePulse(k)) },
         optic: { in: 'frame', geo: K((k) => { hoodSight(k, 0.075, 0.052); fineSight(k); }) },
@@ -1764,7 +1790,7 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           k.add(side(soft([[x - 0.044, -0.119], [x - 0.004, -0.126], [x + 0.004, -0.096], [x + 0.013, -0.06], [x + 0.02, -0.03], [x - 0.018, -0.026], [x - 0.022, -0.058], [x - 0.034, -0.096]], 0.009), 0.0352, 0.0035), C.rubber);
           for (const s of [-1, 1]) { for (let r = 0; r < 13; r++) for (let c = 0; c < 6; c++) { const y = -0.044 - r * 0.0056, w = 0.029, f = x - 0.001 - (r * 0.0056) * 0.29 + (c + (r % 2) / 2 - 2.75) * w / 6; if (!LOW && Math.hypot((f - x + 0.018) / 0.0105, (y + 0.077) / 0.0105) > 1) k.add(new THREE.ConeGeometry(0.0031, 0.0015, 4, 1, true).rotateZ(-s * Math.PI / 2), C.rubber, { p: [s * 0.0179, y, -f] }); }
             k.add(turn([[0, 0], [0.0088, 0], [0.0088, 0.0006], [0.0076, 0.0014], [0, 0.0014]], 24).rotateY(-s * Math.PI / 2), C.bright, { p: [s * 0.0174, -0.077, -(x - 0.018)], ...ST }); stamp(k, 'LW', s, 0.0189, -0.0798, -(x - 0.018) + s * 0.0039, 0.0056, C.dark); }
-          screw(k, 0.0178, -0.1185, -(x - 0.02), 0.0032, { c: C.black }); k.add(side(soft([[x - 0.058, -0.1285], [x + 0.006, -0.139], [x + 0.0045, -0.149], [x - 0.06, -0.1385]], 0.0025), 0.033, 0.003), C.black);
+          screw(k, 0.0178, -0.1185, -(x - 0.02), 0.0032, { c: C.black }); k.add(side([[x - 0.047, -0.1295], [x - 0.0045, -0.1365], [x - 0.0045, -0.1385], [x - 0.047, -0.1315]], 0.0215, 0.0002), C.bore);
           // steel frame: slim under the slide, high tang behind the hand, nose cut back under the barrel
           k.add(side(soft([[-0.146, 0.0143], [-0.1555, 0.0125], [-0.158, 0.0075], [-0.152, 0.0025], [-0.138, -0.002], [-0.127, -0.0105], [-0.12, -0.0185], [0.118, -0.0185], [0.127, -0.0125], [0.127, 0.0143]], 0.0036), 0.0295, 0.003), C.bright, ST);
           k.add(side(soft([[-0.03, -0.0055], [0.1, -0.0055], [0.108, 0.0015], [-0.03, 0.0015]], 0.003), 0.0318, 0.0008), C.bright, ST); // step along the frame
@@ -1783,6 +1809,11 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           stamp(k, 'LW .50', -1, 0.0182, 0.0375, -0.066, 0.0062, C.dark); stamp(k, '.50 CAL', 1, 0.0182, 0.0375, -0.022, 0.0062, C.dark);
           k.add(side(soft([[0.146, 0.069], [0.167, 0.069], [0.164, 0.0838], [0.1575, 0.0845]], 0.0008), 0.0036, 0.0006), C.black); k.light(ball(0.0012, 8, 6), 0xd8dccf, { p: [0, 0.0818, -0.157] });
         }) },
+        mag: { geo: K((k) => {
+          const x = -0.075; k.add(side(soft([[x - 0.058, -0.1285], [x + 0.006, -0.139], [x + 0.0045, -0.149], [x - 0.06, -0.1385]], 0.0025), 0.033, 0.003), C.black);
+          k.add(side(soft([[-0.1215, -0.134], [-0.0835, -0.141], [-0.0485, -0.02], [-0.0845, -0.012]], 0.003), 0.0195, 0.002), C.steel); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) k.add(ball(0.0021, 8, 6), C.bore, { p: [s * 0.0092, -0.04 - i * 0.0135, 0.072 + i * 0.0039], s: [0.5, 1, 1] });
+        }) },
+        rounds: { in: 'mag', geo: K((k) => rounds(k, -0.0115, -0.0825, -0.0495, 0.0062)) },
         slide: { geo: K((k) => {
           const ST = { surf: [POLISHED, 0.29, 1] };
           // block behind the barrel, with a stepped and rounded back
@@ -1803,7 +1834,7 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
         }) },
       }),
       anchors: [{ in: 'frame', p: [0, 0.046, -0.178], size: 0.03, charge: 0, b: 0 }], muzzles: [{ in: 'frame', p: [0, 0.046, -0.178] }],
-      tick(m) { m.part.slide.position.z = m.kick * 0.045; },
+      tick() {},
     },
     // Black carbine: flat-top receiver, slotted handguard, curved magazine, open red-dot sight.
     ar15: {
@@ -1815,7 +1846,8 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           k.add(side(soft([[-0.017, -0.046], [0.0535, -0.053], [0.0535, -0.046], [-0.017, -0.039]], 0.002), 0.0305, 0.0016), C.night); // flared mouth of the magazine well
           k.add(side(soft([[-0.21, 0.019], [0.055, 0.019], [0.055, 0.062], [-0.2, 0.064], [-0.212, 0.055]], 0.005), 0.0285, 0.0032), C.night);
           k.add(side([[-0.208, 0.0185], [0.053, 0.0185], [0.053, 0.0196], [-0.208, 0.0196]], 0.0288, 0.0002), C.bore);
-          k.add(side(soft([[-0.088, 0.03], [-0.012, 0.03], [-0.012, 0.05], [-0.088, 0.05]], 0.003), 0.0012, 0.0004), C.black, { p: [0.0144, 0, 0] }); k.add(turn([[0, -0.036], [0.0021, -0.036], [0.0021, 0.036], [0, 0.036]], 8), C.steel, { p: [0.0152, 0.0295, 0.05] }); // port cover and its hinge
+          k.add(side(soft([[-0.088, 0.0305], [-0.012, 0.0305], [-0.012, 0.05], [-0.088, 0.05]], 0.003), 0.0012, 0.0004), C.bore, { p: [0.0144, 0, 0] }); k.add(slab(0.0016, 0.0175, 0.072, 0.0006, 0.0004), C.black, { p: [0.0205, 0.0225, 0.05], r: [0, 0, 0.62] }); // port, its cover hanging open
+          k.add(turn([[0, -0.036], [0.0021, -0.036], [0.0021, 0.036], [0, 0.036]], 8), C.steel, { p: [0.0152, 0.0295, 0.05] }); // hinge of the cover
           k.add(side(soft([[-0.106, 0.03], [-0.09, 0.034], [-0.09, 0.052], [-0.106, 0.048]], 0.002), 0.008, 0.002), C.night, { p: [0.0148, 0, 0] });
           k.add(turn([[0, 0], [0.0062, 0], [0.0062, 0.019], [0.0078, 0.021], [0.0078, 0.027], [0, 0.027]], 14).rotateY(-Math.PI / 2 - 0.55), C.black, { p: [0.011, 0.041, 0.128] }); // forward assist
           k.add(turn([[0, 0], [0.0052, 0], [0.0052, 0.0022], [0, 0.0026]], 14).rotateY(-Math.PI / 2), C.black, { p: [0.0132, -0.004, 0.014] }); k.add(side(soft([[-0.02, -0.012], [-0.006, -0.012], [-0.004, 0.006], [-0.016, 0.01]], 0.002), 0.0036, 0.0008), C.black, { p: [-0.0145, 0, 0] });
@@ -1823,11 +1855,7 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           for (const [y, z] of [[0.007, 0.178], [0.007, -0.044], [-0.007, 0.082]]) screw(k, 0.0134, y, z, 0.0034, { c: C.black });
           k.add(box(0.034, 0.0055, 0.014, 0.0012), C.black, { p: [0, 0.0595, 0.215] }); k.add(box(0.012, 0.0052, 0.03, 0.001), C.black, { p: [0, 0.0595, 0.202] }); // charging handle
           railTop(k, 0.0655, -0.05, 0.2, 0.0205, C.night);
-          // magazine
-          const mag = [[-0.01, -0.04], [0.046, -0.046], [0.05, -0.09], [0.061, -0.135], [0.078, -0.178], [0.022, -0.196], [0.004, -0.148], [-0.006, -0.095]];
-          k.add(side(soft(mag, 0.004), 0.0215, 0.0026), C.dark); for (let i = 0; i < 3; i++) k.add(side(soft([[0.006 + i * 0.013, -0.062], [0.012 + i * 0.013, -0.063], [0.016 + i * 0.013, -0.1], [0.026 + i * 0.013, -0.14], [0.037 + i * 0.0125, -0.17], [0.031 + i * 0.0125, -0.172], [0.019 + i * 0.013, -0.142], [0.0095 + i * 0.013, -0.1]], 0.0015), 0.0236, 0.0008), C.dark);
-          k.add(side(soft([[0.019, -0.19], [0.08, -0.171], [0.083, -0.18], [0.021, -0.201]], 0.002), 0.0255, 0.0016), C.rubber);
-          k.add(box(0.0222, 0.0028, 0.012, 0.0004), C.bore, { p: [0, -0.155, -0.046], r: [-0.3, 0, 0] });
+          k.add(side([[-0.0125, -0.0478], [0.0485, -0.0538], [0.0485, -0.0548], [-0.0125, -0.0488]], 0.0225, 0.0002), C.bore); // the empty well
           // handguard: eight sides, slots along each
           const oct = (w, h, c) => [[-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c]];
           k.add(plate(oct(0.0205, 0.0225, 0.0085), 0.262, 0.0014), C.night, { p: [0, 0.043, -0.188] }); k.add(plate(oct(0.0218, 0.0238, 0.0088), 0.014, 0.0012), C.black, { p: [0, 0.043, -0.064] });
@@ -1842,6 +1870,16 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           k.add(side(soft([[-0.4, 0.058], [-0.27, 0.06], [-0.262, 0.05], [-0.262, 0.02], [-0.3, 0.016], [-0.345, -0.026], [-0.372, -0.072], [-0.408, -0.074]], 0.007), 0.03, 0.006), C.dark); const hole = side(soft([[-0.385, 0.014], [-0.325, 0.014], [-0.35, -0.012], [-0.376, -0.045], [-0.388, -0.045]], 0.004), 0.0308, 0.0006); k.add(hole, C.bore);
           k.add(side(soft([[-0.413, -0.078], [-0.402, -0.078], [-0.396, 0.06], [-0.407, 0.061]], 0.003), 0.034, 0.005), C.rubber);
         }) },
+        mag: { geo: K((k) => {
+          // magazine
+          const mag = [[-0.01, -0.04], [0.046, -0.046], [0.05, -0.09], [0.061, -0.135], [0.078, -0.178], [0.022, -0.196], [0.004, -0.148], [-0.006, -0.095]];
+          k.add(side(soft(mag, 0.004), 0.0215, 0.0026), C.dark); for (let i = 0; i < 3; i++) k.add(side(soft([[0.006 + i * 0.013, -0.062], [0.012 + i * 0.013, -0.063], [0.016 + i * 0.013, -0.1], [0.026 + i * 0.013, -0.14], [0.037 + i * 0.0125, -0.17], [0.031 + i * 0.0125, -0.172], [0.019 + i * 0.013, -0.142], [0.0095 + i * 0.013, -0.1]], 0.0015), 0.0236, 0.0008), C.dark);
+          k.add(side(soft([[0.019, -0.19], [0.08, -0.171], [0.083, -0.18], [0.021, -0.201]], 0.002), 0.0255, 0.0016), C.rubber);
+          k.add(box(0.0222, 0.0028, 0.012, 0.0004), C.bore, { p: [0, -0.155, -0.046], r: [-0.3, 0, 0] });
+          k.add(side(soft([[-0.0085, -0.044], [0.0445, -0.049], [0.0425, 0.004], [-0.0095, 0.008]], 0.003), 0.0198, 0.002), C.dark);
+        }) },
+        rounds: { in: 'mag', geo: K((k) => rounds(k, 0.0085, -0.0085, 0.043, 0.0042)) },
+        bolt: { geo: K((k) => k.add(side(soft([[-0.086, 0.0325], [-0.014, 0.0325], [-0.014, 0.0485], [-0.086, 0.0485]], 0.002), 0.0014, 0.0004), C.steel, { p: [0.0147, 0, 0], surf: [METAL, 0.34, 1] })) },
         optic: { in: 'frame', geo: K((k) => { redDot(k, 0.0725, 0.05); }) },
         fine: { in: 'frame', geo: K((k) => { fineSide(k, 'LW-15', '5.56  NO 2041', 0.0146, 0.034, 0.17); stamp(k, 'SAFE', -1, 0.0136, 0.009, 0.158, 0.003); stamp(k, 'FIRE', -1, 0.0136, -0.0095, 0.17, 0.003, C.red); k.add(slab(0.028, 0.0085, 0.026, 0.003, 0.0014), C.black, { p: [0, 0.074, 0.172] }); k.add(slab(0.018, 0.0055, 0.022, 0.002, 0.001), C.night, { p: [0, 0.0795, 0.17] }); }) },
       }),
@@ -1856,7 +1894,7 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           k.add(side(soft([[-0.205, 0.036], [-0.205, -0.01], [-0.19, -0.0145], [0.04, -0.0145], [0.046, -0.006], [0.046, 0.036]], 0.003), 0.0325, 0.0016), C.black); // stamped receiver
           k.add(side(soft([[-0.0, -0.004], [0.032, -0.004], [0.032, 0.012], [0.0, 0.012]], 0.004), 0.0312, 0.0004), C.bore); for (const [y, z] of [[0.027, 0.19], [-0.004, 0.19], [0.026, 0.08], [0.028, -0.026], [-0.006, -0.036], [0.0, 0.066], [0.0, 0.1]]) screw(k, 0.0162, y, z, 0.0031);
           k.add(plate(soft([[-0.0155, 0.034], [0.0155, 0.034], [0.0155, 0.052], [0.0095, 0.063], [-0.0095, 0.063], [-0.0155, 0.052]], 0.004), 0.212, 0.002), C.black, { p: [0, 0, 0.095] }); for (let i = 0; i < 6; i++) k.add(plate(soft([[-0.0162, 0.036], [0.0162, 0.036], [0.0162, 0.0523], [0.01, 0.0641], [-0.01, 0.0641], [-0.0162, 0.0523]], 0.004), 0.006, 0.002), C.black, { p: [0, 0, 0.055 + i * 0.024] });
-          k.add(box(0.0014, 0.015, 0.075, 0.0004), C.bore, { p: [0.0158, 0.042, 0.03] }); k.add(turn([[0, 0], [0.0048, 0], [0.0042, 0.006], [0.0042, 0.018], [0.0056, 0.022], [0.0046, 0.027], [0, 0.028]], 14).rotateY(-Math.PI / 2), C.steel, { p: [0.0145, 0.0405, 0.002] }); // bolt handle
+          k.add(box(0.0014, 0.015, 0.075, 0.0004), C.bore, { p: [0.0158, 0.042, 0.03] }); // slot of the bolt handle
           k.add(side(soft([[-0.174, 0.018], [-0.158, 0.026], [-0.06, 0.0135], [-0.052, 0.006], [-0.058, 0.002], [-0.15, 0.012], [-0.17, 0.01]], 0.003), 0.002, 0.0006), C.steel, { p: [0.0175, 0, 0] }); // long safety lever
           k.add(side(soft([[0.02, 0.034], [0.082, 0.034], [0.086, 0.05], [0.076, 0.066], [0.03, 0.07], [0.02, 0.06]], 0.004), 0.027, 0.003), C.black); // rear sight block
           // wood
@@ -1868,13 +1906,22 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           k.add(side(soft([[0.362, 0.022], [0.396, 0.022], [0.394, 0.046], [0.386, 0.064], [0.374, 0.064], [0.366, 0.046]], 0.003), 0.0185, 0.003), C.black); k.add(turn([[0, 0], [0.0019, 0], [0.0015, 0.024], [0, 0.024]], 8).rotateX(Math.PI / 2), C.steel, { p: [0, 0.064, -0.38] }); for (const x of [-0.0078, 0.0078]) k.add(side(soft([[0.373, 0.06], [0.387, 0.06], [0.386, 0.097], [0.376, 0.097]], 0.002), 0.0022, 0.0008), C.black, { p: [x, 0, 0] });
           k.light(ball(0.0013, 8, 6), 0xd8dccf, { p: [0, 0.0885, -0.3785] });
           k.add(turn([[0, -0.018], [0.0102, -0.018], [0.0112, -0.016], [0.0112, 0.014], [0.0104, 0.018], [0.0066, 0.018], [0.0066, 0.002], [0, 0.002]], 18), C.black, { p: [0, 0.034, -0.44] }); k.add(hoop(0.0074, 0.0006, 22, 5), C.black, { p: [0, 0.034, -0.458] });
-          // magazine: an even curve, pressed ribs
-          const arcAt = (t, w) => { const a = t * 0.92, R = 0.205, cx = 0.228, cy = -0.012; return [cx - Math.cos(a) * (R + w), cy - Math.sin(a) * (R + w)]; }, band = (w0, w1, t0, t1, n = 12) => { const L = []; for (let i = 0; i <= n; i++) L.push(arcAt(t0 + (t1 - t0) * i / n, w1)); for (let i = n; i >= 0; i--) L.push(arcAt(t0 + (t1 - t0) * i / n, w0)); return L; };
-          k.add(side(band(-0.03, 0.03, 0, 1), 0.0225, 0.0024), C.black); for (const w of [-0.017, 0, 0.017]) k.add(side(band(w - 0.0032, w + 0.0032, 0.2, 0.93), 0.0256, 0.0016), C.black); for (let i = 0; i < 6; i++) k.add(side(band(0.026, 0.0325, 0.2 + i * 0.12, 0.235 + i * 0.12, 2), 0.0236, 0.001), C.black); k.add(side(band(-0.032, 0.032, 0.98, 1.02, 2), 0.0262, 0.0016), C.black);
+          k.add(box(0.0235, 0.001, 0.061, 0.0002), C.bore, { p: [0, -0.0148, -0.0235] }); // the empty well
           k.add(side(soft([[-0.014, -0.014], [-0.006, -0.014], [-0.008, -0.036], [-0.014, -0.034]], 0.002), 0.012, 0.001), C.steel); // magazine catch
           // stock
           k.add(side(soft([[-0.2, 0.033], [-0.2, -0.008], [-0.25, -0.022], [-0.425, -0.092], [-0.438, 0.012], [-0.3, 0.03]], 0.008), 0.032, 0.009), C.wood, { grain: false }); k.add(side(soft([[-0.424, -0.095], [-0.431, -0.095], [-0.445, 0.013], [-0.437, 0.0145]], 0.002), 0.0325, 0.0016), C.steel);
           slot(k, 0.0163, 0.0225, 0.14, 0.03, 0.0024);
+        }) },
+        mag: { geo: K((k) => {
+          // magazine: an even curve, pressed ribs
+          const arcAt = (t, w) => { const a = t * 0.92, R = 0.205, cx = 0.228, cy = -0.012; return [cx - Math.cos(a) * (R + w), cy - Math.sin(a) * (R + w)]; }, band = (w0, w1, t0, t1, n = 12) => { const L = []; for (let i = 0; i <= n; i++) L.push(arcAt(t0 + (t1 - t0) * i / n, w1)); for (let i = n; i >= 0; i--) L.push(arcAt(t0 + (t1 - t0) * i / n, w0)); return L; };
+          k.add(side(band(-0.03, 0.03, 0, 1), 0.0225, 0.0024), C.black); for (const w of [-0.017, 0, 0.017]) k.add(side(band(w - 0.0032, w + 0.0032, 0.2, 0.93), 0.0256, 0.0016), C.black); for (let i = 0; i < 6; i++) k.add(side(band(0.026, 0.0325, 0.2 + i * 0.12, 0.235 + i * 0.12, 2), 0.0236, 0.001), C.black); k.add(side(band(-0.032, 0.032, 0.98, 1.02, 2), 0.0262, 0.0016), C.black);
+          k.add(side(soft([[-0.004, -0.02], [0.05, -0.02], [0.049, 0.004], [-0.004, 0.008]], 0.003), 0.0208, 0.002), C.black);
+        }) },
+        rounds: { in: 'mag', geo: K((k) => rounds(k, 0.0085, -0.003, 0.049, 0.0052)) },
+        bolt: { geo: K((k) => {
+          k.add(side(soft([[-0.034, 0.0365], [0.004, 0.0365], [0.004, 0.0475], [-0.034, 0.0475]], 0.002), 0.0014, 0.0004), C.steel, { p: [0.0162, 0, 0], surf: [METAL, 0.34, 1] });
+          k.add(turn([[0, 0], [0.0048, 0], [0.0042, 0.006], [0.0042, 0.018], [0.0056, 0.022], [0.0046, 0.027], [0, 0.028]], 14).rotateY(-Math.PI / 2), C.steel, { p: [0.0145, 0.0405, 0.002] });
         }) },
         optic: { in: 'frame', geo: K((k) => {
           k.add(side(soft([[0.012, 0.063], [0.07, 0.066], [0.068, 0.0735], [0.012, 0.078]], 0.0014), 0.0105, 0.0008), C.black); // rear sight ramp
@@ -1895,20 +1942,27 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           const up = [[-0.0148, 0.02], [0.0148, 0.02], [0.0188, 0.026], [0.0188, 0.058], [0.0125, 0.069], [-0.0125, 0.069], [-0.0188, 0.058], [-0.0188, 0.026]];
           k.add(plate(up, 0.478, 0.0016), C.sand, { p: [0, 0, -0.033], surf: [PAINT, 0.55, 0] }); k.add(box(0.0384, 0.0016, 0.474, 0.0004), C.bore, { p: [0, 0.0275, -0.033] });
           k.add(box(0.0382, 0.0072, 0.115, 0.0008), C.bore, { p: [0, 0.047, -0.0] }); k.add(box(0.036, 0.0115, 0.062, 0.001), C.black, { p: [0.0012, 0.0455, 0.045] }); // slot for the handle, bolt
-          k.add(turn([[0, 0], [0.0042, 0], [0.0042, 0.012], [0.0068, 0.015], [0.0068, 0.026], [0.005, 0.029], [0, 0.029]], 14).rotateY(Math.PI / 2), C.black, { p: [-0.017, 0.047, -0.03] });
           for (const z of [0.18, 0.09, -0.075, -0.255]) screw(k, 0.0189, 0.038, z, 0.0036, { c: C.black }); for (let i = 0; i < 4; i++) k.add(box(0.0384, 0.0085, 0.02, 0.002), C.bore, { p: [0, 0.0535, -0.1 - i * 0.034] });
           railTop(k, 0.0705, -0.27, 0.2, 0.0205); for (const x of [-1, 1]) for (let i = 0; i < 8; i++) k.add(box(0.0052, 0.017, 0.0055, 0.0008), C.black, { p: [x * 0.0202, 0.0385, -0.152 - i * 0.0105] }); for (const x of [-1, 1]) k.add(box(0.0036, 0.013, 0.088, 0.0006), C.black, { p: [x * 0.0192, 0.0385, -0.189] });
           k.add(box(0.017, 0.006, 0.12, 0.0012), C.black, { p: [0, 0.0185, -0.2] });
           // barrel, gas block, muzzle
           k.add(turn([[0, -0.08], [0.0098, -0.08], [0.0098, -0.01], [0.0084, -0.004], [0.0084, 0.08], [0, 0.08]], 18), C.black, { p: [0, 0.041, -0.345] }); k.add(side(soft([[0.27, 0.03], [0.302, 0.03], [0.302, 0.05], [0.296, 0.07], [0.274, 0.07]], 0.003), 0.022, 0.003), C.black); k.add(turn([[0, -0.012], [0.0055, -0.012], [0.0055, 0.014], [0.0045, 0.016], [0, 0.016]], 14), C.steel, { p: [0, 0.0615, -0.312] });
           k.add(turn([[0, -0.034], [0.0104, -0.034], [0.0118, -0.031], [0.0118, 0.028], [0.0108, 0.034], [0.0068, 0.034], [0.0068, 0.012], [0, 0.012]], 20), C.black, { p: [0, 0.041, -0.442] }); for (const z of [-0.428, -0.444, -0.46]) k.add(box(0.0242, 0.0058, 0.0085, 0.001), C.bore, { p: [0, 0.041, z] }); k.add(hoop(0.0076, 0.0006, 22, 5), C.black, { p: [0, 0.041, -0.4762] });
-          // magazine
-          k.add(side(soft([[-0.012, -0.044], [0.052, -0.05], [0.058, -0.1], [0.068, -0.146], [0.006, -0.16], [-0.004, -0.11]], 0.004), 0.0248, 0.0028), C.black); for (let i = 0; i < 3; i++) k.add(side(soft([[0.004 + i * 0.015, -0.066], [0.011 + i * 0.015, -0.0665], [0.016 + i * 0.015, -0.104], [0.024 + i * 0.015, -0.138], [0.016 + i * 0.015, -0.14], [0.009 + i * 0.015, -0.105]], 0.0016), 0.0274, 0.0014), C.black); k.add(side(soft([[0.003, -0.156], [0.07, -0.141], [0.072, -0.15], [0.004, -0.166]], 0.002), 0.029, 0.002), C.dark);
+          k.add(side([[-0.0145, -0.0498], [0.0535, -0.0555], [0.0535, -0.0565], [-0.0145, -0.0508]], 0.0262, 0.0002), C.bore); // the empty well
           // folding stock
           k.add(box(0.03, 0.05, 0.02, 0.003), C.black, { p: [0, 0.04, 0.21] });
           k.add(side(soft([[-0.216, 0.066], [-0.216, 0.012], [-0.27, 0.004], [-0.312, -0.03], [-0.336, -0.078], [-0.402, -0.082], [-0.41, -0.05], [-0.402, 0.05], [-0.39, 0.062]], 0.012), 0.034, 0.006), C.sand); k.add(side(soft([[-0.236, 0.06], [-0.24, 0.078], [-0.35, 0.08], [-0.366, 0.062]], 0.007), 0.031, 0.007), C.sand); for (let i = 0; i < 4; i++) k.add(box(0.0352, 0.0028, 0.06, 0.0008), C.bore, { p: [0, 0.044 - i * 0.0075, 0.32] }); screw(k, 0.0173, 0.018, 0.252, 0.0048, { c: C.black });
           k.add(side(soft([[-0.4, -0.088], [-0.411, -0.088], [-0.42, -0.05], [-0.413, 0.054], [-0.402, 0.054], [-0.409, -0.05]], 0.004), 0.0375, 0.005), C.rubber);
           slot(k, 0.0192, 0.0345, 0.135, 0.05, 0.0026);
+        }) },
+        mag: { geo: K((k) => {
+          // magazine
+          k.add(side(soft([[-0.012, -0.044], [0.052, -0.05], [0.058, -0.1], [0.068, -0.146], [0.006, -0.16], [-0.004, -0.11]], 0.004), 0.0248, 0.0028), C.black); for (let i = 0; i < 3; i++) k.add(side(soft([[0.004 + i * 0.015, -0.066], [0.011 + i * 0.015, -0.0665], [0.016 + i * 0.015, -0.104], [0.024 + i * 0.015, -0.138], [0.016 + i * 0.015, -0.14], [0.009 + i * 0.015, -0.105]], 0.0016), 0.0274, 0.0014), C.black); k.add(side(soft([[0.003, -0.156], [0.07, -0.141], [0.072, -0.15], [0.004, -0.166]], 0.002), 0.029, 0.002), C.dark);
+          k.add(side(soft([[-0.0105, -0.048], [0.0505, -0.054], [0.0485, 0.004], [-0.012, 0.008]], 0.003), 0.0228, 0.002), C.black);
+        }) },
+        rounds: { in: 'mag', geo: K((k) => rounds(k, 0.0085, -0.011, 0.049, 0.0055)) },
+        bolt: { geo: K((k) => {
+          k.add(turn([[0, 0], [0.0042, 0], [0.0042, 0.012], [0.0068, 0.015], [0.0068, 0.026], [0.005, 0.029], [0, 0.029]], 14).rotateY(Math.PI / 2), C.black, { p: [-0.017, 0.047, -0.03] });
         }) },
         optic: { in: 'frame', geo: K((k) => { windowSight(k, 0.0775, 0.035); }) },
         fine: { in: 'frame', geo: K((k) => { fineSide(k, 'LW-H', '7.62  NO 0932', 0.0197, 0.046, 0.18, 0.0085, C.dark); k.add(slab(0.029, 0.0085, 0.028, 0.003, 0.0014), C.black, { p: [0, 0.079, 0.16] }); k.add(slab(0.019, 0.0055, 0.024, 0.002, 0.001), C.dark, { p: [0, 0.0845, 0.158] }); }) },
@@ -1929,6 +1983,9 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           k.add(slab(0.0545, 0.02, 0.05, 0.004, 0.001), C.bore, { p: [0, 0.041, 0.0] }); k.add(turn([[0, -0.018], [0.0085, -0.018], [0.0085, 0.018], [0, 0.018]], 14), C.brass, { p: [0.0195, 0.041, 0.0] }); // shell in the port
           k.add(barrel(0.011, 0.19, 0.5, 14), C.black, { p: [0, -0.026, -0.15] });
         }) },
+        shell: { geo: K((k) => { // the one in the hand
+          k.add(turn([[0, -0.03], [0.0106, -0.03], [0.0106, -0.0275], [0.0098, -0.027], [0.0098, -0.012], [0, -0.012]], 18), C.brass, { surf: [POLISHED, 0.24, 1] }); k.add(turn([[0, -0.012], [0.0096, -0.012], [0.0096, 0.028], [0.0086, 0.031], [0, 0.0305]], 18), C.red, { surf: [POLYMER, 0.42, 0] });
+        }) },
         barrels: { p: [0, 0.028, -0.17], geo: K((k) => {
           for (let i = 0; i < 3; i++) {
             const a = i * TAU / 3 + TAU / 4, p = [Math.cos(a) * 0.0175, Math.sin(a) * 0.0175, 0];
@@ -1941,7 +1998,7 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
       }),
       anchors: [{ in: 'barrels', p: [0, 0, -0.14], size: 0.05, charge: 0, b: 0 }], muzzles: [0, 1, 2].map((i) => ({ in: 'barrels', p: [Math.cos(i * TAU / 3 + TAU / 4) * 0.0175, Math.sin(i * TAU / 3 + TAU / 4) * 0.0175, -0.14] })),
       init(m) { m.turn = 0; m.turnTo = 0; }, onFire(m) { m.turnTo += TAU / 3; },
-      tick(m, dt) { m.turn = damp(m.turn, m.turnTo, 9, dt); m.part.barrels.rotation.z = m.turn; m.part.pump.position.z = -0.15 + Math.sin(clamp01(m.kick * 1.1) * Math.PI) * 0.055; },
+      tick(m, dt) { m.turn = damp(m.turn, m.turnTo, 9, dt); m.part.barrels.rotation.z = m.turn; },
     },
     // Two bare rails, copper windings, a glass scope.
     rail: {
@@ -1963,6 +2020,11 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
             railTop(k, 0.049, 0.0, 0.2, 0.02);
 
           }) },
+        mag: { geo: K((k) => { // power cell
+          k.add(side(soft([[-0.006, -0.03], [0.064, -0.03], [0.066, -0.078], [0.0, -0.084]], 0.004), 0.027, 0.003), C.night); k.add(side(soft([[-0.002, -0.012], [0.06, -0.012], [0.06, -0.034], [-0.002, -0.034]], 0.002), 0.022, 0.0016), C.black);
+          for (const f of [0.012, 0.046]) k.add(side(soft([[f - 0.005, -0.02], [f + 0.005, -0.02], [f + 0.005, -0.0135], [f - 0.005, -0.0135]], 0.001), 0.024, 0.0006), C.copper, { surf: [METAL, 0.24, 1] }); k.add(side(soft([[-0.004, -0.076], [0.07, -0.07], [0.07, -0.08], [-0.003, -0.087]], 0.002), 0.031, 0.002), C.rubber);
+          for (let i = 0; i < 3; i++) k.add(side(soft([[0.012 + i * 0.015, -0.04], [0.018 + i * 0.015, -0.04], [0.019 + i * 0.015, -0.066], [0.013 + i * 0.015, -0.066]], 0.0015), 0.0285, 0.0006), C.bore);
+        }) },
           optic: { in: 'frame', geo: K((k) => {
             k.add(turn([[0.0125, -0.075], [0.0175, -0.075], [0.018, -0.045], [0.0125, -0.03], [0.0125, 0.03], [0.0205, 0.05], [0.0205, 0.082], [0.0175, 0.083], [0.0165, 0.07], [0, 0.07]], 20), C.black, { p: [0, 0.088, 0.09] });
             k.add(turn([[0, 0], [0.0166, 0]], 20), 0x1a2440, { p: [0, 0.088, 0.018], surf: [POLISHED, 0.06, 1] }); k.add(turn([[0, 0], [0.0145, 0]], 18), 0x141c30, { p: [0, 0.088, 0.163], surf: [POLISHED, 0.06, 1] });
@@ -1973,7 +2035,7 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
         };
       },
       anchors: [{ in: 'frame', p: [0, 0.01, -0.45], size: 0.05, charge: 0, b: 0 }, { in: 'frame', p: [0, 0.01, -0.25], size: 0.07, charge: 0, b: 0 }], muzzles: [{ in: 'frame', p: [0, 0.01, -0.47] }],
-      tick(m) { const o = m.chargeNow * 0.006 + m.kick * 0.01; m.part.railT.position.y = o; m.part.railB.position.y = -o; m.rig.position.x = m.chargeNow * Math.sin(m.t * 90) * 0.0012; },
+      tick(m) { const o = m.chargeNow * 0.006 + m.kick * 0.01; m.part.railT.position.y = o; m.part.railB.position.y = -o; m.rig.position.x += m.chargeNow * Math.sin(m.t * 90) * 0.0008; },
     },
     // Belt-fed machine gun: ribbed feed cover, brass belt from a box, vented barrel cover, folded legs.
     machinegun: {
@@ -1988,17 +2050,12 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           stamp(k, 'LW-M6', -1, 0.0243, 0.022, 0.112, 0.0085); stamp(k, '7.62  NO 0286', -1, 0.0243, 0.0145, 0.112, 0.004); stamp(k, 'LW-M6', 1, 0.0243, 0.0195, 0.184, 0.0085);
           // feed tray on the left, where the belt goes in
           k.add(slab(0.03, 0.007, 0.07, 0.002, 0.001), C.black, { p: [-0.031, 0.0385, -0.004] }); k.add(box(0.004, 0.0115, 0.066, 0.001), C.black, { p: [-0.0445, 0.036, -0.004], r: [0, 0, 0.35] }); k.add(box(0.012, 0.0125, 0.058, 0.0006), C.bore, { p: [-0.0195, 0.0485, -0.004] });
-          // feed cover: sloped shoulders, pressed ribs, hinge in front, latch behind
-          k.add(plate(soft([[-0.0232, 0.0445], [0.0232, 0.0445], [0.0232, 0.054], [0.0165, 0.0655], [-0.0165, 0.0655], [-0.0232, 0.054]], 0.003), 0.19, 0.0026), C.night, { p: [0, 0, 0.058] });
-          for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) k.add(box(0.0016, 0.0115, 0.02, 0.0006), C.night, { p: [s * 0.0203, 0.0598, 0.013 + i * 0.034], r: [0, 0, s * 0.527] }); k.add(turn([[0, 0], [0.0052, 0], [0.0052, 0.005], [0, 0.0062]], 14).rotateY(-s * Math.PI / 2), C.steel, { p: [s * 0.0222, 0.0495, -0.041] }); }
-          k.add(barrel(0.0055, 0.044, 0.1, 14).rotateY(Math.PI / 2), C.black, { p: [0, 0.0495, -0.041] }); k.add(slab(0.03, 0.0085, 0.017, 0.003, 0.0014), C.black, { p: [0, 0.0605, 0.159] }); for (const s of [-1, 1]) k.add(box(0.006, 0.009, 0.012, 0.0014), C.black, { p: [s * 0.0225, 0.056, 0.159] });
-          for (let i = 0; i < 4; i++) k.add(box(0.026, 0.0012, 0.0016, 0.0003), C.bore, { p: [0, 0.0649, 0.154 + i * 0.0034] }); railTop(k, 0.0645, -0.03, 0.142, 0.021);
+          k.add(slab(0.04, 0.003, 0.17, 0.001, 0.0008), C.black, { p: [0, 0.0438, 0.06] }); for (const x of [-0.0125, 0.0125]) k.add(box(0.003, 0.004, 0.16, 0.0008), C.steel, { p: [x, 0.0466, 0.06] }); k.add(box(0.017, 0.0024, 0.055, 0.0006), C.bore, { p: [0, 0.0455, 0.0] }); // under the cover
           // back plate: buffer cap and sling loop, right in front of the eye
           k.add(slab(0.047, 0.066, 0.011, 0.007, 0.002), C.black, { p: [0, 0.0145, 0.2145] }); k.add(turn([[0, -0.012], [0.0165, -0.012], [0.0172, -0.01], [0.0172, 0.01], [0, 0.01]], 22), C.black, { p: [0, 0.017, 0.226] }); for (const [x, y] of [[-0.017, 0.04], [0.017, 0.04], [-0.017, -0.012], [0.017, -0.012]]) k.add(turn([[0, 0], [0.0032, 0], [0.0032, 0.0016], [0, 0.0016]], 10).rotateY(Math.PI), C.steel, { p: [x, y, 0.22] });
           k.add(hoop(0.0085, 0.0017, 20, 7).rotateY(0.4), C.steel, { p: [-0.0285, 0.006, 0.2] });
           // right side: ejection port with its door, cocking handle in a slot
           k.add(box(0.0014, 0.016, 0.05, 0.0004), C.bore, { p: [0.0222, 0.0225, -0.004] }); k.add(box(0.0024, 0.005, 0.052, 0.001), C.black, { p: [0.0232, 0.0118, -0.004], r: [0, 0, -0.5] }); k.add(box(0.0014, 0.0045, 0.1, 0.0004), C.bore, { p: [0.0222, 0.0345, 0.09] });
-          k.add(box(0.013, 0.0085, 0.013, 0.0014), C.black, { p: [0.0275, 0.0345, 0.048] }); k.add(turn([[0, 0], [0.0052, 0], [0.0066, 0.004], [0.0066, 0.021], [0.0055, 0.025], [0, 0.026]], 16).rotateY(-Math.PI / 2), C.rubber, { p: [0.029, 0.0345, 0.048] });
           // handguard with slots and grip ribs
           k.add(plate(soft([[-0.0165, -0.0045], [0.0165, -0.0045], [0.0238, 0.006], [0.0238, 0.0265], [0.019, 0.032], [-0.019, 0.032], [-0.0238, 0.0265], [-0.0238, 0.006]], 0.006), 0.196, 0.004), C.dark, { p: [0, 0, -0.151] }); for (let i = 0; i < 7; i++) k.add(box(0.0484, 0.0052, 0.0145, 0.0014), C.bore, { p: [0, 0.0215, -0.078 - i * 0.0245] }); for (let i = 0; i < 9; i++) k.add(box(0.03, 0.0022, 0.006, 0.0008), C.dark, { p: [0, -0.0052, -0.08 - i * 0.018] });
           k.add(slab(0.05, 0.04, 0.009, 0.007, 0.0016), C.black, { p: [0, 0.0145, -0.0535] });
@@ -2021,7 +2078,18 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
           const st = soft([[-0.216, 0.041], [-0.216, -0.004], [-0.262, -0.016], [-0.3, -0.03], [-0.36, -0.086], [-0.386, -0.086], [-0.386, 0.036], [-0.3, 0.043]], 0.009); st.holes.push(soft([[-0.286, 0.004], [-0.365, 0.004], [-0.365, -0.058], [-0.312, -0.018]], 0.007));
           k.add(side(st, 0.033, 0.007), C.dark); k.add(side(soft([[-0.386, -0.091], [-0.402, -0.09], [-0.405, 0.034], [-0.386, 0.0385]], 0.004), 0.036, 0.0045), C.rubber); for (let i = 0; i < 7; i++) k.add(box(0.0366, 0.002, 0.003, 0.0006), C.bore, { p: [0, -0.074 + i * 0.0155, 0.4035] }); k.add(side(soft([[-0.238, 0.0405], [-0.352, 0.0375], [-0.352, 0.0455], [-0.246, 0.0485]], 0.003), 0.028, 0.0035), C.rubber);
         }) },
-        optic: { in: 'frame', geo: K((k) => { // ring rear sight between two ears
+        cover: { geo: K((k) => {
+          // feed cover: sloped shoulders, pressed ribs, hinge in front, latch behind
+          k.add(plate(soft([[-0.0232, 0.0445], [0.0232, 0.0445], [0.0232, 0.054], [0.0165, 0.0655], [-0.0165, 0.0655], [-0.0232, 0.054]], 0.003), 0.19, 0.0026), C.night, { p: [0, 0, 0.058] });
+          for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) k.add(box(0.0016, 0.0115, 0.02, 0.0006), C.night, { p: [s * 0.0203, 0.0598, 0.013 + i * 0.034], r: [0, 0, s * 0.527] }); k.add(turn([[0, 0], [0.0052, 0], [0.0052, 0.005], [0, 0.0062]], 14).rotateY(-s * Math.PI / 2), C.steel, { p: [s * 0.0222, 0.0495, -0.041] }); }
+          k.add(barrel(0.0055, 0.044, 0.1, 14).rotateY(Math.PI / 2), C.black, { p: [0, 0.0495, -0.041] }); k.add(slab(0.03, 0.0085, 0.017, 0.003, 0.0014), C.black, { p: [0, 0.0605, 0.159] }); for (const s of [-1, 1]) k.add(box(0.006, 0.009, 0.012, 0.0014), C.black, { p: [s * 0.0225, 0.056, 0.159] });
+          for (let i = 0; i < 4; i++) k.add(box(0.026, 0.0012, 0.0016, 0.0003), C.bore, { p: [0, 0.0649, 0.154 + i * 0.0034] }); railTop(k, 0.0645, -0.03, 0.142, 0.021);
+          k.add(box(0.034, 0.0022, 0.165, 0.0006), C.black, { p: [0, 0.0452, 0.062] }); k.add(slab(0.02, 0.004, 0.06, 0.001, 0.0008), C.steel, { p: [0, 0.0432, 0.0] });
+        }) },
+        bolt: { geo: K((k) => {
+          k.add(box(0.013, 0.0085, 0.013, 0.0014), C.black, { p: [0.0275, 0.0345, 0.048] }); k.add(turn([[0, 0], [0.0052, 0], [0.0066, 0.004], [0.0066, 0.021], [0.0055, 0.025], [0, 0.026]], 16).rotateY(-Math.PI / 2), C.rubber, { p: [0.029, 0.0345, 0.048] });
+        }) },
+        optic: { in: 'cover', geo: K((k) => { // ring rear sight between two ears
           k.add(slab(0.027, 0.0085, 0.024, 0.002, 0.0012), C.black, { p: [0, 0.0735, 0.122] }); for (const x of [-0.0118, 0.0118]) k.add(side(soft([[-0.132, 0.074], [-0.112, 0.074], [-0.117, 0.104], [-0.128, 0.104]], 0.003), 0.0026, 0.0008), C.black, { p: [x, 0, 0] });
           k.add(hoop(0.0066, 0.0013, 22, 7), C.black, { p: [0, 0.0965, 0.122] }); k.add(box(0.0055, 0.0135, 0.0024, 0.0006), C.black, { p: [0, 0.084, 0.122] }); k.add(turn([[0, 0], [0.0052, 0], [0.0056, 0.001], [0.0056, 0.0045], [0, 0.0052]], 16).rotateY(-Math.PI / 2), C.steel, { p: [0.0135, 0.083, 0.122] });
         }) },
@@ -2041,15 +2109,193 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
       anchors: [{ in: 'frame', p: [0, 0.036, -0.505], size: 0.035, charge: 0, b: 0 }], muzzles: [{ in: 'frame', p: [0, 0.036, -0.502] }],
       tick(m, dt) { // while it fires, the belt climbs one round per shot, 14 a second, and the box shakes a little
         m.spinNow = damp(m.spinNow, m.spin, 7, dt); m.feed = ((m.feed || 0) + dt * 14 * m.spinNow) % 1; const on = Math.min(1, m.spinNow * 3), f = m.feed;
-        m.part.belt.position.set(-0.001 * on * Math.sin(f * TAU), 0.0126 * (f < 0.6 ? f / 0.6 : (1 - f) / 0.4) * 0.45 * on, 0); m.part.drum.position.y = Math.sin(f * TAU) * 0.0007 * on; m.anchors[0].b = 0.12 + 0.3 * m.spinNow;
+        if (!m.reload) m.part.belt.position.set(-0.001 * on * Math.sin(f * TAU), 0.0126 * (f < 0.6 ? f / 0.6 : (1 - f) / 0.4) * 0.45 * on, 0); if (!m.reload) m.part.drum.position.y = Math.sin(f * TAU) * 0.0007 * on; m.anchors[0].b = 0.12 + 0.3 * m.spinNow;
       },
     },
   };
-  for (const d of Object.values(BLASTERS)) {
-    const tick = d.tick;
-    const soft = d.soft ?? 1; // recoil strength
-    d.tick = (m, dt) => { const q = m.reload ? Math.sin(Math.min(1, m.reload) * Math.PI) : 0; if (m.hold) for (const h of m.hold) if (h.userData.support) { const s = h.userData.home, e = Math.min(1, q * 1.6); h.position.set(s.x - e * 0.05, s.y - e * 0.16, s.z + e * 0.12); h.rotation.z = -e * 0.35; }
-      const k = m.kick * soft; m.rig.position.set(0, k * 0.012, k * 0.05); m.rig.rotation.set(k * 0.16, 0, 0); tick(m, dt); };
+  /* ---------- how the guns work: recoil, weight, moving parts and reloads ---------- */
+  // Recoil as springs. w is how fast the gun settles (heavy guns are slow), then how far it goes: back, up, sideways, twist.
+  const FEEL = {
+    pulse: { w: 27, d: 0.62, back: 0.017, up: 0.044, side: 0.006, roll: 0.018 }, ar15: { w: 30, d: 0.62, back: 0.014, up: 0.034, side: 0.005, roll: 0.014 }, ak47: { w: 23, d: 0.55, back: 0.024, up: 0.062, side: 0.012, roll: 0.034 },
+    scar: { w: 22, d: 0.6, back: 0.026, up: 0.058, side: 0.007, roll: 0.022 }, machinegun: { w: 28, d: 0.5, back: 0.014, up: 0.022, side: 0.006, roll: 0.016 }, deagle: { w: 15, d: 0.62, back: 0.034, up: 0.25, side: 0.018, roll: 0.05 },
+    scatter: { w: 14, d: 0.66, back: 0.055, up: 0.17, side: 0.012, roll: 0.04 }, rail: { w: 10, d: 0.75, back: 0.06, up: 0.13, side: 0, roll: 0.02 },
+  };
+  // What moves when it fires. zr: the bolt is seen through a port and its front edge draws back to zr. go: the part itself travels. lock: stays open on an empty magazine.
+  const ACTION = {
+    pulse: { part: 'bolt', zr: 0.09, lock: true, t: [0.022, 0.05] }, ar15: { part: 'bolt', zr: 0.086, lock: true, t: [0.02, 0.045] }, ak47: { part: 'bolt', go: 0.058, t: [0.026, 0.06] }, scar: { part: 'bolt', go: 0.07, lock: true, t: [0.026, 0.06] },
+    deagle: { part: 'slide', go: 0.047, lock: true, t: [0.035, 0.095] }, scatter: { part: 'pump', go: 0.062, wait: 0.2, t: [0.13, 0.17] },
+  };
+  // Where the empty case leaves, which way, how long and thick it is.
+  const CASES = {
+    pulse: [[0.025, 0.044, 0.045], [1.5, 1.1, 0.5], 0.03, 0.0092], ar15: [[0.02, 0.042, 0.045], [1.6, 1.0, 0.45], 0.032, 0.0088], ak47: [[0.02, 0.046, 0.02], [1.9, 1.4, -0.35], 0.034, 0.0108], scar: [[0.022, 0.046, 0.03], [1.7, 1.2, -0.2], 0.038, 0.0112],
+    machinegun: [[0.026, 0.018, -0.004], [1.5, 0.1, 0.25], 0.038, 0.0112], deagle: [[0.012, 0.068, 0.03], [0.9, 2.0, 0.55], 0.032, 0.0132], scatter: [[0.03, 0.043, 0.0], [1.3, 0.9, 0.4], 0.056, 0.0205, C.red],
+  };
+  /* A reload is a set of tracks over 0 to 1. Each key is [time, ...numbers], with an optional 'in' (falls, snaps shut) or 'out' for how it arrives.
+     gun: how the gun is brought up and tilted. mag: the magazine off its place, turned about pivot. home: the left hand off its place. free: a hand on its own.
+     who: which left hand shows from when. right: the same for the right one. bolt: how far the action is held open. gone: when the magazine is out of view. */
+  const both = (f) => { const c = [f(false), f(true)]; return { who: [...c[0].who, ...c[1].who], right: [...(c[0].right || []), ...(c[1].right || [])], obj: 'mag', hand: 'mag', ...c[1], pick: (left) => c[left > 0 ? 0 : 1] }; };
+  // Straight magazines that drop free at the press of a button. down: the way out of the well.
+  const dropFree = (o) => both((empty) => {
+    const [dy, dz] = o.down, G = o.gun;
+    return {
+      gun: [[0, 0, 0, 0, 0, 0, 0], [0.12, ...G], [0.3, G[0] + 0.004, G[1] - 0.004, G[2], G[3] + 0.03, G[4], G[5] - 0.05], [0.52, ...G], [0.6, G[0], G[1] + 0.012, G[2], G[3] + 0.05, G[4], G[5] + 0.03, 'out'], [0.68, ...G], ...(empty ? [[0.76, ...o.turn], [0.82, o.turn[0] + 0.006, o.turn[1] - 0.01, o.turn[2] + 0.008, o.turn[3] - 0.02, o.turn[4], o.turn[5] + 0.03]] : []), [1, 0, 0, 0, 0, 0, 0]],
+      mag: [[0, 0, 0, 0, 0, 0, 0], [0.1, 0, 0, 0, 0, 0, 0], [0.15, 0, -0.045 * dy, -0.045 * dz, 0, 0, 0, 'in'], [0.27, -0.03, -0.36, -0.05, 0.5, 0.1, 0.35, 'in'], [0.3, -0.12, -0.3, 0.06, 0.25, 0, -0.3], [0.44, -0.035, -0.115 * dy - 0.01, -0.115 * dz + 0.012, 0.1, 0, -0.14], [0.52, 0, -0.05 * dy, -0.05 * dz, 0, 0, 0], [0.575, 0, -0.008 * dy, 0, 0, 0, 0, 'in'], [0.6, 0, 0, 0, 0, 0, 0, 'in']],
+      gone: [0.27, 0.3], pivot: o.pivot || [0, 0, 0], grab: o.grab, fresh: 0.28,
+      home: [[0, 0, 0, 0, 0, 0, 0], [0.2, -0.07, -0.26, 0.17, 0, 0, -0.5], [0.66, -0.03, -0.12, 0.16, 0, 0, -0.5], [empty ? 0.86 : 0.7, -0.02, -0.07, 0.12, 0, 0, -0.35], [1, 0, 0, 0, 0, 0, 0]],
+      who: [[0, 'home'], [0.28, 'mag'], ...(empty ? [[0.67, 'pull'], [0.87, 'home']] : [[0.68, 'home']])],
+      free: empty ? o.free : null, knob: empty ? o.knob : null, bolt: empty ? o.bolt : null,
+      cues: [[0.1, 'magOut'], [0.6, 'magIn'], ...(empty ? o.cues : [])],
+    };
+  });
+  const RELOADS = {
+    // Carbine: magazine stripped out by hand, cocking knob on the left pulled and let go.
+    pulse: both((empty) => {
+      const G = [0.02, 0.128, -0.08, 0.24, -0.59, 0.08];
+      return {
+        gun: [[0, 0, 0, 0, 0, 0, 0], [0.13, ...G], [0.21, G[0], G[1] - 0.014, G[2], G[3] - 0.05, G[4], G[5] + 0.05], [0.34, ...G], [0.58, ...G], [0.65, G[0], G[1] + 0.014, G[2], G[3] + 0.05, G[4], G[5] - 0.03, 'out'], ...(empty ? [[0.785, -0.02, 0.07, -0.01, 0.08, 0.14, -0.28], [0.865, -0.02, 0.066, 0.01, 0.1, 0.14, -0.28], [0.89, -0.02, 0.07, -0.02, 0.05, 0.12, -0.26, 'in']] : [[0.72, ...G]]), [1, 0, 0, 0, 0, 0, 0]],
+        mag: [[0, 0, 0, 0, 0, 0, 0], [0.16, 0, 0, 0, 0, 0, 0], [0.22, 0, -0.06, -0.012, 0, 0, 0, 'out'], [0.35, -0.13, -0.34, 0.07, 0.2, 0, -0.5, 'in'], [0.42, -0.13, -0.32, 0.07, 0.2, 0, -0.4], [0.54, -0.025, -0.1, -0.012, 0.06, 0, -0.1], [0.6, 0, -0.045, -0.009, 0, 0, 0], [0.645, 0, 0, 0, 0, 0, 0, 'in']],
+        gone: [0.355, 0.415], fresh: 0.38, pivot: [0, 0, 0], grab: [[0, -0.128, -0.042], [0.16, 0, 0]],
+        home: [[0, 0, 0, 0, 0, 0, 0], [0.13, -0.01, -0.15, 0.15, 0, 0, -0.7], [0.7, -0.01, -0.13, 0.15, 0, 0, -0.6], [empty ? 0.9 : 0.72, -0.02, -0.03, 0.12, 0, 0, -0.3], [1, 0, 0, 0, 0, 0, 0]],
+        who: [[0, 'home'], [0.12, 'mag'], ...(empty ? [[0.71, 'pull'], [0.915, 'home']] : [[0.72, 'home']])],
+        free: empty ? [[0.7, -0.05, -0.05, 0.0, 0, 0, 0], [0.785, -0.031, 0.048, 0.012, 0, 0, 0], [0.86, -0.031, 0.048, 0.07, 0, 0, 0], [0.92, -0.06, 0.035, 0.03, 0, 0, -0.2]] : null,
+        knob: empty ? [[0.785, 0], [0.86, 0.058], [0.885, 0, 'in']] : null, bolt: empty ? [[0, 1], [0.865, 1], [0.89, 0, 'in']] : null,
+        cues: [[0.18, 'magOut'], [0.64, 'magIn'], ...(empty ? [[0.86, 'boltBack'], [0.89, 'bolt']] : [])],
+      };
+    }),
+    // AR-15: the old magazine falls free, a new one goes straight up, a slap on the catch lets the bolt go.
+    ar15: dropFree({ gun: [0.02, 0.13, -0.08, 0.25, -0.6, 0.08], down: [1, 0.08], grab: [[0, -0.128, -0.04], [0.24, 0, 0]], turn: [-0.02, 0.085, -0.01, 0.12, 0.12, -0.34], free: [[0.66, -0.055, -0.06, 0.02, 0, 0, 0], [0.75, -0.05, 0.004, 0.0, 0, 0.1, 0], [0.785, -0.0225, -0.002, -0.006, 0, 0.1, 0, 'in'], [0.82, -0.026, -0.002, -0.006, 0, 0.1, 0], [0.88, -0.06, -0.02, -0.03, 0, 0, -0.2]], bolt: [[0, 1], [0.785, 1], [0.805, 0, 'in']], cues: [[0.8, 'bolt']] }),
+    // SCAR: the same, then the left hand works the handle that rides on the bolt.
+    scar: dropFree({ gun: [0.02, 0.122, -0.08, 0.24, -0.58, 0.08], down: [1, 0.1], grab: [[0, -0.108, -0.032], [0.14, 0, 0]], turn: [-0.02, 0.07, -0.01, 0.1, 0.14, -0.3], free: [[0.66, -0.06, -0.04, 0.03, 0, 0, 0], [0.745, -0.034, 0.047, 0.04, 0, 0, 0], [0.785, -0.034, 0.047, 0.052, 0, 0, 0], [0.87, -0.07, 0.03, 0.0, 0, 0, -0.2]], bolt: [[0, 1], [0.745, 1], [0.785, 1.12], [0.81, 0, 'in']], cues: [[0.785, 'boltBack'], [0.81, 'bolt']] }),
+    // Desert Eagle: the magazine slides out of the handle, the slide stands open until the catch is pressed.
+    deagle: both((empty) => {
+      const G = [-0.045, 0.17, -0.04, 0.3, 0.6, -0.22], n = [0.958, -0.287], go = (d) => [-d * n[0], -d * n[1]];
+      return {
+        gun: [[0, 0, 0, 0, 0, 0, 0], [0.13, ...G], [0.3, G[0], G[1] - 0.006, G[2], G[3] + 0.05, G[4], G[5] + 0.05], [0.52, ...G], [0.62, G[0], G[1] + 0.018, G[2], G[3] + 0.06, G[4], G[5] - 0.03, 'out'], ...(empty ? [[0.78, -0.03, 0.09, -0.02, 0.12, 0.34, -0.12], [0.84, -0.03, 0.082, -0.026, 0.06, 0.3, -0.1]] : [[0.7, ...G]]), [1, 0, 0, 0, 0, 0, 0]],
+        mag: [[0, 0, 0, 0, 0, 0, 0], [0.1, 0, 0, 0, 0, 0, 0], [0.17, 0, ...go(0.07), 0, 0, 0, 'in'], [0.27, -0.02, -0.36, 0.06, -0.3, 0, 0.3, 'in'], [0.3, -0.12, -0.3, 0.12, 0, 0, -0.3], [0.44, -0.02, ...go(0.15), 0, 0, -0.08], [0.53, 0, ...go(0.075), 0, 0, 0], [0.6, 0, ...go(0.012), 0, 0, 0], [0.62, 0, 0, 0, 0, 0, 0, 'in']],
+        gone: [0.27, 0.3], fresh: 0.28, pivot: [0, 0, 0], grab: [[0.002, -0.166, 0.115], [-0.28, 0, 0]],
+        home: [[0, 0, 0, 0, 0, 0, 0], [0.18, -0.11, -0.2, 0.05, 0, 0, -0.3], [0.64, -0.03, -0.09, 0.03, 0, 0, -0.2], [0.8, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0]],
+        who: [[0, 'home'], [0.28, 'mag'], [0.66, 'home']], bolt: empty ? [[0, 1], [0.8, 1], [0.825, 0, 'in']] : null,
+        cues: [[0.1, 'magOut'], [0.62, 'magIn'], ...(empty ? [[0.82, 'slide']] : [])],
+      };
+    }),
+    // AK-47: the magazine rocks forward out of its front hook and back in; the right hand works the bolt.
+    ak47: both((empty) => {
+      const G = [0.02, 0.128, -0.08, 0.24, -0.59, 0.08], H = [-0.05, 0.09, -0.06, 0.14, -0.38, 0.12];
+      return {
+        gun: [[0, 0, 0, 0, 0, 0, 0], [0.11, ...G], [0.2, G[0], G[1] - 0.012, G[2], G[3] - 0.05, G[4], G[5] + 0.06], [0.34, ...G], [0.54, ...G], [0.63, G[0], G[1] + 0.014, G[2], G[3] + 0.05, G[4], G[5] - 0.04, 'out'], ...(empty ? [[0.76, ...H], [0.84, H[0], H[1], H[2] + 0.02, H[3] + 0.03, H[4], H[5]], [0.87, H[0], H[1], H[2] - 0.012, H[3] - 0.04, H[4], H[5], 'in']] : [[0.7, ...G]]), [1, 0, 0, 0, 0, 0, 0]],
+        mag: [[0, 0, 0, 0, 0, 0, 0], [0.13, 0, 0, 0, 0, 0, 0], [0.2, 0, 0, 0, 0.5, 0, 0, 'out'], [0.24, 0, -0.045, -0.02, 0.55, 0, 0], [0.36, -0.13, -0.34, 0.03, 0.4, 0, -0.4, 'in'], [0.41, -0.13, -0.32, 0.03, 0.4, 0, -0.35], [0.52, -0.012, -0.045, -0.02, 0.55, 0, -0.04], [0.57, 0, 0, 0, 0.5, 0, 0], [0.63, 0, 0, 0, 0, 0, 0, 'in']],
+        gone: [0.365, 0.405], fresh: 0.38, pivot: [0, -0.012, -0.053], grab: [[0, -0.118, -0.05], [0.52, 0, 0]],
+        home: [[0, 0, 0, 0, 0, 0, 0], [0.11, -0.01, -0.13, 0.09, 0, 0, -0.7], [0.66, -0.01, -0.12, 0.09, 0, 0, -0.6], [empty ? 0.78 : 1, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0]],
+        who: [[0, 'home'], [0.1, 'mag'], [0.67, 'home']],
+        right: empty ? [[0, 'grip'], [0.67, 'rpull'], [0.94, 'grip']] : null, free: empty ? [[0.66, 0.05, -0.05, 0.1, 0, 0, 0.1], [0.76, 0.036, 0.0405, 0.002, 0, 0, 0.1], [0.84, 0.036, 0.0405, 0.06, 0, 0, 0.1], [0.875, 0.055, 0.03, 0.06, 0, 0, 0.1], [0.95, 0.045, -0.04, 0.11, 0, 0, 0.1]] : null, bolt: empty ? [[0.76, 0], [0.84, 1], [0.87, 0, 'in']] : null,
+        cues: [[0.16, 'magOut'], [0.63, 'magIn'], ...(empty ? [[0.84, 'boltBack'], [0.87, 'bolt']] : [])],
+      };
+    }),
+    // Machine gun: cover up, old box off, new box on, belt laid in, cover shut, handle worked with the right hand.
+    machinegun: both((empty) => {
+      const G = [-0.02, 0.1, -0.06, 0.16, 0.42, -0.2], H = [-0.05, 0.08, -0.05, 0.12, -0.35, 0.08];
+      return {
+        obj: 'drum', hand: 'box', gun: [[0, 0, 0, 0, 0, 0, 0], [0.08, ...G], [0.2, G[0], G[1] - 0.012, G[2], G[3] + 0.04, G[4], G[5]], [0.3, G[0], G[1] + 0.02, G[2], G[3] + 0.02, G[4], G[5] - 0.06], [0.47, G[0], G[1] + 0.01, G[2], G[3], G[4], G[5]], [0.535, G[0], G[1] + 0.03, G[2], G[3] + 0.03, G[4], G[5], 'out'], [0.68, ...G], [0.76, G[0], G[1] - 0.016, G[2], G[3] - 0.06, G[4], G[5], 'in'], ...(empty ? [[0.83, ...H], [0.89, H[0], H[1], H[2] + 0.02, H[3] + 0.02, H[4], H[5]], [0.915, H[0], H[1], H[2] - 0.01, H[3] - 0.03, H[4], H[5], 'in']] : []), [1, 0, 0, 0, 0, 0, 0]],
+        cover: [[0.09, 0], [0.17, -1.25, 'out'], [0.2, -1.2], [0.69, -1.2], [0.75, 0, 'in']],
+        mag: [[0, 0, 0, 0, 0, 0, 0], [0.24, 0, 0, 0, 0, 0, 0], [0.28, 0, -0.03, 0, 0, 0, 0], [0.37, -0.12, -0.3, 0.06, 0.1, 0, -0.35, 'in'], [0.41, -0.12, -0.3, 0.06, 0.1, 0, -0.3], [0.49, -0.01, -0.05, 0.004, 0, 0, -0.05], [0.53, 0, 0, 0, 0, 0, 0, 'in']],
+        belt: [[0.18, 0, 0, 0], [0.22, -0.025, 0.03, 0.5], [0.24, -0.03, 0.02, 0.8], [0.53, -0.02, 0.012, 1.0], [0.56, -0.02, 0.02, 0.9], [0.64, 0, 0.006, 0.05], [0.67, 0, 0, 0]], beltGone: [0.24, 0.53],
+        gone: [0.375, 0.405], fresh: 0, pivot: [0, 0, 0], grab: [[0.004, -0.136, -0.045], [0, 0, 0]],
+        home: [[0, 0, 0, 0, 0, 0, 0], [0.06, -0.03, -0.02, 0.1, 0, 0, -0.3], [0.76, -0.03, 0.0, 0.12, 0, 0, -0.3], [0.84, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0]],
+        who: [[0, 'home'], [0.05, 'pull'], [0.23, 'box'], [0.54, 'pull'], [0.78, 'home']],
+        right: empty ? [[0, 'grip'], [0.79, 'rpull'], [0.96, 'grip']] : null,
+        free: [[0.05, -0.06, 0.02, 0.02, 0, -0.4, -0.2], [0.09, -0.032, 0.056, 0.155, 0, -0.8, -0.2], [0.16, -0.036, 0.19, 0.06, 0, -0.9, -0.3, 'out'], [0.23, -0.09, -0.04, 0.0, 0, -0.5, -0.2], [0.53, -0.08, -0.05, 0, 0, -0.5, 0], [0.56, -0.056, 0.03, 0.0, 0, -0.6, 0], [0.64, -0.036, 0.052, 0.0, 0, -0.6, -0.1], [0.69, -0.036, 0.18, 0.06, 0, -0.9, -0.3], [0.75, -0.036, 0.07, 0.14, 0, -0.9, -0.2, 'in'], [0.78, -0.05, 0.06, 0.08, 0, -0.6, -0.2],
+          ...(empty ? [[0.785, 0.055, -0.03, 0.11, 0, 0, 0.1], [0.83, 0.046, 0.0345, 0.048, 0, 0, 0.1], [0.89, 0.046, 0.0345, 0.13, 0, 0, 0.1], [0.915, 0.06, 0.02, 0.12, 0, 0, 0.1], [0.96, 0.05, -0.04, 0.12, 0, 0, 0.1]] : [])],
+        knob: empty ? [[0.83, 0], [0.89, 0.082], [0.915, 0, 'in']] : null,
+        cues: [[0.11, 'coverOpen'], [0.26, 'magOut'], [0.53, 'magIn'], [0.62, 'belt'], [0.75, 'coverClose'], ...(empty ? [[0.89, 'boltBack'], [0.915, 'bolt']] : [])],
+      };
+    }),
+    // Rail gun: the spent cell comes down, a charged one goes up.
+    rail: both(() => {
+      const G = [0.02, 0.115, -0.08, 0.2, -0.56, 0.08];
+      return {
+        gun: [[0, 0, 0, 0, 0, 0, 0], [0.12, ...G], [0.22, G[0], G[1] - 0.012, G[2], G[3] - 0.04, G[4], G[5] + 0.05], [0.5, ...G], [0.61, G[0], G[1] + 0.014, G[2], G[3] + 0.04, G[4], G[5] - 0.03, 'out'], [0.72, ...G], [0.9, -0.004, 0.02, 0, 0.03, -0.03, -0.06], [1, 0, 0, 0, 0, 0, 0]],
+        mag: [[0, 0, 0, 0, 0, 0, 0], [0.17, 0, 0, 0, 0, 0, 0], [0.22, 0, -0.035, 0, 0, 0, 0, 'out'], [0.35, -0.12, -0.3, 0.06, 0.2, 0, -0.45, 'in'], [0.4, -0.12, -0.3, 0.06, 0.2, 0, -0.4], [0.52, -0.01, -0.06, 0, 0, 0, -0.05], [0.57, 0, -0.028, 0, 0, 0, 0], [0.61, 0, 0, 0, 0, 0, 0, 'in']],
+        gone: [0.355, 0.395], fresh: 0, pivot: [0, 0, 0], grab: [[0, -0.088, -0.031], [0, 0, 0]],
+        home: [[0, 0, 0, 0, 0, 0, 0], [0.14, -0.01, -0.09, 0.11, 0, 0, -0.6], [0.68, -0.01, -0.08, 0.11, 0, 0, -0.5], [0.86, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0]],
+        who: [[0, 'home'], [0.13, 'mag'], [0.69, 'home']], cues: [[0.19, 'magOut'], [0.61, 'magIn'], [0.72, 'charge']],
+      };
+    }),
+    // Scatter gun: shells go into the tube from below one at a time, then the pump is worked.
+    scatter: (() => {
+      const c = [1, 2, 3, 4].map((n) => {
+        const a = 0.12, b = 0.8, L = (b - a) / n, free = [], gun = [[0, 0, 0, 0, 0, 0, 0], [0.1, -0.02, 0.14, -0.06, 0.24, 0.5, -0.7]], cues = [], shell = []; const reach = Math.min(0.5, 0.17 / L), push = Math.min(0.25, 0.05 / L);
+        for (let i = 0; i < n; i++) { const t = a + i * L, on = t + L * (1 - push * 2), up = Math.max(t + 0.02, on - L * reach); free.push([t, -0.08, -0.2, 0.1, 0, 0, -0.2], [up, -0.06, -0.15, 0.08, 0, 0, -0.2], [on, -0.004, -0.056, 0.03, 0, 0, 0], [on + L * push, -0.002, -0.05, -0.02, 0, 0, 0, 'in']); shell.push([t + 0.004, on + L * push]); cues.push([on + L * push, 'shell']); gun.push([on, -0.02, 0.14, -0.06, 0.24, 0.5, -0.7], [on + L * push, -0.02, 0.147, -0.068, 0.27, 0.5, -0.67, 'out']); }
+        free.push([0.83, -0.05, -0.1, 0.02, 0, 0, -0.2]); gun.push([0.88, -0.02, 0.08, -0.02, 0.1, 0.3, -0.12], [0.92, -0.02, 0.076, 0.0, 0.14, 0.3, -0.12], [0.955, -0.016, 0.06, -0.03, 0.05, 0.22, -0.08], [1, 0, 0, 0, 0, 0, 0]);
+        return { gun, free, shell, home: [[0, 0, 0, 0, 0, 0, 0], [0.1, -0.05, -0.14, 0.14, 0, 0, -0.5], [0.8, -0.04, -0.07, 0.1, 0, 0, -0.4], [0.87, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0]], who: [[0, 'home'], [a, 'feed'], [0.81, 'home']], bolt: [[0.88, 0], [0.92, 1], [0.955, 0]], cues: [...cues, [0.9, 'pump']] };
+      });
+      return { who: c[0].who, pick: (left) => c[Math.max(1, Math.min(4, Math.round((1 - left) * 4))) - 1] };
+    })(),
+  };
+  const cuesOf = (R, left) => R.pick(left).cues;
+  const EASE = { in: (x) => x * x, out: (x) => 1 - (1 - x) * (1 - x) };
+  function along(T, t, out) { // a track at a moment
+    let i = 0; const n = out.length; while (i < T.length - 1 && t >= T[i + 1][0]) i++; const a = T[i], b = T[i + 1];
+    if (t <= a[0] || !b) { for (let j = 0; j < n; j++) out[j] = a[j + 1]; return out; }
+    let x = (t - a[0]) / (b[0] - a[0]); const e = EASE[b[n + 1]]; x = e ? e(x) : x * x * (3 - 2 * x); for (let j = 0; j < n; j++) out[j] = a[j + 1] + (b[j + 1] - a[j + 1]) * x; return out;
+  }
+  const six = [0, 0, 0, 0, 0, 0], one1 = [0], three = [0, 0, 0], held = new V3(), heldE = new THREE.Euler();
+  const setAt = (o, v, piv) => { o.rotation.set(v[3], v[4], v[5]); o.position.set(v[0], v[1], v[2]); if (piv) { held.set(...piv); o.position.add(held); o.position.sub(held.applyEuler(heldE.set(v[3], v[4], v[5]))); } };
+  const showAt = (W, t) => { let n = W[0][1]; for (const w of W) if (t >= w[0]) n = w[1]; return n; };
+  // How fast the player turns, for the lag of a heavy gun
+  const feelQ = new THREE.Quaternion(), feelP = new THREE.Quaternion(), feel = { x: 0, y: 0, on: false };
+  function feelTurn(dt) {
+    if (!camera || dt <= 0) return; if (turned) feelQ.copy(turnQ).invert(); else camera.getWorldQuaternion(feelQ);
+    if (feel.on) { feelP.invert().multiply(feelQ); const s = (feelP.w < 0 ? -2 : 2) / dt, lim = (v) => Math.max(-3.5, Math.min(3.5, v)); feel.x = damp(feel.x, lim(feelP.x * s), 16, dt); feel.y = damp(feel.y, lim(feelP.y * s), 16, dt); }
+    feelP.copy(feelQ); feel.on = true;
+  }
+  const push = (A, i, far, f) => { A.v[i] += far * f.w / 0.46; }; // sends a spring about this far
+  function throwCase(m) {
+    const S = CASES[m.type]; if (!S || !m.hold || !scene) return; const d = spent[sLast]; sLast = (sLast + 1) % MAXS; m.rig.updateWorldMatrix(true, false); const M = m.rig.matrixWorld;
+    d.on = true; d.age = 0; d.life = 1.1; d.p.set(...S[0]).applyMatrix4(M); M.decompose(held, d.q, d.s); d.v.set(S[1][0] * rand(0.8, 1.2), S[1][1] * rand(0.8, 1.25), S[1][2] + rand(-0.2, 0.2)).applyQuaternion(d.q);
+    randDir(d.ax); d.w = rand(14, 30); const big = d.s.y; d.s.set(S[3], S[3], S[2]).multiplyScalar(big); d.col.setHex(S[4] || C.brass);
+  }
+  function shot(m) {
+    const A = m.act, f = FEEL[m.type], k = m.aiming ? 0.45 : 1, w = rand(0.85, 1.15); A.since = 0; A.heat = Math.min(1.6, A.heat + (m.type === 'machinegun' ? 0.07 : 0.14)); A.lean = damp(A.lean, rand(-1, 1), 6, 0.1);
+    push(A, 0, f.back * (m.aiming ? 0.7 : 1), f); push(A, 1, f.up * w * k, f); push(A, 2, f.side * rand(-1, 1) * k, f); push(A, 3, f.roll * (rand(-0.6, 1)) * k, f); if (!ACTION[m.type]?.wait) throwCase(m); else A.owed = true;
+  }
+  const JOLT = { magIn: [0.004, 0.02, 0.012], magOut: [0, -0.012, -0.004], bolt: [-0.012, -0.018, 0], slide: [-0.012, -0.05, 0], shell: [-0.006, 0.012, 0.004], coverClose: [0, -0.02, -0.012], coverOpen: [0, 0.01, 0], boltBack: [0.006, 0.008, 0], charge: [0, 0.008, 0] };
+  function work(m, dt) {
+    const A = m.act, f = FEEL[m.type], P = m.part, k = m.reload || 0, T = k > 0 ? A.R.pick(m.left || 0) : null, L = m.hold;
+    // springs, in short steps so a slow phone feels the same
+    for (let n = Math.ceil(dt / 0.008), h = dt / n, i = 0; i < n; i++) for (let j = 0; j < 5; j++) { A.v[j] += (-f.w * f.w * A.p[j] - 2 * f.d * f.w * A.v[j]) * h; A.p[j] += A.v[j] * h; }
+    const p = A.p, r = m.rig, a = m.aim, soft = 1 - a * 0.88; r.position.set(0, p[4] + Math.max(0, p[1]) * 0.05, Math.min(0.09, p[0])); r.rotation.set(Math.min(0.42, p[1]), p[2], p[3]);
+    if (L) { // breathing, and a gun that trails behind a quick turn and swings past when it stops
+      const t = m.t, w = 9; A.gv[0] += (w * w * (feel.y - A.g[0]) - 1.15 * w * A.gv[0]) * dt; A.gv[1] += (w * w * (feel.x - A.g[1]) - 1.15 * w * A.gv[1]) * dt; A.g[0] += A.gv[0] * dt; A.g[1] += A.gv[1] * dt; const heavy = (14 / f.w + 0.55) * soft, gy = Math.max(-4, Math.min(4, A.g[0])) * heavy, gx = Math.max(-4, Math.min(4, A.g[1])) * heavy;
+      r.position.x += gy * 0.0055 + Math.sin(t * 0.83) * 0.0013 * soft; r.position.y += -gx * 0.0045 + Math.sin(t * 1.66) * 0.0017 * soft; r.rotation.x += -gx * 0.022 + Math.sin(t * 1.66 + 0.6) * 0.0035 * soft; r.rotation.y += -gy * 0.024 + Math.sin(t * 0.83 + 0.4) * 0.003 * soft; r.rotation.z += gy * 0.03; r.rotation.z -= Math.sin(a * Math.PI) * 0.07;
+    }
+    // the action: worked by the shot, by hand, or standing open on an empty magazine
+    A.since += dt; const Q = ACTION[m.type]; let open = 0;
+    if (Q) { const t = A.since - (Q.wait || 0); open = t < 0 ? 0 : t < Q.t[0] ? EASE.out(t / Q.t[0]) : Math.max(0, 1 - (t - Q.t[0]) / Q.t[1]); if (A.owed && t > Q.t[0] * 0.6) { A.owed = false; throwCase(m); m.onCue?.('pump'); }
+      if (T?.bolt) open = Math.max(open, along(T.bolt, k, one1)[0]); else if (!T && Q.lock && L && m.gauge === 0) open = Math.max(open, A.since < Q.t[0] ? 0 : 1);
+      const b = P[Q.part]; if (Q.zr) { const s = Math.max(0.12, 1 - open * 0.85); b.scale.z = s; b.position.z = Q.zr * (1 - s); } else b.position.z = b.userData.home.z + open * Q.go; }
+    const knob = P.knob || (m.type === 'machinegun' && P.bolt); if (knob) knob.position.z = T?.knob ? along(T.knob, k, one1)[0] : 0;
+    // smoke from a hot barrel once the shooting stops
+    A.heat = Math.max(0, A.heat - dt * 0.45); if (L && A.heat > 0.55 && A.since > 0.12 && (A.puff -= dt) < 0 && m.shown()) { A.puff = LOW ? 0.12 : 0.06; m.muzzles[0].getWorldPosition(t3); dirV.set(rand(-0.03, 0.03), 0.22, rand(-0.03, 0.03)); emit(t3, dirV, { life: 0.8, s0: 0.006, s1: 0.045, c: [0.3, 0.3, 0.31], cell: SMOKE, b: 0.22 * Math.min(1, A.heat), cover: 0.4, spin: rand(-1, 1) }); }
+    if (!T) { if (A.was) rest(m); return; }
+    A.was = true; along(T.gun, k, six); r.position.x += six[0]; r.position.y += six[1]; r.position.z += six[2]; r.rotation.x += six[3]; r.rotation.y += six[4]; r.rotation.z += six[5];
+    while (m.cued < T.cues.length && k >= T.cues[m.cued][0]) { const c = T.cues[m.cued++][1], j = JOLT[c]; if (j) { push(A, 0, j[0], f); push(A, 1, j[1], f); push(A, 4, j[2], f); } m.onCue?.(c); }
+    const O = P[A.R.obj]; if (O && T.mag) { setAt(O, along(T.mag, k, six), T.pivot); O.visible = k < T.gone[0] || k > T.gone[1]; if (P.rounds) P.rounds.visible = k > T.fresh || m.left > 0; }
+    if (T.cover) { six.fill(0); six[3] = along(T.cover, k, one1)[0]; setAt(P.cover, six, [0, 0.0495, -0.041]); }
+    if (T.belt) { along(T.belt, k, three); six.fill(0); six[0] = three[0]; six[1] = three[1]; six[5] = three[2]; setAt(P.belt, six, [-0.024, -0.047, 0]); P.belt.visible = k < T.beltGone[0] || k > T.beltGone[1]; }
+    if (P.shell) P.shell.visible = false;
+    if (L) {
+      const who = showAt(T.who, k), rw = T.right ? showAt(T.right, k) : 'grip', free = T.free && along(T.free, k, six);
+      for (const n of ['mag', 'box', 'pull', 'feed']) if (A[n]) { A[n].visible = who === n && !m.oneHand; if (A[n].visible && n !== A.R.hand) setAt(A[n], free); }
+      if (A.rpull) { A.rpull.visible = rw === 'rpull'; if (A.rpull.visible) setAt(A.rpull, free); } A.grip.visible = rw === 'grip'; if (P.shell && who === 'feed') { P.shell.visible = T.shell.some(([a, b]) => k > a && k < b); P.shell.position.set(six[0], six[1], six[2] - 0.048); P.shell.rotation.set(six[3], six[4], six[5]); }
+      if (A.home) { const h = A.home, g = h.userData.home; along(T.home, k, six); setAt(h, six); h.position.add(g); h.visible = !m.oneHand && (who === 'home' || !A[who]); }
+    }
+  }
+  function rest(m) { // everything back in its place
+    const A = m.act, P = m.part; A.was = false; for (const n of ['mag', 'drum', 'belt', 'cover']) if (P[n]) { P[n].position.set(0, 0, 0); P[n].rotation.set(0, 0, 0); P[n].visible = true; } if (P.rounds) P.rounds.visible = true; if (P.shell) P.shell.visible = false; A.dirty = true;
+  }
+  for (const [type, d] of Object.entries(BLASTERS)) {
+    const { tick, init } = d; d.init = (m) => { m.act = { R: RELOADS[type], p: [0, 0, 0, 0, 0], v: [0, 0, 0, 0, 0], g: [0, 0], gv: [0, 0], since: 9, heat: 0, puff: 0, lean: 0 }; if (m.part.shell) m.part.shell.visible = false; if (init) init(m); };
+    d.tick = (m, dt) => { work(m, dt); const A = m.act; if (A.dirty && m.hold && !(m.reload > 0)) { A.dirty = false; for (const n of ['mag', 'box', 'pull', 'feed', 'rpull']) if (A[n]) A[n].visible = false; A.grip.visible = true; if (A.home) { A.home.visible = !m.oneHand; A.home.position.copy(A.home.userData.home); A.home.rotation.set(0, 0, 0); } } tick(m, dt); };
   }
 
   /* ---------- melee ---------- */
@@ -2136,6 +2382,7 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
     ak47: [['grip', 'rig', [0, 0, 0.055]], ['cup', 'rig', [0, 0.031, -0.125], 'support']], scar: [['grip', 'rig', [0, 0, 0.055]], ['cup', 'rig', [0, 0.0405, -0.185], 'support']],
     khukuri: [['fist', 'body', [0, 0, 0]]],
   };
+  const LONGER = { fist: [[0.0948, -0.9011, 0.4231], 0.17, 5.5], grip: [[0.264, -0.4761, 0.8388], 0.36, 3], cup: [[-0.3, -0.64, 0.7], 0.27, 3], wrap: [[-0.531, -0.617, 0.581], 0.34, 3] }; // arm direction, where the sleeve starts to stretch, by how much
   let hands = null, handsLoad = null; const handMat = hullMat({ tile: 6, wear: 0 });
   async function readHands(url) {
     const r = await fetch(url); if (!r.ok) throw new Error(`hands.bin: ${r.status}`);
@@ -2145,7 +2392,7 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
       const at = (k, T) => new T(buf, 8 + n + h[k][0], h[k][1] / T.BYTES_PER_ELEMENT), q = at('position', Uint16Array), P = new Float32Array(h.verts * 3), f = at('uv', Uint16Array), F = new Float32Array(h.verts * 3);
       for (let i = 0; i < h.verts; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] = h.lo[k] + q[i * 4 + k] / 65535 * h.size[k];
       // The knife hand sweeps across the view, so its sleeve runs on far enough that the cut end never shows.
-      if (name === 'fist') for (let i = 0, D = [0.0948, -0.9011, 0.4231]; i < P.length; i += 3) { const more = P[i] * D[0] + P[i + 1] * D[1] + P[i + 2] * D[2] - 0.17; if (more > 0) for (let k = 0; k < 3; k++) P[i + k] += D[k] * more * 5.5; }
+      if (LONGER[name]) for (let i = 0, [D, from, by] = LONGER[name]; i < P.length; i += 3) { const more = P[i] * D[0] + P[i + 1] * D[1] + P[i + 2] * D[2] - from; if (more > 0) for (let k = 0; k < 3; k++) P[i + k] += D[k] * more * by; }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(at('normal', Int8Array), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(f, 2, true));
       g.setAttribute('tone', new THREE.BufferAttribute(at('tone', Uint8Array), 4, true)); g.setAttribute('surf', new THREE.BufferAttribute(at('surf', Uint8Array), 4, true)); g.setIndex(new THREE.BufferAttribute(at('index', Uint16Array), 1)); g.computeBoundingSphere(); out[name] = g;
     }
@@ -2155,8 +2402,9 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
   function inHand(m) { let o = m.object3d; while (o && o !== camera) o = o.parent; if (!o) return; if (hands) takeHold(m); else if (handsLoad === null) loadHands(); }
   const loadHands = (url = new URL('hands.bin', HERE).href) => (handsLoad ||= readHands(url).then((h) => { hands = h; return true; }).catch((e) => { console.warn('Lightwars visuals: no hands.', e); return false; }));
   function takeHold(m) {
-    if (!hands || m.hold || !HOLDS[m.type] || m.bare) return; m.hold = [];
-    for (const [name, on, p, role] of HOLDS[m.type]) { const h = new THREE.Mesh(hands[name], handMat); h.position.set(...p); h.name = 'lw-hand'; h.userData.support = role === 'support'; h.userData.home = h.position.clone(); h.visible = !(h.userData.support && m.oneHand); (m.part[on] || m.rig).add(h); m.hold.push(h); }
+    if (!hands || m.hold || !HOLDS[m.type] || m.bare) return; m.hold = []; const put = (name, p, to, support) => { const h = new THREE.Mesh(hands[name], handMat); h.position.set(...p); h.name = 'lw-hand'; h.userData.support = support; h.userData.home = h.position.clone(); to.add(h); m.hold.push(h); return h; };
+    for (const [name, on, p, role] of HOLDS[m.type]) { const h = put(name, p, m.part[on] || m.rig, role === 'support'); h.visible = !(h.userData.support && m.oneHand); if (m.act) m.act[role === 'support' ? 'home' : 'grip'] = h; }
+    if (m.act && hands.mag) { const R = m.act.R; for (const n of new Set([...R.who, ...(R.right || [])].map((w) => w[1]))) if (!m.act[n]) { const h = put(n === 'rpull' ? 'pull' : n, [0, 0, 0], n === R.hand ? m.part[R.obj] : m.rig, n !== 'rpull'); if (n === 'rpull') h.scale.x = -1; if (n === R.hand) { h.position.set(...R.grab[0]); h.rotation.set(...R.grab[1]); } h.visible = false; m.act[n] = h; } }
   }
 
   /* ---------- projectiles ---------- */
@@ -2474,11 +2722,13 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
   const maker = (kind, table) => (type, o) => { if (!table[type]) throw new Error(`Lightwars visuals: no ${kind} called "${type}". Try: ${Object.keys(table).join(', ')}`); return new Model(kind, type, table[type], o); };
 
   return {
-    version: 13, finishes: FINISHES.map(({ id, name, swatch }) => ({ id, name, swatch })), partNames: PART_NAMES, colors: C, fx, setRoomLight, setRoomImage,
+    version: 14, finishes: FINISHES.map(({ id, name, swatch }) => ({ id, name, swatch })), partNames: PART_NAMES, colors: C, fx, setRoomLight, setRoomImage,
     // The human fighter. Load once, early (about 500 kB). Resolves true when it is ready; until then fx.fallen uses the armoured figure.
     loadHuman(url = new URL('human.bin', HERE).href) { return (humanLoad ||= readHuman(url).then((h) => { human = h; return true; }).catch((e) => { console.warn('Lightwars visuals: no human fighter.', e); humanLoad = null; return false; })); },
     // Gloved hands on the guns in view. Loaded by itself with the first gun that hangs on the camera; without the file the guns float as before.
-    loadHands,
+    loadHands, get _hands() { return { geo: hands, mat: handMat }; },
+    // When each sound of a reload belongs, 0 to 1: [[at, name]]. left as in setReload. gun.onCue = (name) => ... is called at the same moments.
+    reloadCues(type, left = 0) { const R = RELOADS[type]; return R ? cuesOf(R, left).map((c) => [...c]) : []; },
     // A standing fighter for a set-up screen: { object3d, setLook(look), setBadge({ name, image }), fall(), leave(), dispose() }. null until loadHuman() is done.
     human(o) { return human ? new Human(o) : null; },
     looks: LOOKS,
@@ -2498,7 +2748,7 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
         if (fallen) { const h = m.part.hips.position, low = clamp01((0.93 - h.y) / 0.76), u = m.hullMat.uniforms.fade.value; shade(t3.x + h.x * s * 1.6, t3.y + 0.012, t3.z, (0.42 + low * 0.55) * s, 0.34 * s, 0.6 * (1 - u)); continue; }
         const up = Math.max(0, t3.y - floorY), r = m.radius * s; shade(t3.x, floorY + 0.01, t3.z, r * (1.1 + up * 0.35), r * (1.1 + up * 0.35), 0.5 / (1 + up * 0.7));
       }
-      updateFx(dt); updateDown(dt);
+      updateFx(dt); updateDown(dt); feelTurn(dt);
       handMat.color.copy(room); for (const m of live) { if (!m.stepped) m.step(dt); m.stepped = false; }
       flushFx();
     },
@@ -2507,7 +2757,7 @@ duct(k, [0.142 * sx, 0, 0.015], 0.083, 0.066, C.striker, { w: 0.024, turn: sx * 
       for (const s of cache.values()) { s.vol?.tex.dispose(); for (const p of Object.values(s.parts)) { p.geo.hull?.dispose(); p.geo.glow?.dispose(); } }
       if (human) { for (const g of Object.values(human.geo)) g.dispose(); human.map.dispose(); human.bumps.dispose(); human.mask.dispose(); human = null; }
       if (hands) for (const g of Object.values(hands)) g.dispose(); handMat.dispose();
-      for (const s of partCache.values()) { s.vol?.tex.dispose(); s.geo.hull?.dispose(); s.geo.glow?.dispose(); } partCache.clear(); cache.clear(); trails.length = 0; sights.length = 0; qMesh.removeFromParent(); debris.removeFromParent(); qGeo.dispose(); qMat.dispose(); puffMesh.removeFromParent(); puffGeo.dispose(); puffMat.dispose(); puffTex.dispose(); chunkGeo.dispose(); debris.material.dispose(); debris.dispose(); atlas.dispose(); detail.dispose(); roomTex.dispose(); noVol.dispose(); stains.clear();
+      for (const s of partCache.values()) { s.vol?.tex.dispose(); s.geo.hull?.dispose(); s.geo.glow?.dispose(); } partCache.clear(); cache.clear(); trails.length = 0; sights.length = 0; qMesh.removeFromParent(); debris.removeFromParent(); casings.removeFromParent(); caseGeo.dispose(); casings.material.dispose(); casings.dispose(); qGeo.dispose(); qMat.dispose(); puffMesh.removeFromParent(); puffGeo.dispose(); puffMat.dispose(); puffTex.dispose(); chunkGeo.dispose(); debris.material.dispose(); debris.dispose(); atlas.dispose(); detail.dispose(); roomTex.dispose(); noVol.dispose(); stains.clear();
     },
   };
 }

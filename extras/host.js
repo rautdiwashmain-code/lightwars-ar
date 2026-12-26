@@ -1,5 +1,6 @@
 // The Ash Host: the one army you fight. Soldiers burnt to coal inside scorched iron, with the fire still under the skin. Six kinds and their king,
 // all made by the same hand, so they are one army, and each with its own outline, weapon and way to fight, so you know them at a glance. Every name and look is our own.
+import { SOULS, dye } from './souls.js?v=48';
 const TAU = Math.PI * 2, LR = Math.PI / 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), M = { metal: 0.85 };
 const IRON = 0x45403c, DARK = 0x26221f, BRONZE = 0x7a4a26, WOOL = 0x3b2a22, RAG = 0x4a1512, EMBER = 0xff5a14;
 /** hp, speed in metres a second, dmg, poise (how much it takes before it staggers) and the way it fights. */
@@ -8,7 +9,7 @@ export const HOST = {
   axe: { id: 202, name: 'Berserker', hp: 84, speed: 2.9, dmg: 9, poise: 60, pts: 180, way: 'spin', right: 'axe', left: 'axe', size: 1.12, bulk: 1.2 },
   gun: { id: 208, name: 'Gunman', hp: 62, speed: 1.6, dmg: 11, poise: 32, pts: 220, way: 'gun', right: 'rifle', size: 1.03, bulk: 0.98 },
   archer: { id: 205, name: 'Archer', hp: 62, speed: 1.7, dmg: 8, poise: 34, pts: 220, way: 'shoot', right: 'bow', size: 1.02, bulk: 0.96 },
-  spear: { id: 209, name: 'Spearman', hp: 80, speed: 2.1, dmg: 10, poise: 42, pts: 200, way: 'spear', right: 'spear', size: 1.08, bulk: 1.02 },
+  spear: { id: 209, name: 'Spearman', hp: 80, speed: 2.1, dmg: 8, poise: 42, pts: 200, way: 'spear', right: 'spear', size: 1.08, bulk: 1.02 },
   bomber: { id: 210, name: 'Bomber', hp: 72, speed: 1.9, dmg: 13, poise: 40, pts: 260, way: 'bomb', right: 'bomb', size: 0.94, bulk: 1.16 },
   shield: { id: 203, name: 'Shield bearer', hp: 130, speed: 1.05, dmg: 12, poise: 95, pts: 300, way: 'wall', right: 'mace', left: 'tower', size: 1.1, bulk: 1.18 },
   stalker: { id: 204, name: 'Assassin', hp: 85, speed: 2.1, dmg: 11, poise: 38, pts: 350, way: 'leap', right: 'sickle', left: 'sickle', size: 1.02, bulk: 0.95 },
@@ -70,6 +71,15 @@ export function createHost(THREE, { people, gear, craft }) {
       ...Array.from({ length: 11 }, (_, i) => { const a = i / 11 * TAU, h = 0.13 + 0.09 * Math.abs(Math.sin(i * 2.7)) + 0.06 * (Math.cos(a) * 0.5 + 0.5), w = 0.017; return [flat([[-w, 0], [w, 0], [w * 0.8, h * 0.72], [i % 3 ? 0 : w * 0.7, h], [-w * 0.8, h * 0.8]], 0.007, 0.003), i % 2 ? DARK : IRON, { at: [Math.sin(a) * 0.113, y + 0.06, Z - Math.cos(a) * 0.133], turn: [-0.2 * Math.cos(a), -a, 0.2 * Math.sin(a) * 0.4], ...M }]; })],
   };
 
+  /** What only one kind has, so that no two share an outline. */
+  const OWNED = {
+    // a long red plume from the crown, and an iron grin
+    sword: (R, y) => [[[[rod(0.013, 0.016, 0.07, 8), BRONZE, { at: [0, y + 0.15, Z + 0.01], ...M }], ...Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [flat([[-0.05 + t * 0.02, 0.05], [0.05 - t * 0.02, 0.05], [0.028 - t * 0.02, -0.07], [-0.028 + t * 0.02, -0.07]], 0.02 - t * 0.012, 0.004), RAG, { at: [0.012 * Math.sin(i * 1.7), y + 0.19 + 0.05 * Math.sin(t * 3) - t * t * 0.42, Z + 0.03 + t * 0.2 + t * (1 - t) * 0.12], turn: [LR * (0.9 - t * 1.05) + 0.2, 0, 0] }]; }), [loft([[y - 0.14, 0.06, 0.098, Z - 0.006], [y - 0.09, 0.08, 0.112, Z - 0.004], [y - 0.045, 0.088, 0.12, Z - 0.002]], 22, () => 0, -1.15, 1.15), IRON, M], ...[-2, -1, 0, 1, 2].map((i) => [box(0.013, 0.02, 0.006), 0x0a0706, { at: [i * 0.018, y - 0.088 + i * i * 0.003, Z - 0.114 + Math.abs(i) * 0.007] }])], 'head']],
+    // a fan of bronze from ear to ear
+    shield: (R, y) => [[Array.from({ length: 13 }, (_, i) => { const a = (i - 6) * 0.2; return [flat([[-0.016, 0], [0.016, 0], [0.023, 0.13], [0, 0.155], [-0.023, 0.13]], 0.012, 0.004), i % 2 ? RAG : BRONZE, { at: [Math.sin(a) * 0.105, y + 0.03 + Math.cos(a) * 0.085, Z], turn: [0, 0, -a], metal: i % 2 ? 0 : 0.8 }]; }), 'head']],
+    // two chimneys on his back, with the fire looking out
+    brute: (R, y) => [[two((s) => [[rod(0.05, 0.062, 0.42, 14), DARK, { at: [s * 0.14, 1.6, 0.19], turn: [0.2, 0, -s * 0.16], ...M }], [ring(0.052, 0.012, 18), BRONZE, { at: [s * 0.173, 1.805, 0.232], turn: [LR + 0.2, 0, 0], ...M }], [new THREE.IcosahedronGeometry(0.042, 1), 0xffc46a, { at: [s * 0.173, 1.81, 0.232], lit: 1 }]]), 'chest']],
+  };
   /** What each kind wears: [pieces, bone, blend?]. */
   const DRESS = {
     sword: (R, y) => [[[...cuirass(1, IRON, -0.95, TAU - 2.1), [ring(0.205, 0.014, 26), 0x2e1c12, { at: [0, 1.27, 0], turn: [LR, 0.75, 0], size: [1.02, 0.74, 1.5] }]], 'chest'], [HELM.open(y), 'head'], [[...belt(1), ...tassets([0.5, 1.6, 4.2])], 'hips'], [[[rag(-0.75, 0.75, 0.19, 0.16, 0.965, 0.46, 1), WOOL], [rag(1.6, 4.7, 0.19, 0.16, 0.965, 0.5, 4), RAG]], 'hips', legs], [pauldron(R, 1), 'armR'], [bracer(R, 'R'), 'foreR'], [[...straps(R, 'foreL', 'handL', [0.3, 0.5, 0.7, 0.9], 0.044)], 'foreL'], [greave(R, 'R'), 'shinR'], [straps(R, 'shinL', 'footL', [0.2, 0.36, 0.52, 0.68], 0.072), 'shinL'], [boot(R, 'R'), 'footR'], [boot(R, 'L'), 'footL']],
@@ -100,19 +110,19 @@ export function createHost(THREE, { people, gear, craft }) {
   };
   const ARMS = {};
   function arm(kind, K) {
-    const w = K.right, W = OWN[w] || gear.WEAPONS[w]; ARMS[kind] ||= gear.forge([...(w === 'axe' ? [...W.make(0x5c5652, BRONZE).filter((_, i) => i !== 2), [blade([[0.5, 0.012], [0.475, 0.05], [0.4, 0.115], [0.375, 0.15], [0.46, 0.178], [0.56, 0.182], [0.65, 0.162], [0.69, 0.12], [0.64, 0.06], [0.63, 0.012]], 0.016), 0x5c5652, M], [blade([[0.54, -0.012], [0.53, -0.05], [0.565, -0.085], [0.6, -0.05], [0.6, -0.012]], 0.016), DARK, M]] : W.make(kind === 'king' || kind === 'captain' ? 0x6b6560 : 0x5c5652, BRONZE)), ...(w === 'great' ? Array.from({ length: kind === 'king' ? 9 : 4 }, (_, i) => [box(0.02, 0.006, 0.05), EMBER, { at: [Math.sin(i * 2.3) * 0.02, 0, -0.32 - i * (kind === 'king' ? 0.1 : 0.2)], turn: [0, Math.sin(i * 4.1) * 0.9, 0], lit: 1 }]) : []), ...(w === 'hammer' ? [-1, 1].map((s) => [box(0.02, 0.09, 0.09), EMBER, { at: [s * 0.185, 0, -0.93], lit: 0.9 }]) : [])]); return { o: gear.mesh(ARMS[kind]), ...W };
+    const w = K.right, W = OWN[w] || gear.WEAPONS[w]; ARMS[kind] ||= gear.forge(dye([...(w === 'axe' ? [...W.make(0x5c5652, BRONZE).filter((_, i) => i !== 2), [blade([[0.5, 0.012], [0.475, 0.05], [0.4, 0.115], [0.375, 0.15], [0.46, 0.178], [0.56, 0.182], [0.65, 0.162], [0.69, 0.12], [0.64, 0.06], [0.63, 0.012]], 0.016), 0x5c5652, M], [blade([[0.54, -0.012], [0.53, -0.05], [0.565, -0.085], [0.6, -0.05], [0.6, -0.012]], 0.016), DARK, M]] : W.make(kind === 'king' || kind === 'captain' ? 0x6b6560 : 0x5c5652, BRONZE)), ...(w === 'great' ? Array.from({ length: kind === 'king' ? 9 : 4 }, (_, i) => [box(0.02, 0.006, 0.05), EMBER, { at: [Math.sin(i * 2.3) * 0.02, 0, -0.32 - i * (kind === 'king' ? 0.1 : 0.2)], turn: [0, Math.sin(i * 4.1) * 0.9, 0], lit: 1 }]) : []), ...(w === 'hammer' ? [-1, 1].map((s) => [box(0.02, 0.09, 0.09), EMBER, { at: [s * 0.185, 0, -0.93], lit: 0.9 }]) : [])], kind)); return { o: gear.mesh(ARMS[kind]), ...W };
   }
 
   const pair = { sword: { R: [0.27, -0.12, -0.3], L: [-0.25, -0.26, -0.3] }, axe: { R: [0.33, 0.0, -0.22], L: [-0.33, 0.0, -0.22] }, gun: { R: [0.15, -0.16, -0.22], L: [-0.03, -0.06, -0.46] }, spear: { R: [0.24, -0.16, -0.2], L: [0.02, -0.1, -0.5] }, bomber: { R: [0.3, -0.05, -0.28], L: [-0.24, -0.22, -0.3] }, mage: { R: [0.33, -0.08, -0.3], L: [-0.3, -0.02, -0.3] }, stalker: { R: [0.27, -0.2, -0.27], L: [-0.27, -0.2, -0.27] }, archer: { R: [0.12, 0.06, -0.24], L: [-0.1, 0.1, -0.52] } };
   const POINT = { gun: [-0.28, 0.22, -1], spear: [-0.12, 0.12, -1], bomber: [0, 0.2, -1], mage: [0.05, 1, -0.12], axe: [0.25, 0.75, -0.5], sword: [0.1, 0.7, -0.75] };
   /** One soldier of the Host. Answers the body and everything the fight needs to know about it. */
   function make(kind, o = {}) {
-    const K = { ...HOST[kind], ...o }, size = K.size * (o.size || K.lone ? 1 : rnd(0.97, 1.04)), body = people.body({ size, bulk: K.bulk, head: K.head, look: { skin: 'brown', hair: 'shaved', hairColor: 'black', beard: 'none', shirt: 'grey', style: 'ash', tone: kind === 'stalker' ? 0x2e2622 : WOOL, glow: EMBER, eyes: 0xffa02a, seed: rnd(0, 9) } }), R = body.rest, mat = gear.skin(), U = mat.uniforms; body.u.eyesK.value = 2.6;
-    U.fine.value = 1; U.clean.value = 0.6; U.ember.value = kind === 'king' ? 1 : kind === 'stalker' ? 0.35 : 0.8; U.aura.value.set(EMBER); U.auraK.value = kind === 'king' ? 0.16 : 0.09; gear.suit(body, 'host-' + kind, () => DRESS[kind](R, R.head.y + 0.115), mat);
+    const Q = SOULS[kind], K = { ...HOST[kind], ...o }, size = K.size * (o.size || K.lone ? 1 : rnd(0.97, 1.04)), body = people.body({ size, bulk: K.bulk, head: K.head, look: { skin: 'brown', hair: 'shaved', hairColor: 'black', beard: 'none', shirt: 'grey', style: 'ash', tone: Q.skin ?? Q.wool, glow: Q.glow, eyes: Q.eyes ?? Q.glow, seed: rnd(0, 9) } }), R = body.rest, mat = gear.skin(), U = mat.uniforms; body.u.eyesK.value = 2.6;
+    U.fine.value = 1; U.clean.value = 0.6; U.ember.value = kind === 'king' ? 1 : kind === 'stalker' ? 0.35 : 0.8; U.aura.value.set(Q.glow); U.hot.value.set(Q.glow); U.auraK.value = kind === 'king' ? 0.16 : 0.09; gear.suit(body, 'host-' + kind, () => dye([...DRESS[kind](R, R.head.y + 0.115), ...(OWNED[kind]?.(R, R.head.y + 0.115) || [])], kind), mat);
     const big = !!K.left && K.left !== 'tower', W = arm(kind, K), bow = K.right === 'bow', hold = body.hold_(bow ? 'L' : 'R', W, bow ? [-0.05, 0, -1] : POINT[kind] ? POINT[kind] : kind === 'brute' ? [-0.2, 0.7, -0.6] : big ? [0.2, 0.55, -0.8] : W.two ? [-0.42, 0.62, -0.55] : [-0.14, 0.78, -0.62], kind === 'king' ? 1.12 : 1), mats = [mat, hold.mat], isTwo = !!W.two && !K.left;
-    if (big) mats.push(body.hold_('L', arm(kind, K), [-0.2, 0.55, -0.8]).mat); if (K.left === 'tower') mats.push(body.hold_('L', { o: gear.mesh((ARMS.tower ||= gear.forge(tower()))) }, [0, 0, -1]).mat); for (const m of mats) { m.uniforms.fine.value = 1; m.uniforms.ember.value = U.ember.value * 0.8; }
+    if (big) mats.push(body.hold_('L', arm(kind, K), [-0.2, 0.55, -0.8]).mat); if (K.left === 'tower') mats.push(body.hold_('L', { o: gear.mesh((ARMS.tower ||= gear.forge(dye(tower(), 'shield')))) }, [0, 0, -1]).mat); for (const m of mats) { m.uniforms.fine.value = 1; m.uniforms.hot.value.set(Q.glow); m.uniforms.ember.value = U.ember.value * 0.8; }
     body.guard = pair[kind] || { R: [0.23, -0.17, -0.31], L: K.left === 'tower' ? [-0.06, -0.12, -0.42] : isTwo ? [0.05, -0.1, -0.4] : [-0.2, -0.14, -0.33] };
-    const cape = kind === 'king' || kind === 'captain' ? new Cape(body, { cape: kind === 'king' ? 0x431512 : RAG, trim: 0x1c1310 }, mat) : null;
+    const cape = kind === 'king' || kind === 'captain' ? new Cape(body, { cape: kind === 'king' ? 0x431512 : Q.rag, trim: Q.dark }, mat) : null;
     return { K, kind, body, mats, two: isTwo, bow, reach: (bow ? 0.6 : W.reach) * size, size, cape, step(dt) { if (!cape) return; cape.m.visible = body.o.visible; cape.wind = 1 + body.speed * 0.4; cape.step(dt); }, free() { cape?.free(); } };
   }
   /** A thing to throw. */

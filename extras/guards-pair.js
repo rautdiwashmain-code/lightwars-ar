@@ -1,15 +1,15 @@
-// The two guards on their own, without waves or enemies: for friend matches, where the people they fight are real and only seen through the camera.
-// createPair() is cheap. load() fetches the body once; make('pride' | 'silence') then gives one guard to place, move and time blows with.
-// Everything is in room coordinates: y up, the floor at `floor`. A guard walks inside its group g, which itself stays at zero, because cape and scarf
-// are moving cloth. To turn the whole picture with the phone, put g in a parent and turn the parent.
-import { createPeople } from './people.js?v=47';
-import { createGear } from './gear.js?v=47';
-import { createGrowls } from './growls.js?v=47';
-import { createWorkshop } from './workshop.js?v=47';
-import { createGuards, createGuardFight, GUARDS } from './guards.js?v=47';
-import { strike } from './moves.js?v=47';
+// Blitz on his own, without waves or enemies: for friend matches, where the people he fights are real and only seen through the camera.
+// createPair() is cheap. load() fetches the body once; make('blitz') then gives one guard to place, move and time blows with.
+// Everything is in room coordinates: y up, the floor at `floor`. A guard walks inside its group g, which itself stays at zero, because his coat
+// is moving cloth. To turn the whole picture with the phone, put g in a parent and turn the parent.
+import { createPeople } from './people.js?v=48';
+import { createGear } from './gear.js?v=48';
+import { createGrowls } from './growls.js?v=48';
+import { createWorkshop } from './workshop.js?v=48';
+import { createGuards, createGuardFight, GUARDS } from './guards.js?v=48';
+import { MOVES, strike } from './moves.js?v=48';
 
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ROAM = 1.3;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ROAM = 1.3, pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 /** vis: visuals module, snd: the page's sound object, floor: height of the floor under the eyes (negative), eye(): where the player looks from. */
 export function createPair(THREE, { vis, snd, floor = -1.45, eye = () => new THREE.Vector3(), buzz = () => {} }) {
@@ -19,11 +19,11 @@ export function createPair(THREE, { vis, snd, floor = -1.45, eye = () => new THR
   const load = () => (busy ||= (async () => { if (!vis || !(await vis.loadHuman())) throw new Error('No body'); gear = createGear(THREE, { lamp, room: () => tint }); sound = createGrowls({ snd, eye }); })().catch((e) => { busy = null; throw e; }));
 
   function make(kind) {
-    if (!gear) throw new Error('Call load() first'); const d = GUARDS.find((q) => q.way === kind), g = new THREE.Group(), people = createPeople(THREE, { vis, scene: g, floor }), craft = createWorkshop(THREE, { gear, scene: g, floor }), hero = createGuards(THREE, { people, gear, craft }).make(d), body = hero.body, pride = kind === 'pride';
-    const bonePos = (b, n, out) => out.setFromMatrixPosition(b.bone[n].matrixWorld), S = { shake: 0 }, jobs = []; let T = 0, gone = false, dead = 0, ended = null, home = new V3(0, floor, -3), aimT = 0, standing = null, fade = 0;
+    if (!gear) throw new Error('Call load() first'); const d = GUARDS.find((q) => q.way === kind) || GUARDS[0], g = new THREE.Group(), people = createPeople(THREE, { vis, scene: g, floor }), craft = createWorkshop(THREE, { gear, scene: g, floor }), hero = createGuards(THREE, { people, gear, craft }).make(d), body = hero.body;
+    const bonePos = (b, n, out) => out.setFromMatrixPosition(b.bone[n].matrixWorld), S = { shake: 0 }, jobs = []; let T = 0, gone = false, dead = 0, ended = null, home = new V3(0, floor, -3), aimT = 0, standing = null, fade = 0, greet = 0;
     const e = { hero, body, name: d.name, size: d.size, x: 0, z: -3, y: 0, yaw: Math.PI, rest: 1, foe: null, pos: new V3(), at_: () => bonePos(body, 'spine1', new V3()) };
     /** Whoever is being fought. There is no body of ours there, only a place. */
-    const ghost = { ghost: true, size: 1, hp: 1e9, x: 0, z: 0, y: 0, pos: new V3(), body: { jolt() {}, act: null, flip: 0 }, at_: () => ghost.pos.clone() };
+    const ghost = { ghost: true, size: 1, hp: 1e9, x: 0, z: 0, y: 0, pos: new V3(), body: { jolt() {}, act: null, flip: 0 }, at_: () => ghost.pos.clone() }, shade = { ...ghost, pos: new V3(), at_: () => shade.pos.clone() }; // shade: thin air within his reach, for the forms he does while he waits
     // light and smoke, in this guard's own group
     const shows = [], canvas = make.glow ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), f = x.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, '#fff'); f.addColorStop(0.3, '#fff9'); f.addColorStop(1, '#fff0'); x.fillStyle = f; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
     const glow = (color) => new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), show = (m, life, f) => { g.add(m); shows.push({ m, t: 0, life, f }); return m; }, drop = (q) => { q.m.removeFromParent(); if (!q.m.isSprite) q.m.geometry.dispose(); q.m.material.dispose(); };
@@ -41,26 +41,29 @@ export function createPair(THREE, { vis, snd, floor = -1.45, eye = () => new THR
     const me = {
       kind, name: d.name, title: d.title, colour: d.glow, g, height: 1.8 * d.size, /** The middle of the body now, a new vector. */ get at() { return e.at_(); }, get state() { return dead ? 'down' : e.trick?.name || (body.act ? 'act' : 'stand'); },
       /** Where he belongs. He walks or runs there; the first call puts him there at once, in a flash of light. */
-      moveTo(v) { home.set(v.x, floor, v.z); if (!me.placed) { me.placed = true; e.x = v.x; e.z = v.z; e.yaw = Math.atan2(e.x, e.z); e.y = pride ? 2.2 : 0; put(); ringOf(e.x, e.z, 2.2, d.glow, 0.9); spark(e.at_(), 3, d.glow, 0.5); sound.play('gate', e.at_(), { volume: 0.8, rate: pride ? 0.6 : 1.3 }); if (!pride) { fight.flip(e); e.y = 0; } } },
+      moveTo(v) { home.set(v.x, floor, v.z); if (!me.placed) { me.placed = true; e.x = v.x; e.z = v.z; e.yaw = Math.atan2(e.x, e.z); e.y = 0; put(); ringOf(e.x, e.z, 2.2, d.glow, 0.9); spark(e.at_(), 3, d.glow, 0.5); sound.play('gate', e.at_(), { volume: 0.8, rate: 0.7 }); fight.flip(e); greet = 1.6; } },
       /** Whom or what he looks at. */ face(v) { at(v); },
-      /** A blow that lands on v after ms. Silence fires then, Pride strikes the air so hard that it arrives. big: the heavy one. */
+      /** A blow at v that lands after ms. He strikes the air so hard that it arrives. big: the heavy one. */
       attack(v, ms = 900, big = false) {
-        if (dead) return; at(v); standing = null; hero.proud(false); aimT = 0.6; const s = Math.max(0.15, ms / 1000);
-        if (pride) { body.act = null; const m = big ? 'slam' : Math.random() < 0.5 ? 'swat' : 'punch', M = { slam: [1.6, 0.6], swat: [0.85, 0.48], punch: null }[m] || [0.7, 0.5], go_ = () => { if (dead || gone) return; strike(body, m, { pace: clamp(M[0] * M[1] / Math.min(s, 1.4), 0.4, 3) }); }, wait = Math.max(0, s - 1.4); wait ? later(wait, go_) : go_();
-          if (big) spark(e.at_(), 2.4, d.glow, s); later(s, () => { if (dead || gone) return; const a = bonePos(body, 'handR', new V3()), dir = ghost.pos.clone().sub(a), l = dir.length(); ringOf(e.x, e.z, big ? 3 : 1.5, d.glow, 0.6); sound.play('thud', a, { rate: big ? 0.45 : 0.7, volume: 1.3 }); dir.normalize(); const w = show(new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 40), glow(d.glow)), 0.3, (q, k) => { q.position.copy(a).addScaledVector(dir, l * k); q.scale.setScalar((big ? 0.8 : 0.4) * (0.5 + k)); q.material.opacity = 1 - k * 0.7; }); w.lookAt(ghost.pos); w.position.copy(a); }); }
-        else { e.rounds = 12; for (const t of big ? [-0.24, -0.12, 0] : [0]) later(Math.max(0, s + t), () => { if (!dead && !gone) { e.rounds = Math.max(e.rounds, 3); fight.shoot(e, 0, ghost); } }); }
+        if (dead) return; at(v); standing = null; hero.proud(false); fight.drop(e); aimT = 0.6; const s = Math.max(0.15, ms / 1000), run = Math.min(0.24, s * 0.35);
+        const m = pick(big ? ['m_tornado', 'm_spin', 'm_axe'] : ['m_palm', 'm_cross', 'm_round', 'm_side']), M = MOVES[m], need = clamp(M.d * M.hit, 0.18, 0.6), at_ = Math.max(0, s - run - need), blow = () => { if (!dead && !gone) { sound.play('whoosh', e.at_(), { rate: big ? 0.7 : 1.1, volume: 0.8 }); strike(body, m, { pace: M.d * M.hit / need }); } };
+        if (at_ > 0.5) strike(body, 'm_scorn', { pace: 1.2 / at_ }); at_ > 0.03 ? later(at_, blow) : blow(); if (big) spark(e.at_(), 2, d.glow, s);
+        later(s - run, () => { if (dead || gone) return; const a = e.at_(), dir = ghost.pos.clone().sub(a), l = dir.length(); dir.normalize(); ringOf(e.x, e.z, big ? 2.6 : 1.4, d.glow, 0.5); sound.play('thud', a, { rate: big ? 0.5 : 0.85, volume: 1.2 }); for (let i = 0; i < (big ? 3 : 1); i++) { const w = show(new THREE.Mesh(new THREE.RingGeometry(0.76, 1, 40), glow(i % 2 ? 0xffffff : d.glow)), run + i * 0.06, (q, k) => { q.position.copy(a).addScaledVector(dir, l * k); q.scale.setScalar((big ? 0.62 : 0.34) * (0.5 + k)); q.material.opacity = 1 - k * 0.6; }); w.position.copy(a); w.lookAt(ghost.pos); } });
       },
       /** Stands at v as a wall, looking the way of face(). */ guard(v) { if (dead) return; standing = v.clone(); home.set(v.x, floor, v.z); },
-      /** Hit by a shot. Pride hardly notices. */ flinch(side = 0) { if (!dead) { body.jolt(pride ? 0.18 : 0.8, side); spark(e.at_(), 0.6, 0xffffff, 0.12); } },
-      /** Beaten: he falls, and goes out like a light. done() runs when nothing is left. */ fall(done) { if (dead) return; dead = 0.001; ended = done; fight.drop(e); body.act = null; body.speed = 0; e.y = 0; put(); body.fall(); sound.play('dying', e.at_(), { rate: pride ? 0.55 : 0.8 }); },
+      /** Hit by a shot. */ flinch(side = 0) { if (!dead) { body.jolt(0.45, side); spark(e.at_(), 0.6, 0xffffff, 0.12); } },
+      /** Beaten: he falls, and goes out like a light. done() runs when nothing is left. */ fall(done) { if (dead) return; dead = 0.001; ended = done; fight.drop(e); body.act = null; body.speed = 0; e.y = 0; put(); body.fall(); sound.play('dying', e.at_(), { rate: 0.7 }); },
       /** His time is over: he leaves in a flash. */ leave(done) { if (dead) return; dead = 9; fade = 0.001; ended = done; sound.play('gate', e.at_(), { rate: 1.3, volume: 0.6 }); spark(e.at_(), 2.6, d.glow, 0.5); },
       /** How far along the ray he is hit, or null. dir has length 1. */
       ray(o, dir) { if (dead || !me.placed) return null; let best = null; const a = new V3(), b = new V3(), u = new V3(), w = new V3(), p = new V3(); for (const [n, m, r] of BOUNDS) { bonePos(body, n, a); bonePos(body, m, b); if (m === 'head') b.y += 0.13 * d.size; u.subVectors(b, a); w.subVectors(o, a); const uu = u.dot(u), ud = u.dot(dir), wu = w.dot(u), wd = w.dot(dir), k = uu - ud * ud; let s = k > 1e-6 ? clamp((wu - ud * wd) / k, 0, 1) : 0; const t = Math.max(0, s * ud - wd); s = clamp((t * ud + wu) / (uu || 1), 0, 1); p.copy(o).addScaledVector(dir, t).sub(a).addScaledVector(u, -s); if (t > 0.05 && p.length() < r * d.size && (best === null || t < best)) best = t; } return best; },
       update(dt, look = eye()) {
         if (gone) return; dt = Math.min(dt, 0.06); T += dt; const up = g.parent; g.removeFromParent(); g.updateMatrixWorld(true); // worked out at zero, whatever the parent is turned to
         for (const j of [...jobs]) if (j[0] <= T) { jobs.splice(jobs.indexOf(j), 1); j[1](); }
-        if (!dead) { aimT -= dt; if (pride) { if (e.y > 0) { e.y = Math.max(0, e.y - dt * (0.5 + e.y * 1.5)); if (!e.y) { hero.proud(!!standing); ringOf(e.x, e.z, 2.4, d.glow, 0.8); sound.play('thud', e.pos, { rate: 0.5, volume: 1.4 }); } } else if (!body.act && Math.hypot(home.x - e.x, home.z - e.z) > 0.25) { hero.proud(false); go(e, home.x, home.z, 1.6, dt, { turn: 3 }); } else { body.speed *= Math.exp(-6 * dt); if (!body.act) hero.proud(aimT < -1.2); face(e, dt, 4, toGhost()); } }
-          else if (!e.trick && Math.hypot(home.x - e.x, home.z - e.z) > ROAM + 0.4) { body.act = null; go(e, home.x, home.z, 5.2, dt, { turn: 9 }); } else fight.fight(e, ghost, dt); body.landed = null; }
+        if (!dead) { aimT -= dt; greet -= dt; const off = Math.hypot(home.x - e.x, home.z - e.z);
+          if (greet > 0) { if (!body.act) hero.proud(true); face(e, dt, 5, Math.atan2(e.x, e.z)); fight.stand(e, 0); } // arms folded: first he looks at you
+          else if (!e.trick && !body.act && off > (standing ? 0.25 : ROAM + 0.4)) { hero.proud(false); go(e, home.x, home.z, off > 2 ? 5.2 : 2.2, dt, { turn: 9 }); }
+          else { if (!e.trick && !body.act && !e.combo) { hero.proud(!!standing || aimT < -1.2 && aimT > -2.6); if (!standing && aimT < -2.8) { aimT = 0; hero.proud(false); const a = toGhost(); shade.x = e.x - Math.sin(a) * 0.8; shade.z = e.z - Math.cos(a) * 0.8; shade.pos.set(shade.x, floor + 1.2, shade.z); fight.form(e, shade); } } fight.fight(e, e.combo ? shade : ghost, dt); }
+          const L = body.landed; body.landed = null; L?.(); }
         else if (!fade && (dead += dt) > 1.7) fade = 0.001;
         body.step(dt); if (dead < 9 || !fade) { if (dead) { body.o.position.y = floor; body.pose(); body.o.updateMatrixWorld(true); } else put(); } hero.step(dt, look);
         if (fade) { fade = Math.min(1, fade + dt * 1.6); body.u.fade_.value = fade; for (const m of hero.mats) m.uniforms.fade.value = fade; if (fade >= 1) { up?.add(g); const f = ended; me.remove(); f?.(); return; } } else body.u.fade_.value = 0;

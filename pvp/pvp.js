@@ -1,12 +1,12 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=47';
-import { keeperTarget, GUARD_MODES } from './summons.js?v=47';
-import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=47';
-import { Radar, RADAR } from './radar.js?v=47';
-import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=47';
-import { watchRush, chargeDetector } from './rush.js?v=47';
-import { Lines, LINE } from './modes.js?v=47';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=47';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=48';
+import { keeperTarget, GUARD_MODES } from './summons.js?v=48';
+import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=48';
+import { Radar, RADAR } from './radar.js?v=48';
+import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=48';
+import { watchRush, chargeDetector } from './rush.js?v=48';
+import { Lines, LINE } from './modes.js?v=48';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=48';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
@@ -564,7 +564,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       const s = room?.state, p = me(), on = !!s?.rules?.extras?.guards && GUARD_MODES.includes(s.mode);
       return { on, up: p?.keeper?.kind ?? null, wait: on ? Math.max(0, (p?.keeperWait || 0) - (performance.now() - (room.stateAt ?? 0))) : 0 };
     },
-    /** Call a guard: 'pride' or 'silence'. Returns null when asked for, or why not. `target` is a player id; without it, whoever is under the crosshair. */
+    /** Call a guard: 'blitz'. Returns null when asked for, or why not. `target` is a player id; without it, whoever is under the crosshair. */
     summon(kind, target = null) {
       const g = api.guardsReady();
       const why = !g.on ? 'off' : room.state.phase !== 'live' || !me()?.alive ? 'out' : g.up ? 'one_at_a_time' : g.wait > 0 ? 'not_ready' : null;
