@@ -1,7 +1,9 @@
 /*
- * LightWars audio: every sound is synthesized here, in code.
- * No asset files, no network, no dependencies.
- * The one exception is two short voice lines, embedded near the end of this file. Load it as a plain <script>, or inline it.
+ * LightWars audio: sounds are synthesized here, in code. No dependencies.
+ * The gunshots are recordings: lightwars-guns.mp3 beside this file, real shots from
+ * The Free Firearm Sound Library (Still North Media, CC0). Until it has loaded, or if it cannot, the
+ * synthesized shots play instead.
+ * Two short voice lines are embedded near the end of this file. Load it as a plain <script>, or inline it.
  *
  *   LWAudio.unlock()                          call inside a click/touchend handler (Start button)
  *   LWAudio.play(name, {pan, volume, rate})   one-shot. pan -1 (left) .. 1 (right)
@@ -758,12 +760,25 @@
    * Player
    * ---------------------------------------------------------------------------------------- */
   const classic = !!root.LW_CLASSIC_MUSIC; // set before this file loads: menu, battle and boss each get their own track
+  const here = root.document && root.document.currentScript && root.document.currentScript.src;
   const synth = createSynth(classic);
   const Ctx = root.AudioContext || root.webkitAudioContext;
   const sounds = {};  // name -> AudioBuffer[] (takes)
   const songs = {};   // name -> AudioBuffer[] (layers)
   const volume = { master: 1, sfx: 1, music: 0.5 };
   const SCENES = ['menu', 'battle', 'boss'];
+  // Seconds of each take in lightwars-guns.mp3, counted from the click at its start.
+  const GUN_CLIPS = {
+    fire: [[0.1, 0.72], [0.94, 0.72], [1.78, 0.72]],
+    ar15_shot: [[2.62, 0.67], [3.41, 0.67], [4.2, 0.67]],
+    ak47_shot: [[4.99, 0.77], [5.88, 0.77], [6.77, 0.77]],
+    scar_shot: [[7.66, 0.77], [8.55, 0.77], [9.44, 0.77]],
+    mg_shot: [[10.33, 0.62], [11.07, 0.62], [11.81, 0.62]],
+    deagle_shot: [[12.55, 1.17], [13.84, 1.17], [15.13, 1.17]],
+    scatter_shot: [[16.42, 1.17], [17.71, 1.17]],
+    rail_shot: [[19.0, 1.27]],
+  };
+  const GUN_LEVEL = { fire: 0.74, ar15_shot: 0.76, ak47_shot: 0.82, scar_shot: 0.84, mg_shot: 0.7, deagle_shot: 0.95, scatter_shot: 0.95, rail_shot: 0.9 };
   const MAX_VOICES = 24;
   const COOLDOWN = { rush: 12, lucas_dead: 4 }; // seconds, shared by all callers
   const LONG_DUCK = { win: 2.6, lose: 2.6, rush: 3.6, lucas_dead: 2.4 };
@@ -775,6 +790,7 @@
   let ctx = null, bus = null, muted = false, unlocked = false, sessionType = 'playback';
   let songWanted = 'off', song = null, energy = 0.5;
   const voices = new Set(), loops = new Set(), lastStart = {};
+  const recorded = {}, lastShot = {}; // guns with a real recording; the newest shot of each gun
 
   const num = (x, d, lo, hi) => (typeof x === 'number' && isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d);
   const visible = () => root.document.visibilityState !== 'hidden';
@@ -847,6 +863,7 @@
       return b;
     });
     if (job.kind === 'music') { songs[job.name] = buffers; syncSong(); return; }
+    if (recorded[job.name]) return;
     (sounds[job.name] = sounds[job.name] || [])[job.take] = buffers[0];
     loops.forEach((l) => { if (l.name === job.name) l.start(); });
   }
@@ -874,6 +891,32 @@
       worker.onerror = (e) => { e.preventDefault(); fallBack(); };
     } catch (e) { worker = null; onMain(); }
   });
+
+  // Swap the synthesized shots for the recorded ones. The click tells where the sound really starts,
+  // because browsers add different amounts of silence in front of an MP3.
+  function loadGuns(tries) {
+    const Off = root.OfflineAudioContext || root.webkitOfflineAudioContext;
+    if (!Ctx || !Off || !here || !root.fetch) return;
+    root.fetch(here.replace(/[^/]*$/, '') + 'lightwars-guns.mp3' + (here.match(/\?.*$/) || [''])[0])
+      .then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.arrayBuffer(); })
+      .then((bytes) => new Promise((ok, no) => new Off(1, 1, 44100).decodeAudioData(bytes, ok, no)))
+      .then((b) => {
+        const x = b.getChannelData(0), sr = b.sampleRate, end = Math.round(0.19 * sr);
+        let click = 0;
+        for (let i = 1; i < end; i++) if (Math.abs(x[i]) > Math.abs(x[click])) click = i;
+        if (Math.abs(x[click]) < 0.2) throw new Error('no start click');
+        for (const name in GUN_CLIPS) {
+          sounds[name] = GUN_CLIPS[name].map(([at, d]) => {
+            const from = click + Math.round(at * sr), out = new AudioBuffer({ numberOfChannels: 1, length: Math.round(d * sr), sampleRate: sr });
+            const y = out.getChannelData(0), g = GUN_LEVEL[name];
+            for (let i = 0; i < y.length; i++) y[i] = (x[from + i] || 0) * g;
+            return out;
+          });
+          recorded[name] = true;
+        }
+      })
+      .catch((e) => { if (tries > 1) setTimeout(() => loadGuns(tries - 1), 4000); else console.warn('LWAudio: gun recordings did not load', e); });
+  }
 
   function loadVoice(name) { // decoding needs no tap; if it fails, the backing plays alone
     try {
@@ -987,6 +1030,11 @@
     voices.add(v.src);
     v.src.onended = () => { voices.delete(v.src); (v.pan || v.g).disconnect(); };
     v.src.start();
+    if (GUN_LEVEL[name]) { // the next shot pushes the last one's echo down, so fast fire stays crisp
+      const last = lastShot[name];
+      if (last && voices.has(last.src)) last.g.gain.setTargetAtTime(last.level * 0.3, now, 0.02);
+      lastShot[name] = { src: v.src, g: v.g, level: o.volume };
+    }
     if (voiceBuffers[name]) {
       const c = chain(voiceBuffers[name], { pan: o.pan * 0.5, volume: o.volume, rate: 1 }, false, bus.sfx);
       c.src.onended = () => (c.pan || c.g).disconnect();
@@ -1076,6 +1124,7 @@
     lucas_dead: { at: 0.3, mp3: VOICE_LUCAS },
   };
   Object.keys(VOICES).forEach(loadVoice);
+  loadGuns(3);
 
   root.LWAudio = {
     unlock: onTap,
@@ -1128,7 +1177,7 @@
     otherApp(on) { outside = !!on; applySession(); if (ctx) syncSong(); syncOwn(); },
     ready,
     names: { play: synth.sfxNames, loop: synth.loopNames, music: SCENES },
-    get state() { return { unlocked, context: ctx ? ctx.state : 'none', muted, volume: Object.assign({}, volume), music: player ? 'own' : song ? song.name : 'off', ownAt: player ? player.el.currentTime : null, ownPlaying: !!player && !player.el.paused, ownSeeking: !!player && player.el.seeking, ownLength: player ? player.el.duration || 0 : 0, intensity: energy }; },
+    get state() { return { recorded: Object.keys(recorded).length, unlocked, context: ctx ? ctx.state : 'none', muted, volume: Object.assign({}, volume), music: player ? 'own' : song ? song.name : 'off', ownAt: player ? player.el.currentTime : null, ownPlaying: !!player && !player.el.paused, ownSeeking: !!player && player.el.seeking, ownLength: player ? player.el.duration || 0 : 0, intensity: energy }; },
     // For meters and tests: an analyser on the final output, or null before the first tap.
     tap() { if (!ctx) return null; const a = ctx.createAnalyser(); bus.limiter.connect(a); return a; },
   };

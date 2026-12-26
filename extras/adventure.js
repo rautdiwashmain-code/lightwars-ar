@@ -1,16 +1,16 @@
 // Adventure: a mode for one player. The Ash Host climbs out of your floor, wave after wave, and every eighth wave one of its five lords comes. You carry every gun,
 // call artillery, and call your guard, Blitz, to fight beside you. lw-extras.js calls the hooks returned here.
 // Nothing is loaded or drawn until the mode is started.
-import { createPeople } from './people.js?v=51';
-import { createGear } from './gear.js?v=51';
-import { createGrowls } from './growls.js?v=51';
-import { strike } from './moves.js?v=51';
-import { createLastStand } from './laststand.js?v=51';
-import { createWorkshop } from './workshop.js?v=51';
-import { createGuards, createGuardFight, GUARDS } from './guards.js?v=51';
-import { createHost, LORDS } from './host.js?v=51';
-import { SOULS, createTricks } from './souls.js?v=51';
-import { createShadows } from './shadows.js?v=51';
+import { createPeople } from './people.js?v=52';
+import { createGear } from './gear.js?v=52';
+import { createGrowls } from './growls.js?v=52';
+import { strike } from './moves.js?v=52';
+import { createLastStand } from './laststand.js?v=52';
+import { createWorkshop } from './workshop.js?v=52';
+import { createGuards, createGuardFight, GUARDS } from './guards.js?v=52';
+import { createHost, LORDS } from './host.js?v=52';
+import { SOULS, createTricks } from './souls.js?v=52';
+import { createShadows } from './shadows.js?v=52';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SLOTS = ['pulse', 'scar', 'ak47', 'deagle', 'mg', 'launcher', 'khukuri'];

@@ -1,12 +1,12 @@
 // Everything extra around the game: Gun Game, Zombie Night and Boss Fight on screen, best-moment clips, death lines,
 // ranks with a daily mission, festival events, floor power-ups, the giant drone, the kill replay and Defend the temple. The page calls the hooks returned by create(); without this file it plays as before.
-import { createClips } from './clips.js?v=51';
-import { createLines } from './lines.js?v=51';
-import { createRanks, RANKS } from './ranks.js?v=51';
-import { createEvents } from './events.js?v=51';
-import { createFour } from './four.js?v=51';
-import { createAdventure } from './adventure.js?v=51';
-import { createGuardsMatch } from './guards-match.js?v=51';
+import { createClips } from './clips.js?v=52';
+import { createLines } from './lines.js?v=52';
+import { createRanks, RANKS } from './ranks.js?v=52';
+import { createEvents } from './events.js?v=52';
+import { createFour } from './four.js?v=52';
+import { createAdventure } from './adventure.js?v=52';
+import { createGuardsMatch } from './guards-match.js?v=52';
 
 const CSS = `
 #lwx-dark{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 50%,#04080a26 min(26vw,22vh),#04080ab8 min(62vw,48vh))}
