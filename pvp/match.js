@@ -1,11 +1,11 @@
 // Match rules. Runs only on the host's phone, which referees every hit. No DOM, no network.
-import { COLOURS } from './vision.js?v=50';
-import { Field } from './cover.js?v=50';
-import { EXTRA_MODES, makeTwist } from './modes.js?v=50';
-import { Rounds, ROUNDS } from './rounds.js?v=50';
-import { Meds, MED } from './med.js?v=50';
-import { Loot } from './loot.js?v=50';
-import { Summons } from './summons.js?v=50';
+import { COLOURS } from './vision.js?v=51';
+import { Field } from './cover.js?v=51';
+import { EXTRA_MODES, makeTwist } from './modes.js?v=51';
+import { Rounds, ROUNDS } from './rounds.js?v=51';
+import { Meds, MED } from './med.js?v=51';
+import { Loot } from './loot.js?v=51';
+import { Summons } from './summons.js?v=51';
 
 export const MODES = {
   ffa: { name: 'Free For All', maxPlayers: 4, teams: false, scoreLimit: 10, seconds: 300 },
@@ -169,7 +169,7 @@ export class Match {
   /** `id` is charging, reported by their own phone or by an opponent who sees them coming. One war cry at a time. */
   rush(id, reporter = id) {
     const p = this.players.get(id), r = this.players.get(reporter), now = this.now();
-    if (!r?.alive || (p !== r && this.conf.teams && p?.team === r.team)) return false;
+    if (!r?.alive || (p && p !== r && ((this.conf.teams && p.team === r.team) || this.twist?.friends(r, p)))) return false;
     if (this.phase !== 'live' || !p?.alive || now < (this.nextRush ?? 0)) return false;
     this.nextRush = now + this.conf.rushEveryMs;
     this.emit({ type: 'rush', id });
@@ -184,7 +184,7 @@ export class Match {
     const s = this.players.get(by), t = this.players.get(id), now = this.now();
     if (this.phase !== 'live' || !s?.alive) return 'not_live';
     if (!t?.alive || !t.online || t === s) return 'no_target';
-    if (this.conf.teams && t.team === s.team) return 'friendly';
+    if ((this.conf.teams && t.team === s.team) || this.twist?.friends(s, t)) return 'friendly';
     if (now < (s.markAt ?? 0)) return 'too_fast';
     s.markAt = now + this.conf.markEveryMs;
     const from = north === true && Number.isFinite(yaw) && Number.isFinite(size) ? { yaw, size } : null;

@@ -1,8 +1,8 @@
 // Ready-made room screens: make a room in one tap, join by link, QR code or four letters, start, results.
 // mountLobby(element, pvp, {onPlay, onClose, first}) returns an unmount function. `first` is {mode} to make a room at once,
 // or {join: true, code} to join one; without a code the letters are asked for. All player text is set as text, never HTML.
-import { COLOURS, MODES } from './pvp.js?v=50';
-import { LETTERS, cleanCode } from './net.js?v=50';
+import { COLOURS, MODES } from './pvp.js?v=51';
+import { LETTERS, cleanCode } from './net.js?v=51';
 
 const SAY = {
   room_not_found: 'No room with that code. Check the letters, and ask the host to keep the game open on their screen.', room_full: 'That room is full.',
@@ -127,7 +127,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
     qrFor = code;
     qr.removeAttribute('src');
     try {
-      const { default: qrcode } = await import('./qrcode.js?v=50');
+      const { default: qrcode } = await import('./qrcode.js?v=51');
       const q = qrcode(0, 'M');
       q.addData(linkFor(code));
       q.make();
@@ -227,7 +227,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
     if (live !== playing) { playing = live; box.hidden = !!live; box.style.display = live ? 'none' : ''; root.scrollTop = box.scrollTop = 0; if (live) onPlay(s); }
     if (live) { shown = ''; return; }
     // Redraw only on a real change, so taps and typing are not interrupted.
-    const key = s ? JSON.stringify([s.phase, s.players.map((p) => [p.id, p.name, p.colour, p.team, p.online, p.rank, p.look?.gun]), s.blocker, s.mode, !!kept]) : JSON.stringify(['front', busy, typed, !!first?.join]);
+    const key = s ? JSON.stringify([s.phase, s.players.map((p) => [p.id, p.name, p.colour, p.team, p.online, p.rank, p.look?.gun]), s.blocker, s.mode, !!kept, s.phase === 'ended' && !!sheet(s)]) : JSON.stringify(['front', busy, typed, !!first?.join]);
     if (key === shown) return;
     shown = key;
     box.replaceChildren(...(!s ? front() : s.phase === 'ended' ? results(s) : lobby(s)).filter(Boolean));

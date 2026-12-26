@@ -1,16 +1,16 @@
 // Adventure: a mode for one player. The Ash Host climbs out of your floor, wave after wave, and every eighth wave one of its five lords comes. You carry every gun,
 // call artillery, and call your guard, Blitz, to fight beside you. lw-extras.js calls the hooks returned here.
 // Nothing is loaded or drawn until the mode is started.
-import { createPeople } from './people.js?v=50';
-import { createGear } from './gear.js?v=50';
-import { createGrowls } from './growls.js?v=50';
-import { strike } from './moves.js?v=50';
-import { createLastStand } from './laststand.js?v=50';
-import { createWorkshop } from './workshop.js?v=50';
-import { createGuards, createGuardFight, GUARDS } from './guards.js?v=50';
-import { createHost, LORDS } from './host.js?v=50';
-import { SOULS, createTricks } from './souls.js?v=50';
-import { createShadows } from './shadows.js?v=50';
+import { createPeople } from './people.js?v=51';
+import { createGear } from './gear.js?v=51';
+import { createGrowls } from './growls.js?v=51';
+import { strike } from './moves.js?v=51';
+import { createLastStand } from './laststand.js?v=51';
+import { createWorkshop } from './workshop.js?v=51';
+import { createGuards, createGuardFight, GUARDS } from './guards.js?v=51';
+import { createHost, LORDS } from './host.js?v=51';
+import { SOULS, createTricks } from './souls.js?v=51';
+import { createShadows } from './shadows.js?v=51';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SLOTS = ['pulse', 'scar', 'ak47', 'deagle', 'mg', 'launcher', 'khukuri'];
@@ -40,7 +40,7 @@ export function createAdventure(g, { ranks }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS.replace('@SVG@', btoa(ART)).replace('@FACE@', new URL('./blitz.webp', import.meta.url).href) }));
   const card = el('<div id="advcard"><b></b><span></span></div>', $('hud'));
   const mood = document.createElement('div'); mood.id = 'advd'; $('cam').after(mood); // the room a little darker, under everything that is drawn
-  const crewB = el('<button id="crewb" class="advb" data-ctl="Guards" aria-label="Call your guards"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"><path d="M16 3l10 4v8c0 7-4 11-10 14C10 26 6 22 6 15V7z"/><path fill="currentColor" stroke="none" d="M16 9l2 4.500 4.800.500-3.600 3.200 1 4.800-4.200-2.500-4.200 2.500 1-4.800L9.200 14l4.800-.500z"/></svg><span></span></button>', $('hud'));
+  const crewB = el('<button id="crewb" class="advb" data-ctl="Guards" aria-label="Call Blitz, your guard"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"><path d="M16 3l10 4v8c0 7-4 11-10 14C10 26 6 22 6 15V7z"/><path fill="currentColor" stroke="none" d="M16 9l2 4.500 4.800.500-3.600 3.200 1 4.800-4.200-2.500-4.200 2.500 1-4.800L9.200 14l4.800-.500z"/></svg><span></span></button>', $('hud'));
   const artyB = el('<button id="artyb" class="advb" data-ctl="Artillery" aria-label="Artillery"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.200"><circle cx="16" cy="19" r="8"/><path d="M16 7v7M16 24v6M4 19h7M21 19h7"/><path fill="currentColor" stroke="none" d="M13.500 1h5l1 5-3.500 4-3.500-4z"/></svg><span></span></button>', $('hud'));
 
   let on = false, kit = null, busy = null, clock = 0, jobs = [], foes = [], bodies = [], holes = [], shells = [], stage = 0, plan = null, nextIn = 0, rests = [0], pickT = 0, dimT = 0, strikes = 0, openT = 0, attackers = 0, cardT = 0, pals = [], seen = new Set(), slowT = 0, slowK = 1, chain = 0, chainT = 0, burstN = 0, burstT = 0, helped = false;
@@ -326,9 +326,10 @@ export function createAdventure(g, { ranks }) {
     for (const e of foes.splice(0)) { e.gone = true; clearAway({ e }); } for (const q of bodies.splice(0)) clearAway(q); for (const h of holes.splice(0)) for (const m of [h.m, h.r]) { m.removeFromParent(); m.material.dispose(); } for (const q of shells.splice(0)) { const m = q.ring || q.s; m.removeFromParent(); m.material.dispose(); }
     S.foes = S.foes.filter((e) => e.type !== 'adv'); jobs = []; attackers = 0; plan = null; card.classList.remove('on'); on = false; document.body.classList.remove('adv'); $('slots').classList.remove('open'); for (let i = 4; i < slots.length; i++) { if (S.ammo && !slots.slice(0, 4).includes(slots[i])) delete S.ammo[slots[i]]; slots[i] = null; }
   }
+  let turns = 0; // counts starts, so a start that was left behind does nothing when its models arrive
   function start() {
-    on = true; stage = 0; clock = 0; seen.clear(); nextIn = 1.4; rests = [0]; dimT = 0; strikes = RULES.strikes; front = g.heading(camera.quaternion); document.body.classList.add('adv'); crewB.classList.remove('call'); const mine = kit;
-    if (!mine) { tell('Adventure', 'The floor is starting to move', 30); load().then(() => { if (on) { card.classList.remove('on'); equip(); } }).catch((e) => { console.warn('Adventure not used', e); if (on) { g.note('Adventure did not load. Check your connection'); later(2.5, g.end); } }); } else equip();
+    on = true; stage = 0; clock = 0; seen.clear(); nextIn = 1.4; rests = [0]; dimT = 0; strikes = RULES.strikes; front = g.heading(camera.quaternion); document.body.classList.add('adv'); crewB.classList.remove('call'); const mine = kit, turn = ++turns;
+    if (!mine) { tell('Adventure', 'The floor is starting to move', 30); load().then(() => { if (on && turn === turns) { card.classList.remove('on'); equip(); } }).catch((e) => { console.warn('Adventure not used', e); if (on && turn === turns) { g.note('Adventure did not load. Check your connection'); later(2.5, g.end); } }); } else equip();
   }
   function equip() { SLOTS.forEach((id, i) => { slots[i] = id; const G = CONFIG.guns[id]; if (!G.melee) S.ammo[id] = { mag: G.mag, reserve: Infinity }; }); if (!SLOTS.includes(S.gun)) g.useGun('pulse'); S.kit = { rocket: 0, grenade: 0, flash: 0 }; if (S.last) last.start(); }
   /** A friend match: the same button, but the match decides who may come. Runs every frame of a match. */

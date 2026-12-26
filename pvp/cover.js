@@ -207,7 +207,7 @@ export class Field {
   stepOnMines(a, b, sight) {
     const check = (owner, foe, dir) => {
       const O = this.m.players.get(owner), F = this.m.players.get(foe), now = this.m.now();
-      if (dir === null || !O.alive || !F.alive || now < F.shieldUntil || (this.m.conf.teams && O.team === F.team)) return;
+      if (dir === null || !O.alive || !F.alive || now < F.shieldUntil || (this.m.conf.teams && O.team === F.team) || this.m.twist?.friends(O, F)) return;
       const mine = this.mines.find((x) => x.owner === owner && now >= x.armAt && near(x.yaw, dir, COVER.mineHalf));
       if (!mine) return;
       this.mines = this.mines.filter((x) => x !== mine);

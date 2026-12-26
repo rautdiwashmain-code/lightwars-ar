@@ -1,7 +1,7 @@
 // The Rounds mode: two teams, first to 4 rounds, a shop before each round, no way back in until the next one.
 // Runs only on the host's phone, like cover.js. No DOM, no network. All names, prices and amounts are our own.
 
-import { MED } from './med.js?v=50';
+import { MED } from './med.js?v=51';
 
 export const ROUNDS = {
   firstTo: 4, maxRounds: 9,          // rounds nobody wins still count towards maxRounds, so a match always ends
@@ -101,7 +101,8 @@ export class Rounds {
     const m = this.m, now = m.now();
     m.phase = 'countdown';
     this.shopAt = now + breakMs;
-    m.liveAt = this.shopAt + (m.conf.shopMs ?? ROUNDS.shopMs);
+    m.liveAt = this.closeAt = this.shopAt + (m.conf.shopMs ?? ROUNDS.shopMs);
+    this.hurried = false;
     this.settled = false;
     if (!breakMs) this.settle();
   }
@@ -148,9 +149,17 @@ export class Rounds {
   setReady(id, ready = true) {
     if (this.stage !== 'shop' || !this.m.players.has(id)) return 'shop_closed';
     this.bag(id).ready = ready === true;
-    const here = [...this.m.players.values()].filter((p) => p.online);
-    if (here.every((p) => this.bag(p.id).ready)) this.m.liveAt = Math.min(this.m.liveAt, this.m.now() + 3000);
+    this.hurry();
     return null;
+  }
+  /** Everyone here is ready: the shop closes in 3 seconds. Someone is not any more: it stays open for its full time. Returns true on a change. */
+  hurry() {
+    if (this.stage !== 'shop') return false;
+    const here = [...this.m.players.values()].filter((p) => p.online), all = here.length > 0 && here.every((p) => this.bag(p.id).ready);
+    if (all === this.hurried) return false;
+    this.hurried = all;
+    this.m.liveAt = all ? Math.min(this.closeAt, this.m.now() + 3000) : this.closeAt;
+    return true;
   }
 
   // ---- ammo ----
@@ -226,7 +235,7 @@ export class Rounds {
     const m = this.m, now = m.now();
     for (const p of m.players.values()) p.goneAt = p.online ? undefined : p.goneAt ?? now;
     if (m.phase === 'countdown' && !this.settled && now >= this.shopAt) { this.settle(); return true; }
-    if (m.phase !== 'live') return false;
+    if (m.phase !== 'live') return this.hurry();
     let changed = false;
     // A side with nobody online is left to the match's own "opponents left" rule.
     if (['sun', 'moon'].every((t) => m.teamOf(t).some((p) => p.online))) {
