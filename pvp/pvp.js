@@ -1,11 +1,12 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=44';
-import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=44';
-import { Radar, RADAR } from './radar.js?v=44';
-import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=44';
-import { watchRush, chargeDetector } from './rush.js?v=44';
-import { Lines, LINE } from './modes.js?v=44';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=44';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=46';
+import { keeperTarget, GUARD_MODES } from './summons.js?v=46';
+import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=46';
+import { Radar, RADAR } from './radar.js?v=46';
+import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=46';
+import { watchRush, chargeDetector } from './rush.js?v=46';
+import { Lines, LINE } from './modes.js?v=46';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=46';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
@@ -20,7 +21,7 @@ const seatStore = {
   get() { try { return JSON.parse(sessionStorage.getItem('lw-seat')); } catch { return null; } },
   set(v) { try { if (v) sessionStorage.setItem('lw-seat', JSON.stringify(v)); else sessionStorage.removeItem('lw-seat'); } catch { /* private browsing */ } },
 };
-export function create({ video, getWeapon, getShield = () => globalThis.LWShield, getHeading = () => null, hitFoe = () => false, hasLine = () => false, getZoom = () => 1, network, detector, assetBase = ASSETS, rules } = {}) {
+export function create({ video, getWeapon, getShield = () => globalThis.LWShield, getHeading = () => null, hitFoe = () => false, hitKeeper = () => null, hasLine = () => false, getZoom = () => 1, network, detector, assetBase = ASSETS, rules } = {}) {
   const net = network || peerNetwork({ assetBase });
   const eyes = detector || new HitDetector(video, { assetBase });
   eyes.ownHand = () => getShield()?.state?.box;
@@ -50,6 +51,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       if (msg.you) r.meId = msg.you;
       const before = r.state?.phase;
       r.state = msg.state;
+      r.stateAt = performance.now();
       emit('state', api.state);
       if (r.state.phase === 'lobby') emit('lobby', api.state);
       if (r.state.phase !== before) phaseChanged(r.state.phase);
@@ -71,7 +73,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       // On the shooter's phone, say where the target was in the picture, so effects can land on them.
       if (type === 'damaged' && byMe) data.box = r.boxes?.get(data.id) ?? null;
       emit(type, { ...data, mine, byMe });
-      if (type === 'damaged' && byMe) emit('hitConfirmed', data);
+      if (type === 'damaged' && byMe && data.weapon !== 'keeper') emit('hitConfirmed', data);
     } else if (msg.t === 'cover') {
       (r.behind ??= new Map()).set(msg.id, !!msg.wall);
       emit('cover', { id: msg.id, wall: msg.wall });
@@ -352,6 +354,9 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       } else if (['wall', 'join', 'drop', 'mine'].includes(msg.t)) {
         const c = match.cover, reason = msg.t === 'wall' ? c.place(id, msg) : msg.t === 'join' ? c.join(id, msg.id, msg) : msg.t === 'drop' ? c.drop(id, msg) : c.lay(id, msg);
         if (reason) tell(link, { t: 'refused', reason });
+      } else if (msg.t === 'summon') {
+        const reason = match.summons.call(id, msg);
+        if (reason) tell(link, { t: 'refused', reason: 'guard_' + reason });
       } else if (msg.t === 'walked') match.cover.leave(id);
       else if (msg.t === 'lean') match.cover.lean(id, msg);
       else if (msg.t === 'team') match.setTeam(id, msg.team);
@@ -518,6 +523,13 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       else if (hit) room.send({ t: 'shot', weapon, target: 'boss', aimed: !!aimed, delay });
       return { id: hit ? 'boss' : null, reason: hit ? 'match' : 'no_person', box: null };
     }
+    // Another player's guard under the crosshair takes the shot, also when its owner stands behind it.
+    const keeper = hitKeeper(weapon);
+    if (keeper) {
+      if (AUTOMATIC.includes(weapon)) sendRound(weapon, keeperTarget(keeper));
+      else room.send({ t: 'shot', weapon, target: keeperTarget(keeper), aimed: !!aimed, delay });
+      return { id: null, keeper, reason: 'keeper', box: null };
+    }
     let seen;
     const recent = room.aim && performance.now() - room.aim.at < (AUTOMATIC.includes(weapon) ? 450 : 180);
     try { seen = weapon === 'khukuri' ? eyes.slash(others()) : REACH[weapon] || !recent ? look(REACH[weapon]) : room.aim.seen; } catch { return { id: null, reason: 'no_detector' }; }
@@ -545,6 +557,22 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       room.leaned = { n, v: k, at: now }; room.send({ t: 'lean', n, v: k });
     },
     walkedAway: () => room?.send({ t: 'walked' }),
+    /** Where a player was last seen, in 0..1 of the camera picture, or null when that is over a second ago. */
+    whereIs(id) { const k = room?.tracks?.get(id); return k && performance.now() - k.at < 900 ? share(k.goal) : null; },
+    /** What the Guards button shows: is it in this room, which one is out, and how long until the next. */
+    guardsReady() {
+      const s = room?.state, p = me(), on = !!s?.rules?.extras?.guards && GUARD_MODES.includes(s.mode);
+      return { on, up: p?.keeper?.kind ?? null, wait: on ? Math.max(0, (p?.keeperWait || 0) - (performance.now() - (room.stateAt ?? 0))) : 0 };
+    },
+    /** Call a guard: 'pride' or 'silence'. Returns null when asked for, or why not. `target` is a player id; without it, whoever is under the crosshair. */
+    summon(kind, target = null) {
+      const g = api.guardsReady();
+      const why = !g.on ? 'off' : room.state.phase !== 'live' || !me()?.alive ? 'out' : g.up ? 'one_at_a_time' : g.wait > 0 ? 'not_ready' : null;
+      if (why) return why;
+      const seen = room.aim && performance.now() - room.aim.at < 3000 ? room.aim.seen?.id : null;
+      room.send({ t: 'summon', kind, target: target ?? seen ?? undefined });
+      return null;
+    },
     // Med kits, in every mode. medStart, medStop and healed come back as events.
     useMed: () => room?.send({ t: 'med' }),
     stopMed: () => room?.send({ t: 'medstop' }),

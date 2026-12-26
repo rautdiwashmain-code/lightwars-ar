@@ -2,12 +2,12 @@
 // createPair() is cheap. load() fetches the body once; make('pride' | 'silence') then gives one guard to place, move and time blows with.
 // Everything is in room coordinates: y up, the floor at `floor`. A guard walks inside its group g, which itself stays at zero, because cape and scarf
 // are moving cloth. To turn the whole picture with the phone, put g in a parent and turn the parent.
-import { createPeople } from './people.js?v=44';
-import { createGear } from './gear.js?v=44';
-import { createGrowls } from './growls.js?v=44';
-import { createWorkshop } from './workshop.js?v=44';
-import { createGuards, createGuardFight, GUARDS } from './guards.js?v=44';
-import { strike } from './moves.js?v=44';
+import { createPeople } from './people.js?v=46';
+import { createGear } from './gear.js?v=46';
+import { createGrowls } from './growls.js?v=46';
+import { createWorkshop } from './workshop.js?v=46';
+import { createGuards, createGuardFight, GUARDS } from './guards.js?v=46';
+import { strike } from './moves.js?v=46';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ROAM = 1.3;
 

@@ -1,10 +1,11 @@
 // Match rules. Runs only on the host's phone, which referees every hit. No DOM, no network.
-import { COLOURS } from './vision.js?v=44';
-import { Field } from './cover.js?v=44';
-import { EXTRA_MODES, makeTwist } from './modes.js?v=44';
-import { Rounds, ROUNDS } from './rounds.js?v=44';
-import { Meds, MED } from './med.js?v=44';
-import { Loot } from './loot.js?v=44';
+import { COLOURS } from './vision.js?v=46';
+import { Field } from './cover.js?v=46';
+import { EXTRA_MODES, makeTwist } from './modes.js?v=46';
+import { Rounds, ROUNDS } from './rounds.js?v=46';
+import { Meds, MED } from './med.js?v=46';
+import { Loot } from './loot.js?v=46';
+import { Summons } from './summons.js?v=46';
 
 export const MODES = {
   ffa: { name: 'Free For All', maxPlayers: 4, teams: false, scoreLimit: 10, seconds: 300 },
@@ -70,6 +71,7 @@ export class Match {
     this.cover = new Field(this); // walls and landmines
     this.twist = makeTwist(this); // Gun Game, Zombie Night, Boss Fight
     this.meds = new Meds(this);
+    this.summons = new Summons(this); // guards called by players
     this.loot = this.conf.rounds || this.conf.twist === 'gungame' ? null : new Loot(this);
     this.rounds = this.conf.rounds ? new Rounds(this) : null; // shop, ammo and rounds
   }
@@ -207,6 +209,7 @@ export class Match {
     this.nextRush = 0;
     this.phase = 'countdown';
     this.thrown = [];
+    this.summons.reset();
     this.liveAt = this.now() + this.conf.countdownMs;
     this.twist?.open();
     this.rounds?.open();
@@ -247,7 +250,7 @@ export class Match {
     const hit = { s, target, weapon, raw, hits, yaw, north, spot };
     if (!FUSED.includes(weapon) || !(delay > 0)) return this.strike(hit);
     // A thrown bomb is paced and paid for now. Who it hits is settled when it goes off.
-    const foul = target === this.twist?.id ? null : this.foul(s, t);
+    const foul = target === this.twist?.id || String(target).startsWith('g:') ? null : this.foul(s, t);
     if (foul) return foul;
     this.thrown.push({ ...hit, at: now + Math.min(MAX_FUSE, delay) });
     return null;
@@ -280,6 +283,7 @@ export class Match {
   strike({ s, target, weapon, raw, hits, yaw, north, spot }) {
     const t = this.players.get(target);
     if (this.twist?.struck && target === this.twist.id) return this.twist.struck(s, weapon, raw);
+    if (String(target).startsWith('g:')) return this.summons.struck(s, target.slice(2), weapon, raw);
     const foul = this.foul(s, t);
     if (foul) return foul;
     if (!t.alive) return 'target_out';
@@ -300,7 +304,9 @@ export class Match {
     const blocked = t.guard.up && behindShield(mark) ? Math.min(raw, Math.round(t.guard.energy * this.conf.guardDamage)) : 0;
     t.guard.energy = Math.max(0, t.guard.energy - blocked / this.conf.guardDamage);
     const vest = this.rounds?.wear(t.id, raw - blocked) || 0;
-    const damage = Math.min(t.health, raw - blocked - vest);
+    const kept = this.summons.soak(t.id, raw - blocked - vest, s.id); // a guard standing in front takes its part
+    const damage = Math.min(t.health, raw - blocked - vest - kept);
+    if (this.players.has(s.id)) this.summons.provoked(t.id, s.id);
     t.hurtAt = now;
     t.health = Math.round((t.health - damage) * 5) / 5;
     if (mark && damage > 0) {
@@ -375,6 +381,7 @@ export class Match {
       if (this.rounds) this.rounds.begin();
       else this.emit({ type: 'matchStart' });
       if (this.on('crates')) this.loot?.begin();
+      this.summons.begin();
       changed = true;
     }
     if (this.phase !== 'live') return changed;
@@ -382,6 +389,7 @@ export class Match {
     if (this.phase !== 'live') return changed;
     if (this.cover.tick()) changed = true;
     if (this.meds.tick()) changed = true;
+    if (this.summons.tick()) changed = true;
     if (this.on('crates') && this.loot?.tick()) changed = true;
     if (this.oneLife && !this.rounds && !this.twist && this.dropOut(now)) changed = true;
     if (this.phase !== 'live') return changed;
@@ -427,7 +435,7 @@ export class Match {
       twist: this.twist?.view() ?? null,
       players: [...this.players.values()].map((p) => ({
         id: p.id, name: p.name, look: p.look ?? null, colour: p.colour, team: p.team, online: p.online, health: p.health, alive: p.alive,
-        tags: p.tags, outs: p.outs, respawnMs: p.alive || this.rounds ? 0 : left(p.respawnAt), shieldMs: left(p.shieldUntil), guardUp: p.guard.up, guardEnergy: p.guard.energy, stains: p.stains, ...this.cover.stateOf(p.id), rank: p.rank ?? null, ...this.twist?.stateOf(p.id), ...this.meds.stateOf(p), ...this.rounds?.stateOf(p.id),
+        tags: p.tags, outs: p.outs, respawnMs: p.alive || this.rounds ? 0 : left(p.respawnAt), shieldMs: left(p.shieldUntil), guardUp: p.guard.up, guardEnergy: p.guard.energy, stains: p.stains, ...this.cover.stateOf(p.id), ...this.summons.stateOf(p.id), rank: p.rank ?? null, ...this.twist?.stateOf(p.id), ...this.meds.stateOf(p), ...this.rounds?.stateOf(p.id),
       })),
     };
   }
