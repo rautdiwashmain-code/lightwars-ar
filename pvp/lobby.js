@@ -1,14 +1,16 @@
-// Ready-made lobby screen: name, host or join by code, colours, teams, start, results.
-// mountLobby(element, pvp, {onPlay, onClose}) returns an unmount function. All player text is set as text, never HTML.
-import { COLOURS, MODES } from './pvp.js?v=39';
+// Ready-made room screens: make a room in one tap, join by link, QR code or four letters, start, results.
+// mountLobby(element, pvp, {onPlay, onClose, first}) returns an unmount function. `first` is {mode} to make a room at once,
+// or {join: true, code} to join one; without a code the letters are asked for. All player text is set as text, never HTML.
+import { COLOURS, MODES } from './pvp.js?v=40';
+import { LETTERS, cleanCode } from './net.js?v=40';
 
 const SAY = {
-  room_not_found: 'No room with that code. Check it with the host.', room_full: 'That room is full.',
+  room_not_found: 'No room with that code. Check the letters, and ask the host to keep the game open on their screen.', room_full: 'That room is full.',
   match_running: 'That match has already started.', bad_code: 'The code is 4 letters.',
-  cannot_connect: 'Could not reach the host. Put both phones on the same Wi-Fi and try again.',
+  cannot_connect: 'The host’s phone did not answer. Ask them to open the game on their screen, then try again.',
   offline: 'No connection. Check your internet and try again.', host_gone: 'The host left, so the match is over.',
   removed: 'The host removed you from the room.', no_detector: 'The hit detector did not load. Reload the page.',
-  need_players: 'Waiting for another player', need_both_teams: 'Each team needs a player',
+  need_players: 'Waiting for a friend to join', need_both_teams: 'Each team needs a player',
 };
 const TEAM = { sun: 'Sun', moon: 'Moon' };
 const CSS = `
@@ -23,12 +25,24 @@ const CSS = `
 .lwl .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}.lwl .card{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:10px 12px 12px;background:var(--panel);border:0;border-bottom:4px solid var(--c,#9cbcff);min-height:148px}.lwl .card svg{width:100%;height:62px;color:#fff;margin:auto 0}.lwl .card b{flex:none;font-size:18px;line-height:1.2}.lwl .card small{font-size:13px;color:#c3cde0}.lwl .card .host{align-self:flex-start;font-size:12px;font-weight:700;letter-spacing:.08em;background:#fff;color:#0f2a5c;padding:1px 7px}.lwl .card button{min-height:44px;margin-top:4px;background:var(--bg)}.lwl .card.free{border:1.5px dashed var(--line);background:none;justify-content:center;text-align:center;color:#c3cde0}
 .lwl .podium{display:flex;align-items:flex-end;justify-content:center;gap:6px;max-width:440px;width:100%;margin:6px auto 0}.lwl .podium>div{flex:1;text-align:center;display:grid;gap:6px;justify-items:center}.lwl .podium svg{width:min(100%,104px);height:44px}.lwl .podium b{overflow-wrap:anywhere;line-height:1.15}.lwl .podium .me{font-size:12px;font-weight:700;letter-spacing:.08em;background:#fff;color:#0f2a5c;padding:1px 7px}.lwl .podium i{font:800 54px/1 'Saira Extra Condensed',Impact,sans-serif;display:block;width:100%;background:var(--panel);padding-top:10px;height:var(--h)}.lwl .podium .first i{background:#0fa65a}
 .lwl .dot{width:28px;height:28px;border-radius:50%;flex:none}.lwl .sw{flex:none;width:48px;padding:0;border-radius:50%}.lwl .wrap{display:flex;flex-wrap:wrap;gap:10px}.lwl .sw:disabled{opacity:.2}
-.lwl .start{position:sticky;bottom:0;z-index:1;flex:none}.lwl .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lwl .rank{color:var(--lime);white-space:nowrap}.lwl .err{color:#ff9dac;min-height:1.45em}.lwl .out{opacity:.5}`;
+.lwl .start{position:sticky;bottom:0;z-index:1;flex:none}.lwl .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lwl .rank{color:var(--lime);white-space:nowrap}.lwl .err{color:#ff9dac;min-height:1.45em}.lwl .out{opacity:.5}
+.lwl .rm-top{display:flex;align-items:center;gap:12px;flex:none}.lwl .rm-top h2{flex:1;font:italic 700 20px/1.1 Saira,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em}
+.lwl .rm-top .rm-name{display:flex;align-items:center;gap:8px;font-size:14px}.lwl .rm-top .rm-name input{width:150px;min-height:44px}
+.lwl .rm-room{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:stretch}
+.lwl .rm-invite,.lwl .rm-side{display:flex;flex-direction:column;gap:10px}.lwl .rm-invite{background:var(--panel);clip-path:var(--cut);padding:14px 16px}
+.lwl .rm-invite .rm-how{display:flex;gap:16px;align-items:center;flex:1}.lwl .rm-qr{filter:none!important;flex:none;width:124px;height:124px;background:#fff;display:block}.lwl .rm-qr:not([src]){visibility:hidden}
+.lwl .rm-big4{font:800 58px/1 'Saira Extra Condensed',Impact,sans-serif;letter-spacing:.14em;margin-right:-.14em;white-space:nowrap}.lwl .rm-invite small,.lwl .rm-fine{font-size:14px;color:#dbe6f7}
+.lwl .rm-who{gap:6px}.lwl .rm-who li{min-height:44px;padding:0 0 0 14px;border:0;border-left:4px solid var(--c);background:var(--panel)}.lwl .rm-who li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lwl .rm-who small{font-size:13px;color:#dbe6f7;white-space:nowrap;padding-right:12px}.lwl .rm-who button{border:0;background:none;min-height:44px;font-size:14px}
+.lwl .rm-free{border-left-style:dashed!important;color:#dbe6f7}.lwl .rm-seg{display:flex;flex-wrap:wrap;gap:6px}.lwl .rm-seg button{flex:1 0 auto;min-height:44px;padding:0 10px;font-size:14px;font-weight:600}.lwl .rm-seg [aria-pressed=true]{background:#2d6db8}
+.lwl .rm-side .go{margin-top:auto}.lwl details{border-top:1px solid var(--line)}.lwl summary{min-height:48px;display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}.lwl summary::before{content:'+';font-size:22px;width:16px}.lwl details[open] summary::before{content:'–'}.lwl summary::-webkit-details-marker{display:none}
+.lwl .rm-typing{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;flex:1}.lwl .rm-boxes{display:flex;gap:8px;justify-content:center}.lwl .rm-boxes i{width:58px;height:74px;display:grid;place-items:center;background:var(--panel);border-bottom:4px solid var(--line);font:800 52px/1 'Saira Extra Condensed',Impact,sans-serif}.lwl .rm-boxes i.on{border-color:#fff}
+.lwl .rm-pad{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.lwl .rm-pad button{padding:0;min-height:54px;font-size:22px;font-weight:700}.lwl .rm-pad:disabled button{opacity:.45}.lwl fieldset{border:0;margin:0;padding:0}
+@media(orientation:portrait){.lwl .rm-room,.lwl .rm-typing{grid-template-columns:1fr}}@media(max-height:350px){.lwl .rm-pad button{min-height:46px}.lwl .rm-qr{width:100px;height:100px}.lwl .rm-big4{font-size:46px}}`;
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) k.startsWith('aria-') ? n.setAttribute(k, v) : (n[k] = v);
-  n.append(...kids.filter((k) => k != null));
+  n.append(...kids.filter((k) => k != null && k !== false));
   return n;
 }
 
@@ -41,44 +55,88 @@ function gunArt(d) {
 
 export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun = '', first, modes = () => true } = {}) {
   const art = (p) => (typeof gun === 'function' ? gun(p) : gunArt(gun));
-  let mode = 'ffa', busy = false, playing = false, name = '';
+  let busy = '', playing = false, name = '', typed = cleanCode(first?.code), named = false, open = false, note = null;
   try { name = localStorage.getItem('lw-name') || ''; } catch { /* private browsing */ }
+  named = !!name.trim();
   const box = el('section', { className: 'lwl' });
   const err = el('p', { className: 'err', role: 'status' });
   const oops = (code) => { err.textContent = SAY[code] || 'Something went wrong. Try again.'; };
   root.replaceChildren(el('style', { textContent: CSS }), box);
 
-  async function attempt(f) {
+  async function attempt(f, what) {
     if (busy) return;
-    busy = true;
-    err.textContent = 'Connecting…';
-    try { localStorage.setItem('lw-name', name); } catch { /* fine without */ }
-    try { await f(); err.textContent = ''; } catch (e) { oops(e.code); }
-    busy = false;
+    busy = what;
+    err.textContent = '';
     draw();
+    const slow = setTimeout(() => { err.textContent = 'Still trying, by another way in. The host should keep the game open.'; }, 5000);
+    try { localStorage.setItem('lw-name', name.trim()); } catch { /* fine without */ }
+    let failed;
+    try { await f(); } catch (e) { failed = e.code || 'unknown'; }
+    clearTimeout(slow);
+    busy = '';
+    draw();
+    if (failed) oops(failed); else err.textContent = '';
+  }
+  const make = () => attempt(() => pvp.host(name, first?.mode || 'ffa'), 'Making your room');
+  const joinIt = () => attempt(() => pvp.join(typed, name), `Joining room ${typed}`);
+  const leave = async () => { await pvp.leave(); if (onClose) onClose(); else { typed = ''; draw(); } };
+  const top = (title, back, ...more) => el('div', { className: 'rm-top' }, back && el('button', { className: 'back', textContent: '‹', 'aria-label': 'Back', onclick: back }), el('h2', { textContent: title }), ...more);
+  const nameBox = () => el('label', { className: 'rm-name' }, 'Your name', el('input', { value: name, maxLength: 14, placeholder: 'Player', autocomplete: 'nickname', oninput: (e) => { name = e.target.value; } }));
+
+  function press(letter) {
+    if (busy) return;
+    err.textContent = '';
+    typed = letter ? cleanCode(typed + letter) : typed.slice(0, -1);
+    draw();
+    if (letter && typed.length === 4 && named) joinIt();
+  }
+  // A real keyboard works too.
+  const onKey = (e) => {
+    if (!first?.join || pvp.state || e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Backspace') press(''); else if (e.key === 'Enter') { if (typed.length === 4) joinIt(); } else if (/^[a-z]$/i.test(e.key) && LETTERS.includes(e.key.toUpperCase())) press(e.key.toUpperCase());
+  };
+  document.addEventListener('keydown', onKey);
+
+  /** Before there is a room: the letters to join one, or the button to make one. */
+  function front() {
+    if (!first?.join) return [
+      top(busy || 'Play with friends', onClose, busy ? null : nameBox()),
+      busy ? el('p', { textContent: 'One moment.' }) : el('button', { className: 'go', textContent: 'Make a room', onclick: make }),
+      !busy && el('button', { textContent: 'Join a friend’s room', onclick: () => { first = { join: true }; draw(); } }), err,
+    ];
+    const invited = cleanCode(first.code) === typed && typed.length === 4;
+    return [
+      top(busy || (invited ? 'You are invited' : 'Join a room'), onClose, nameBox()),
+      el('div', { className: 'rm-typing' },
+        el('div', { style: 'display:grid;gap:14px' }, el('div', { className: 'rm-boxes', role: 'img', 'aria-label': typed ? `Room code so far: ${[...typed].join(' ')}` : 'Room code, empty' }, ...[0, 1, 2, 3].map((i) => el('i', { className: i === typed.length ? 'on' : '', textContent: typed[i] || '' }))),
+          el('button', { className: 'go', disabled: typed.length < 4 || !!busy, textContent: busy ? 'Joining…' : 'Join', onclick: joinIt })),
+        el('fieldset', { className: 'rm-pad', disabled: !!busy }, ...[...LETTERS].map((c) => el('button', { textContent: c, onclick: () => press(c) })), el('button', { textContent: '⌫', 'aria-label': 'Delete a letter', onclick: () => press('') }))),
+      err.textContent || busy ? null : el('p', { className: 'rm-fine', textContent: invited ? 'Add your name and tap Join.' : 'Tap the four letters on the host’s screen, or point your phone’s camera at their square code.' }), err,
+    ];
   }
 
-  function front() {
-    const nameIn = el('input', { value: name, maxLength: 14, autocomplete: 'nickname', oninput: () => { name = nameIn.value; } });
-    const codeIn = el('input', { maxLength: 4, autocapitalize: 'characters', autocomplete: 'off', spellcheck: false, placeholder: 'ABCD' });
-    const joinIt = () => attempt(() => pvp.join(codeIn.value, name));
-    codeIn.onkeydown = (e) => { if (e.key === 'Enter') joinIt(); };
-    if (first) return [ // opened from Free For All, Teams or Join on the home screen
-      el('h2', { textContent: first.join ? 'Join a room' : MODES[first.mode].name }), el('label', {}, 'Your name', nameIn),
-      first.join ? el('label', {}, 'The host’s room code', el('div', { className: 'row' }, codeIn, el('button', { className: 'go', textContent: 'Join', onclick: joinIt })))
-        : el('button', { className: 'go', textContent: 'Open a room', onclick: () => attempt(() => pvp.host(name, first.mode)) }),
-      err, onClose && el('button', { textContent: 'Back', onclick: onClose })];
-    return [
-      el('h2', { textContent: 'Play with friends' }), el('label', {}, 'Your name', nameIn),
-      el('div', { className: 'modes' }, ...Object.entries(MODES).filter(([id]) => modes() || id === 'ffa' || id === 'teams').map(([id, m]) => el('button', {
-        textContent: m.name, 'aria-pressed': String(mode === id), onclick: () => { mode = id; draw(); },
-      }))),
-      MODES[mode].about && el('p', { textContent: MODES[mode].about }),
-      el('button', { className: 'go', textContent: 'Host a room', onclick: () => attempt(() => pvp.host(name, mode)) }),
-      el('label', {}, 'Or enter a friend’s room code', el('div', { className: 'row' }, codeIn, el('button', { textContent: 'Join', onclick: joinIt }))),
-      mode === 'rounds' && el('p', { textContent: 'Two teams of 1 to 3. First to 4 rounds. Buy guns and ammo before each round, and once you are out you wait for the next one.' }),
-      err, onClose && el('button', { textContent: 'Back', onclick: onClose }),
-    ];
+  // ---- inviting ----
+  const linkFor = (code) => { const u = new URL('./', location.href); u.searchParams.set('room', code); return u.href; };
+  const qr = el('img', { className: 'rm-qr', alt: 'Square code that opens this room' });
+  let qrFor = '';
+  async function drawQr(code) {
+    if (qrFor === code) return;
+    qrFor = code;
+    qr.removeAttribute('src');
+    try {
+      const { default: qrcode } = await import('./qrcode.js?v=40');
+      const q = qrcode(0, 'M');
+      q.addData(linkFor(code));
+      q.make();
+      if (qrFor === code) qr.src = q.createDataURL(6, 18);
+    } catch { qrFor = ''; } // the letters and the link still work
+  }
+  async function invite(code, button) {
+    const url = linkFor(code), say = (t) => { button.textContent = t; clearTimeout(note); note = setTimeout(() => { button.textContent = 'Send invite link'; }, 2500); };
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) {
+      try { await navigator.share({ title: 'Lightwars AR', text: `Join my Lightwars room ${code}`, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); say('Link copied'); } catch { err.textContent = url; }
   }
 
   function person(p, s) {
@@ -91,14 +149,13 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
       s.phase === 'lobby' && s.isHost && p.id !== s.me ? el('button', { textContent: 'Remove', onclick: () => pvp.kick(p.id) }) : null);
   }
 
-  // One card per player in the room, and an empty card while the host is alone.
-  function card(p, s) {
-    const kick = s.isHost && p.id !== s.me;
-    return el('li', { className: 'card' + (p.online ? '' : ' out'), style: `--c:${s.teams ? (p.team === 'sun' ? '#ffb23e' : '#8fb4ff') : COLOURS[p.colour].css}` },
-      p.id === s.players[0].id ? el('span', { className: 'host', textContent: 'HOST' }) : null, art(p),
+  // One line per player. With 3 or more, the bar shows the top they wear.
+  function seat(p, s) {
+    const colour = s.teams ? (p.team === 'sun' ? '#ffb23e' : '#8fb4ff') : COLOURS[p.colour].css;
+    return el('li', { className: p.online ? '' : 'out', style: `--c:${colour}` },
       el('b', { textContent: p.name + (p.id === s.me ? ' (you)' : '') }),
-      el('small', { textContent: [p.online ? '' : 'Disconnected', s.teams ? TEAM[p.team] + ' team' : '', pvp.rankName?.(p.rank) || ''].filter(Boolean).join(', ') }),
-      kick ? el('button', { textContent: 'Remove', onclick: () => pvp.kick(p.id) }) : null);
+      el('small', { textContent: [p.online ? '' : 'Disconnected', p.id === s.players[0].id ? 'Host' : '', s.teams ? TEAM[p.team] : '', pvp.rankName?.(p.rank) || ''].filter(Boolean).join(', ') }),
+      s.isHost && p.id !== s.me ? el('button', { textContent: 'Remove', onclick: () => pvp.kick(p.id) }) : null);
   }
 
   // The top three on steps. Equal scores share a place.
@@ -112,38 +169,50 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
   }
 
   function lobby(s) {
-    const mine = s.players.find((p) => p.id === s.me), many = s.players.length > 2 && s.mode !== 'boss';
+    const mine = s.players.find((p) => p.id === s.me), many = s.players.length > 2 && s.mode !== 'boss', host = s.players[0];
+    drawQr(s.code);
+    const send = el('button', { textContent: 'Send invite link', onclick: () => invite(s.code, send) });
+    const picks = Object.entries(MODES).filter(([id]) => modes() || id === 'ffa' || id === 'teams' || id === s.mode);
     return [
-      el('div', { className: 'head' }, el('h2', { textContent: MODES[s.mode].name }), el('div', { className: 'code' }, 'Room code', el('b', { textContent: s.code }), `${s.players.length}/${s.maxPlayers}`)),
-      el('ul', { className: 'cards' }, ...s.players.map((p) => card(p, s)), s.players.length < 2 ? el('li', { className: 'card free', textContent: 'Give a friend the room code to fill this place' }) : null),
-      extra,
-      s.teams && el('div', { className: 'row' }, ...Object.keys(TEAM).map((t) => el('button', { textContent: `${TEAM[t]} team`, 'aria-pressed': String(mine?.team === t), onclick: () => pvp.setTeam(t) }))),
+      top(s.isHost ? 'Your room' : `${host.name}’s room`, leave),
+      el('div', { className: 'rm-room' },
+        el('div', { className: 'rm-invite' },
+          el('div', { className: 'rm-how' }, qr, el('div', {}, el('small', { textContent: 'Room code' }), el('div', { className: 'rm-big4', textContent: s.code }), el('small', { textContent: 'Friends scan the square with their camera, or type the letters.' }))),
+          send),
+        el('div', { className: 'rm-side' },
+          el('ul', { className: 'rm-who' }, ...s.players.map((p) => seat(p, s)), s.players.length < 2 ? el('li', { className: 'rm-free', textContent: 'Waiting for a friend…' }) : null),
+          s.isHost ? el('div', { className: 'rm-seg', role: 'group', 'aria-label': 'Mode' }, ...picks.map(([id, m]) => el('button', { textContent: m.name, 'aria-pressed': String(s.mode === id), onclick: () => { if (!pvp.setMode(id)) err.textContent = `${m.name} is for up to ${m.maxPlayers} players.`; } })))
+            : el('p', { textContent: MODES[s.mode].name }),
+          s.teams && el('button', { textContent: `Switch to ${TEAM[mine?.team === 'sun' ? 'moon' : 'sun']} team`, onclick: () => pvp.setTeam(mine?.team === 'sun' ? 'moon' : 'sun') }),
+          err,
+          s.isHost ? el('button', { className: 'go', disabled: !!s.blocker, textContent: s.blocker ? SAY[s.blocker] : 'Start match', onclick: () => pvp.start() })
+            : el('p', { textContent: `You are in. ${host.name} starts the match.` }))),
+      MODES[s.mode].about && el('p', { className: 'rm-fine', textContent: MODES[s.mode].about }),
+      s.mode === 'rounds' && el('p', { className: 'rm-fine', textContent: 'Two teams of 1 to 3. First to 4 rounds. Buy guns and ammo before each round, and once you are out you wait for the next one.' }),
       many && el('p', { textContent: `Wear a bright ${mine?.colour} top. With 3 or more players, that is how the phones tell you apart.` }),
       many && el('div', { className: 'wrap' }, ...Object.entries(COLOURS).map(([c, v]) => el('button', {
         className: 'sw', style: `background:${v.css}`, 'aria-label': c, 'aria-pressed': String(mine?.colour === c),
         disabled: s.players.some((p) => p.colour === c && p.id !== s.me), onclick: () => pvp.setColour(c),
       }))),
-      el('p', { textContent: 'Play in a clear, open space. Watch where you are walking, and keep other people out of the arena.' }),
-      s.isHost ? el('button', { className: 'go start', disabled: !!s.blocker, textContent: s.blocker ? SAY[s.blocker] : 'Start match', onclick: () => pvp.start() })
-        : el('p', { textContent: 'The host starts the match.' }),
-      err, el('button', { textContent: 'Leave room', onclick: async () => { await pvp.leave(); if (first && onClose) onClose(); else draw(); } }),
+      extra && el('details', { open, ontoggle: (e) => { open = e.target.open; } }, el('summary', { textContent: 'Gun, look and other options' }), extra),
+      el('p', { className: 'rm-fine', textContent: 'Play in a clear, open space, and watch where you step.' }),
     ];
   }
 
   function results(s) {
     const w = s.result.winners, named = (id) => s.players.find((p) => p.id === id)?.name ?? 'Nobody';
     const twist = { boss_down: 'Boss down', boss_won: 'The boss wins', boss_time: 'The boss got away', all_turned: 'Everyone turned', survived: w.length === 1 ? `${named(w[0])} survived` : 'The survivors win' }[s.result.reason];
-    const order = [...s.players].sort((a, b) => (b.dealt ?? b.step ?? 0) - (a.dealt ?? a.step ?? 0) || b.tags - a.tags);
+    const order = [...s.players].sort((a, b) => w.includes(b.id) - w.includes(a.id) || (b.dealt ?? b.step ?? 0) - (a.dealt ?? a.step ?? 0) || b.tags - a.tags);
     const solo = !s.teams && s.mode !== 'boss' && s.mode !== 'zombie';
     const title = twist ? twist : w.length > 1 ? 'Draw' : s.teams ? `${TEAM[w[0]]} team wins` : w[0] === s.me ? 'You win' : `${s.players.find((p) => p.id === w[0])?.name ?? 'Nobody'} wins`;
     return [
-      el('h2', { textContent: title }), s.teams && el('p', { textContent: `Sun ${s.teams.sun}, Moon ${s.teams.moon}${s.round ? ' in rounds' : ''}` }),
+      top(title, leave), s.teams && el('p', { textContent: `Sun ${s.teams.sun}, Moon ${s.teams.moon}${s.round ? ' in rounds' : ''}` }),
       solo && order.length > 1 && podium(s, order, (p) => (w.length === 1 && p.id === w[0] ? 1e6 : 0) + (p.step ?? 0) * 1e3 + p.tags),
       el('ul', {}, ...order.map((p) => person(p, s))),
       extra,
       pvp.resultCard,
       s.isHost ? el('button', { className: 'go', textContent: 'Play again', onclick: () => pvp.rematch() }) : el('p', { textContent: 'The host can start another match.' }),
-      err, el('button', { textContent: 'Leave room', onclick: async () => { await pvp.leave(); if (first && onClose) onClose(); else draw(); } }),
+      err, el('button', { textContent: 'Leave room', onclick: leave }),
     ];
   }
 
@@ -153,7 +222,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
     if (live !== playing) { playing = live; box.hidden = !!live; box.style.display = live ? 'none' : ''; root.scrollTop = box.scrollTop = 0; if (live) onPlay(s); }
     if (live) { shown = ''; return; }
     // Redraw only on a real change, so taps and typing are not interrupted.
-    const key = s ? JSON.stringify([s.phase, s.players.map((p) => [p.id, p.name, p.colour, p.team, p.online, p.rank, p.look?.gun]), s.blocker]) : 'front' + mode;
+    const key = s ? JSON.stringify([s.phase, s.players.map((p) => [p.id, p.name, p.colour, p.team, p.online, p.rank, p.look?.gun]), s.blocker, s.mode]) : JSON.stringify(['front', busy, typed, !!first?.join]);
     if (key === shown) return;
     shown = key;
     box.replaceChildren(...(!s ? front() : s.phase === 'ended' ? results(s) : lobby(s)).filter(Boolean));
@@ -161,7 +230,8 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
   const offs = [pvp.on('state', draw), pvp.on('error', (e) => { draw(); oops(e.code); }),
     pvp.on('connection', ({ ok }) => { err.textContent = ok ? '' : 'Connection lost. Reconnecting…'; })];
   draw();
-  if (first?.mode) attempt(() => pvp.host(name, first.mode)); // straight into your own room
-  return () => { offs.forEach((f) => f()); root.replaceChildren(); };
+  if (first?.mode) make(); // straight into your own room
+  else if (first?.join && typed.length === 4 && named) joinIt(); // from an invite link
+  return () => { clearTimeout(note); document.removeEventListener('keydown', onKey); offs.forEach((f) => f()); root.replaceChildren(); };
 }
 globalThis.LightwarsLobby = { mount: mountLobby };

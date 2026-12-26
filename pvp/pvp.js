@@ -1,11 +1,11 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=39';
-import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=39';
-import { Radar, RADAR } from './radar.js?v=39';
-import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=39';
-import { watchRush, chargeDetector } from './rush.js?v=39';
-import { Lines, LINE } from './modes.js?v=39';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=39';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=40';
+import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=40';
+import { Radar, RADAR } from './radar.js?v=40';
+import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=40';
+import { watchRush, chargeDetector } from './rush.js?v=40';
+import { Lines, LINE } from './modes.js?v=40';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=40';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
@@ -31,6 +31,9 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
   const on = (type, f) => { (listeners[type] ||= []).push(f); return () => { listeners[type] = listeners[type].filter((g) => g !== f); }; };
   const me = () => room?.state?.players.find((p) => p.id === room.meId) || null;
   const others = () => (room?.state?.players || []).filter((p) => p.id !== room.meId).map((p) => ({ id: p.id, colour: p.colour }));
+
+  // Phones let go of the awake screen whenever the page is hidden.
+  globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden && ['countdown', 'live'].includes(room?.state?.phase)) navigator.wakeLock?.request('screen').then((w) => { wake = w; }, () => {}); });
 
   /** Load the person detector. Safe to call early and more than once. */
   const prepare = () => (loading ??= Promise.resolve(eyes.load?.()).catch((e) => { loading = null; throw e; }));
@@ -286,8 +289,9 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       if (!msg || typeof msg !== 'object') return;
       if (msg.t === 'hello') { if (!r.seats.has(link) && typeof msg.key === 'string') sit(link, msg.key, msg.name); return; }
       const id = r.seats.get(link), p = match.players.get(id);
-      if (!p) return;
+      if (!p) { if (r.seats.delete(link)) link.send?.({ t: 'again' }); return; } // it slept so long that its seat was given up: let it knock again
       p.seen = Date.now();
+      if (!p.online && msg.t !== 'bye') { match.back(p); r.soon ??= setTimeout(r.sync, 100); }
       if (msg.t === 'pos') return void r.radar.place(id, msg);
       if (msg.t === 'nopos') return void r.radar.forget(id);
       if (msg.t === 'loud') return void r.radar.loud(id);
@@ -346,7 +350,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       else if (msg.t === 'lean') match.cover.lean(id, msg);
       else if (msg.t === 'team') match.setTeam(id, msg.team);
       else if (msg.t === 'look') match.setLook(id, msg.look);
-      else if (msg.t === 'bye') { r.seats.delete(link); match.leave(id); forget(id); }
+      else if (msg.t === 'bye') { r.seats.delete(link); match.leave(id, true); forget(id); }
       if (!['ping', 'guard', 'rush', 'shot', 'see', 'spent', 'mark', 'lean'].includes(msg.t)) r.sync();
     };
     const hooks = {
@@ -385,13 +389,15 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     const connect = () => new Promise((ok, no) => {
       const refuse = (reason) => no(Object.assign(new Error(reason), { code: reason }));
       let mine = null, dead = false;
-      const slow = setTimeout(() => { dead = true; mine?.close(); refuse('cannot_connect'); }, 12000);
+      const late = () => { dead = true; mine?.close(); refuse('cannot_connect'); };
+      let slow = setTimeout(late, 30000); // the network gives up by itself before this
       net.join(code, {
         open() {},
         message(_, msg) {
           if (dead) return;
           if (msg?.t === 'sorry') { r.over = true; clearTimeout(slow); refuse(msg.reason); if (room === r && r.meId) dropped(msg.reason); return; }
           r.heard = Date.now();
+          if (msg?.t === 'again') { mine?.send({ t: 'hello', key: r.key, name }); if (myLook) mine?.send({ t: 'look', look: myLook }); return; }
           if (msg?.t === 'state') { clearTimeout(slow); ok(); }
           news(r, msg);
         },
@@ -404,7 +410,9 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
         },
       }).then((link) => {
         mine = link;
-        if (dead) { link.close(); return; }
+        if (dead || room !== r) { dead = true; clearTimeout(slow); link.close(); refuse('cannot_connect'); return; }
+        clearTimeout(slow);
+        slow = setTimeout(late, 8000); // the host's answer
         r.link = link;
         r.heard = Date.now();
         link.send({ t: 'hello', key: r.key, name });
@@ -448,7 +456,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     clearInterval(r.timer);
     clearTimeout(r.soon);
     clearTimeout(r.burst?.timer);
-    if (r.isHost) r.server.close();
+    if (r.isHost) { for (const link of r.seats.keys()) if (link !== 'me') link.send({ t: 'sorry', reason: 'host_gone' }); setTimeout(() => r.server.close(), 250); }
     else if (r.link) { r.over = true; r.link.send({ t: 'bye' }); const l = r.link; setTimeout(() => l.close(), 100); }
     emit('left');
   }
@@ -555,6 +563,8 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     },
     start: hostOnly(() => room.match.start()),
     rematch: hostOnly(() => room.match.backToLobby()),
+    /** Before the match: another mode for the same room. False when too many players are in for it. */
+    setMode: hostOnly((mode) => room.match.setMode(mode)),
     kick: hostOnly((id) => {
       if (id === room.meId) return;
       for (const [link, seat] of room.seats) if (seat === id) { link.send({ t: 'sorry', reason: 'removed' }); room.seats.delete(link); }

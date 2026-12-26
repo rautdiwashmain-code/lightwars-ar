@@ -1,10 +1,10 @@
 // Match rules. Runs only on the host's phone, which referees every hit. No DOM, no network.
-import { COLOURS } from './vision.js?v=39';
-import { Field } from './cover.js?v=39';
-import { EXTRA_MODES, makeTwist } from './modes.js?v=39';
-import { Rounds, ROUNDS } from './rounds.js?v=39';
-import { Meds, MED } from './med.js?v=39';
-import { Loot } from './loot.js?v=39';
+import { COLOURS } from './vision.js?v=40';
+import { Field } from './cover.js?v=40';
+import { EXTRA_MODES, makeTwist } from './modes.js?v=40';
+import { Rounds, ROUNDS } from './rounds.js?v=40';
+import { Meds, MED } from './med.js?v=40';
+import { Loot } from './loot.js?v=40';
 
 export const MODES = {
   ffa: { name: 'Free For All', maxPlayers: 4, teams: false, scoreLimit: 10, seconds: 300 },
@@ -12,7 +12,7 @@ export const MODES = {
   rounds: { name: 'Rounds', maxPlayers: 6, perTeam: 3, teams: true, rounds: true, scoreLimit: ROUNDS.firstTo, seconds: 0 },
   ...EXTRA_MODES,
 };
-export const RULES = { health: 100, countdownMs: 5000, respawnMs: 5000, shieldMs: 2500, blindMs: 2000, silentMs: 8000, guardDamage: 60, rushEveryMs: 12000, raiseGraceMs: 250, healMax: 35, healEveryMs: 15000, markMs: 6000, markEveryMs: 700 };
+export const RULES = { health: 100, countdownMs: 5000, respawnMs: 5000, shieldMs: 2500, blindMs: 2000, silentMs: 8000, goneMs: 8000, guardDamage: 60, rushEveryMs: 12000, raiseGraceMs: 250, healMax: 35, healEveryMs: 15000, markMs: 6000, markEveryMs: 700 };
 const FALLBACK = {
   deagle: { damage: 34, rate: 2.2 }, ar15: { damage: 11, rate: 9 }, ak47: { damage: 15, rate: 7 }, scar: { damage: 19, rate: 6 },
   pulse: { damage: 10, rate: 6.5 }, mg: { damage: 5, rate: 14 }, scatter: { damage: 40, rate: 1.4 }, rail: { damage: 60, rate: 0.8 }, khukuri: { damage: 50, rate: 1.6 }, rocket: { damage: 130, rate: 1 },
@@ -54,19 +54,35 @@ export class Match {
   /** emit(event) goes to every player. now() is a millisecond clock. */
   constructor({ mode = 'ffa', getWeapon, emit = () => {}, now = Date.now, rules = {} } = {}) {
     if (!MODES[mode]) throw new Error('unknown mode: ' + mode);
-    Object.assign(this, { mode, emit, now, getWeapon, conf: { ...RULES, ...MODES[mode], ...rules } });
+    Object.assign(this, { emit, now, getWeapon, rules });
     this.players = new Map();
     this.wanted = rules.extras || null; // the host's switches, read again at every start
     this.extras = this.wanted && { ...this.wanted };
+    this.setUp(mode);
+    this.thrown = []; // bombs in the air
+    this.phase = 'lobby';
+    this.nextId = 1;
+    this.result = null;
+  }
+
+  setUp(mode) {
+    Object.assign(this, { mode, conf: { ...RULES, ...MODES[mode], ...this.rules } });
     this.cover = new Field(this); // walls and landmines
     this.twist = makeTwist(this); // Gun Game, Zombie Night, Boss Fight
     this.meds = new Meds(this);
     this.loot = this.conf.rounds || this.conf.twist === 'gungame' ? null : new Loot(this);
     this.rounds = this.conf.rounds ? new Rounds(this) : null; // shop, ammo and rounds
-    this.thrown = []; // bombs in the air
-    this.phase = 'lobby';
-    this.nextId = 1;
-    this.result = null;
+  }
+
+  /** The host may pick another mode while everyone waits in the room. */
+  setMode(mode) {
+    if (!MODES[mode] || this.phase !== 'lobby' || this.players.size > MODES[mode].maxPlayers) return false;
+    if (mode === this.mode) return true;
+    this.setUp(mode);
+    const all = [...this.players.values()];
+    for (const p of all) p.team = null;
+    for (const p of all) Object.assign(p, this.fresh(), { team: this.conf.teams ? this.smallerTeam() : null });
+    return true;
   }
 
   /** Is this extra on? The modes beyond Free For All and Teams are built on the extras and always have them. */
@@ -78,7 +94,7 @@ export class Match {
   /** Returns {player} or {error}. `key` is private to one phone and lets it rejoin after a dropout. */
   join(key, name) {
     for (const p of this.players.values()) if (p.key === key) {
-      Object.assign(p, { online: true, seen: this.now() });
+      this.back(p);
       return { player: p, rejoined: true };
     }
     if (this.phase !== 'lobby') return { error: 'match_running' };
@@ -92,6 +108,8 @@ export class Match {
     return { player: p };
   }
 
+  back(p) { Object.assign(p, { online: true, quit: false, goneAt: undefined, seen: this.now() }); }
+
   fresh() {
     return { health: this.conf.health, alive: true, tags: 0, outs: 0, respawnAt: 0, shieldUntil: 0, shots: {}, healAt: 0, healEnd: 0, meds: this.firstMeds, stains: [], guard: { up: false, energy: 0, since: 0 } };
   }
@@ -99,10 +117,11 @@ export class Match {
   teamOf(t) { return [...this.players.values()].filter((p) => p.team === t); }
   smallerTeam() { return this.teamOf('sun').length <= this.teamOf('moon').length ? 'sun' : 'moon'; }
 
-  leave(id) {
+  /** `quit`: they chose to go, so nobody waits for them to come back. */
+  leave(id, quit = false) {
     const p = this.players.get(id);
     if (!p) return;
-    if (this.phase === 'live' || this.phase === 'countdown') { p.online = false; this.cover.leave(id); this.meds.stop(id); } // keep the seat for a rejoin
+    if (this.phase !== 'lobby') { Object.assign(p, { online: false, quit, goneAt: this.now() }); this.cover.leave(id); this.meds.stop(id); } // keep the seat for a rejoin, and the name for the results
     else this.players.delete(id);
   }
   remove(id) { this.players.delete(id); }
@@ -303,6 +322,17 @@ export class Match {
     }
   }
 
+  /** With one life, a phone that is gone for good cannot win or keep the others waiting. */
+  dropOut(now) {
+    let any = false;
+    for (const p of this.players.values()) if (!p.online && p.alive && (p.quit || now - (p.goneAt ?? now) > this.conf.goneMs)) {
+      Object.assign(p, { alive: false, health: 0, respawnAt: now });
+      any = true;
+    }
+    if (any) this.lastOne();
+    return any;
+  }
+
   /** Ends the match when only one player, or one team, is still standing. */
   lastOne() {
     const up = [...this.players.values()].filter((p) => p.alive);
@@ -353,6 +383,8 @@ export class Match {
     if (this.cover.tick()) changed = true;
     if (this.meds.tick()) changed = true;
     if (this.on('crates') && this.loot?.tick()) changed = true;
+    if (this.oneLife && !this.rounds && !this.twist && this.dropOut(now)) changed = true;
+    if (this.phase !== 'live') return changed;
     if (this.oneLife && this.recover(now)) changed = true;
     if (!this.oneLife) for (const p of this.players.values()) if (!this.rounds && !p.alive && now >= p.respawnAt) {
       Object.assign(p, { alive: true, health: this.conf.health, meds: Math.max(p.meds, this.firstMeds), stains: [], shieldUntil: now + this.conf.shieldMs });
@@ -364,16 +396,18 @@ export class Match {
     if (sides.size < 2 && !this.conf.coop && this.conf.twist !== 'zombie') {
       // Give a dropped phone time to come back before calling it.
       this.aloneSince ??= now;
-      if (now - this.aloneSince > 15000) { this.finish('opponents_left'); changed = true; }
+      const gone = [...this.players.values()].filter((p) => !p.online);
+      if (now - this.aloneSince > (gone.every((p) => p.quit) ? 1500 : 15000)) { this.finish('opponents_left'); changed = true; }
     } else this.aloneSince = undefined;
     if (!this.rounds && this.phase === 'live' && now >= this.endsAt) { this.finish('time'); changed = true; }
     return changed;
   }
 
   finish(reason) {
+    const last = reason === 'last', timed = reason === 'time' && this.oneLife && !this.rounds && !this.twist, up = (list) => list.some((p) => p.alive); // out of a one-life match means out of the running
     const sides = this.conf.teams
-      ? ['sun', 'moon'].map((t) => ({ id: t, score: reason === 'last' ? +this.teamOf(t).some((p) => p.alive) : this.teamScore(t), here: this.teamOf(t).some((p) => p.online) }))
-      : [...this.players.values()].map((p) => ({ id: p.id, score: reason === 'last' ? +p.alive : this.twist?.score(p) ?? p.tags, here: p.online }));
+      ? ['sun', 'moon'].map((t) => ({ id: t, score: last ? +up(this.teamOf(t)) : timed && !up(this.teamOf(t)) ? -1 : this.teamScore(t), here: this.teamOf(t).some((p) => p.online) }))
+      : [...this.players.values()].map((p) => ({ id: p.id, score: last ? +p.alive : timed && !p.alive ? -1 : this.twist?.score(p) ?? p.tags, here: p.online }));
     const pool = reason === 'opponents_left' ? sides.filter((s) => s.here) : sides;
     const top = Math.max(...pool.map((s) => s.score));
     this.phase = 'ended';

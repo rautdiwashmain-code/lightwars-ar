@@ -1,7 +1,7 @@
 // Shop and round screen for the Rounds mode. mountRounds(element, pvp) returns an unmount function.
 // Draws over the game while a rounds match runs, and hides itself in the other modes. All player text is set as text, never HTML.
-import { SHOP, AMMO, ROUNDS } from './rounds.js?v=39';
-import { MED } from './med.js?v=39';
+import { SHOP, AMMO, ROUNDS } from './rounds.js?v=40';
+import { MED } from './med.js?v=40';
 
 const SAY = {
   no_coins: 'Not enough coins', guns_full: 'Two guns is the limit. Hand one back first', ammo_full: 'You can’t carry more of that',
@@ -34,7 +34,7 @@ const CSS = `
 .lwr .go{min-height:48px;padding:0 34px;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);border:0;border-radius:0;background:#0fa65a;color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.08em}.lwr .go[aria-pressed=true]{background:#24497f;color:var(--lime);border:1px solid var(--lime)}
 .lwr .end{position:fixed;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;text-align:center;gap:8px;padding:24px;background:#0b110fd9}
 .lwr .end h2{font-size:64px}.lwr .end .n{font-size:44px;color:var(--lime)}.lwr .end p{margin:0}
-.lwr .watch{position:fixed;z-index:4;left:16px;right:16px;top:42%;text-align:center;text-shadow:0 1px 4px #000}.lwr .watch p{margin:6px 0 0}`;
+.lwr .watch{position:fixed;z-index:4;left:16px;right:16px;bottom:24%;text-align:center;text-shadow:0 1px 4px #000}.lwr .watch p{margin:6px 0 0}`;
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);

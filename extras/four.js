@@ -1,6 +1,6 @@
 // Four extras for the game, each with its own switch: floor power-ups (pads), the giant drone (giant), and Defend the temple (temple).
 // The fourth, the kill replay, is in clips.js. lw-extras.js calls the hooks returned here; with the switches off none of them does anything.
-import { createTemple } from './temple.js?v=39';
+import { createTemple } from './temple.js?v=40';
 
 const CSS = `
 #walk{position:absolute;left:calc(var(--l) + 236px);bottom:calc(var(--b) + 6px);width:72px;height:72px;border-radius:50%;border:2px solid #fff;background:var(--glass,#0b110f80);display:grid;place-items:center;align-content:center;font-size:13px;font-weight:600}
