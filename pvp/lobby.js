@@ -1,8 +1,8 @@
 // Ready-made room screens: make a room in one tap, join by link, QR code or four letters, start, results.
 // mountLobby(element, pvp, {onPlay, onClose, first}) returns an unmount function. `first` is {mode} to make a room at once,
 // or {join: true, code} to join one; without a code the letters are asked for. All player text is set as text, never HTML.
-import { COLOURS, MODES } from './pvp.js?v=42';
-import { LETTERS, cleanCode } from './net.js?v=42';
+import { COLOURS, MODES } from './pvp.js?v=43';
+import { LETTERS, cleanCode } from './net.js?v=43';
 
 const SAY = {
   room_not_found: 'No room with that code. Check the letters, and ask the host to keep the game open on their screen.', room_full: 'That room is full.',
@@ -34,13 +34,13 @@ const CSS = `
 .lwl .rm-big4{font:800 clamp(40px,6.9vw,58px)/1 'Saira Extra Condensed',Impact,sans-serif;letter-spacing:.14em;margin-right:-.14em;white-space:nowrap}.lwl .rm-invite small,.lwl .rm-fine{font-size:14px;color:#dbe6f7}
 .lwl .rm-who{gap:6px}.lwl .rm-who li{min-height:44px;padding:0 0 0 14px;border:0;border-left:4px solid var(--c);background:var(--panel)}.lwl .rm-who li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lwl .rm-who small{font-size:13px;color:#dbe6f7;white-space:nowrap;padding-right:12px}.lwl .rm-who button{border:0;background:none;min-height:44px;font-size:14px}
 .lwl .rm-free{border-left-style:dashed!important;color:#dbe6f7}.lwl .rm-seg{display:flex;flex-wrap:wrap;gap:6px}.lwl .rm-seg button{flex:1 0 auto;min-height:44px;padding:0 10px;font-size:14px;font-weight:600}.lwl .rm-seg [aria-pressed=true]{background:#2d6db8}
-.lwl .rm-side .go{margin-top:auto;position:sticky;bottom:8px;z-index:1}.lwl .rs{align-items:start}.lwl details{border-top:1px solid var(--line)}.lwl summary{min-height:48px;display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}.lwl summary::before{content:'+';font-size:22px;width:16px}.lwl details[open] summary::before{content:'–'}.lwl summary::-webkit-details-marker{display:none}
+.lwl .rm-top:has(.go){position:sticky;top:0;z-index:2}.lwl .rm-top .go{min-width:min(44%,260px);padding:0 22px}.lwl .rs{align-items:start}.lwl details{border-top:1px solid var(--line)}.lwl summary{min-height:48px;display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}.lwl summary::before{content:'+';font-size:22px;width:16px}.lwl details[open] summary::before{content:'–'}.lwl summary::-webkit-details-marker{display:none}
 .lwl .rm-typing{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;flex:1}.lwl .rm-boxes{display:flex;gap:8px;justify-content:center}.lwl .rm-boxes i{width:58px;height:74px;display:grid;place-items:center;background:var(--panel);border-bottom:4px solid var(--line);font:800 52px/1 'Saira Extra Condensed',Impact,sans-serif}.lwl .rm-boxes i.on{border-color:#fff}
 .lwl .rm-pad{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.lwl .rm-pad button{padding:0;min-height:54px;font-size:22px;font-weight:700}.lwl .rm-pad:disabled button{opacity:.45}.lwl fieldset{border:0;margin:0;padding:0}
 @media(orientation:portrait){.lwl .rm-room,.lwl .rm-typing{grid-template-columns:1fr}}@media(max-width:720px) and (orientation:landscape){.lwl .rm-qr{width:96px;height:96px}.lwl .rm-invite .rm-how{gap:12px}.lwl .rm-big4{font-size:36px;letter-spacing:.1em;margin-right:-.1em}}@media(max-height:350px){.lwl .rm-pad button{min-height:46px}.lwl .rm-qr{width:100px;height:100px}.lwl .rm-big4{font-size:46px}
-.lwl{gap:8px;padding-top:max(8px,var(--sat,0px));padding-bottom:max(8px,var(--sab,0px))}.lwl .rm-top .back{min-height:44px}.lwl .rm-room{align-items:start}.lwl .rm-invite{padding:8px 12px;gap:6px}.lwl .rm-invite .rm-big4~small{display:none}.lwl .rm-side{gap:6px}.lwl .rm-who{gap:4px}.lwl .rm-who li,.lwl .rm-who button{min-height:36px}.lwl .rm-side .go{min-height:46px;position:sticky;bottom:8px;z-index:1}
+.lwl{gap:8px;padding-top:max(8px,var(--sat,0px));padding-bottom:max(8px,var(--sab,0px))}.lwl .rm-top .back{min-height:44px}.lwl .rm-room{align-items:start}.lwl .rm-invite{padding:8px 12px;gap:6px}.lwl .rm-invite .rm-big4~small{display:none}.lwl .rm-side{gap:6px}.lwl .rm-who{gap:4px}.lwl .rm-who li,.lwl .rm-who button{min-height:36px}.lwl .rm-top .go{min-height:44px}
 .lwl .rm-boxes i{width:min(58px,9vw);height:56px;font-size:42px}.lwl .rm-pad{gap:4px}.lwl .rs{gap:12px;align-items:start}.lwl .rs>div:last-child{gap:6px}.lwl .rs .go,.lwl .rs button{min-height:44px}.lwl .rs .podium img{height:38px}.lwl .rs .podium>div{gap:3px}.lwl .rs .podium i{font-size:32px;padding-top:4px;height:calc(var(--h)*.5)}}
-@media(max-height:300px){.lwl .rm-side{display:grid;grid-template-columns:1fr 1fr}.lwl .rm-side>*{grid-column:1/-1;order:3}.lwl .rm-side .rm-who{order:1}.lwl .rm-side .rm-seg{grid-column:1;order:2;flex-wrap:nowrap;overflow-x:auto}.lwl .rm-seg button{padding:0 5px;font-size:12px;line-height:1.1}.lwl .rm-side .go{grid-column:2;order:2;padding:0 6px;font-size:14px;letter-spacing:.02em}.lwl .rs .sheet b{font-size:14px;white-space:nowrap}.lwl .rs .sheet span{font-size:10.5px}.lwl .rm-typing{gap:14px;align-items:start}.lwl .rm-pad button{min-height:44px}.lwl .rm-typing .go{min-height:46px}.lwl .rs .podium img{display:none}.lwl .rs .podium i{height:calc(var(--h)*.42)}}`;
+@media(max-height:300px){.lwl .rm-side{display:grid;grid-template-columns:1fr 1fr}.lwl .rm-side>*{grid-column:1/-1;order:3}.lwl .rm-side .rm-who{order:1}.lwl .rm-side .rm-seg{order:2;flex-wrap:nowrap;overflow-x:auto}.lwl .rm-seg button{padding:0 5px;font-size:12px;line-height:1.1}.lwl .rs .sheet b{font-size:14px;white-space:nowrap}.lwl .rs .sheet span{font-size:10.5px}.lwl .rm-typing{gap:14px;align-items:start}.lwl .rm-pad button{min-height:44px}.lwl .rm-typing .go{min-height:46px}.lwl .rs .podium img{display:none}.lwl .rs .podium i{height:calc(var(--h)*.42)}}`;
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -127,7 +127,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
     qrFor = code;
     qr.removeAttribute('src');
     try {
-      const { default: qrcode } = await import('./qrcode.js?v=42');
+      const { default: qrcode } = await import('./qrcode.js?v=43');
       const q = qrcode(0, 'M');
       q.addData(linkFor(code));
       q.make();
@@ -177,7 +177,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
     const send = el('button', { textContent: 'Send invite link', onclick: () => invite(s.code, send) });
     const picks = Object.entries(MODES).filter(([id]) => modes() || id === 'ffa' || id === 'teams' || id === s.mode);
     return [
-      top(s.isHost ? 'Your room' : `${host.name}’s room`, leave),
+      top(s.isHost ? 'Your room' : `${host.name}’s room`, leave, s.isHost ? el('button', { className: 'go', disabled: !!s.blocker, textContent: s.blocker ? SAY[s.blocker] : 'Start match', onclick: () => { err.textContent = ''; pvp.start(); } }) : null),
       el('div', { className: 'rm-room' },
         el('div', { className: 'rm-invite' },
           el('div', { className: 'rm-how' }, qr, el('div', {}, el('small', { textContent: 'Room code' }), el('div', { className: 'rm-big4', textContent: s.code }), el('small', { textContent: 'Friends scan the square with their camera, or type the letters.' }))),
@@ -188,8 +188,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
             : el('p', { textContent: MODES[s.mode].name }),
           s.teams && el('button', { textContent: `Switch to ${TEAM[mine?.team === 'sun' ? 'moon' : 'sun']} team`, onclick: () => pvp.setTeam(mine?.team === 'sun' ? 'moon' : 'sun') }),
           err,
-          s.isHost ? el('button', { className: 'go', disabled: !!s.blocker, textContent: s.blocker ? SAY[s.blocker] : 'Start match', onclick: () => { err.textContent = ''; pvp.start(); } })
-            : el('p', { textContent: `You are in. ${host.name} starts the match.` }))),
+          s.isHost ? null : el('p', { textContent: `You are in. ${host.name} starts the match.` }))),
       MODES[s.mode].about && el('p', { className: 'rm-fine', textContent: MODES[s.mode].about }),
       s.mode === 'rounds' && el('p', { className: 'rm-fine', textContent: 'Two teams of 1 to 3. First to 4 rounds. Buy guns and ammo before each round, and once you are out you wait for the next one.' }),
       many && el('p', { textContent: `Wear a bright ${mine?.colour} top. With 3 or more players, that is how the phones tell you apart.` }),

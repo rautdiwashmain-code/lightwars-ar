@@ -171,7 +171,7 @@ html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lo
 #msg b{font-size:clamp(44px,13vw,72px)}
 /* who tagged you */
 #tagcard{position:absolute;left:50%;top:34%;width:min(88vw,430px);aspect-ratio:3.25;transform:translate(-50%,-50%) scale(.94);opacity:0;transition:.22s;border:5px solid #1b1f29;overflow:hidden;background:#c4502e;text-align:right;box-shadow:0 10px 40px #0008}#tagcard.on{opacity:1;transform:translate(-50%,-50%)}
-#tagcard>svg{position:absolute;inset:0;width:100%;height:100%}#tagcard div{position:absolute;right:6%;top:14%;left:36%}#tagcard small{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}#tagcard b{display:block;font-size:clamp(28px,9vw,42px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}#tagcard i{position:absolute;right:6%;bottom:9%;font:600 13px/1 Saira,system-ui,sans-serif}
+#tagcard>svg{position:absolute;inset:0;width:100%;height:100%}#tagcard div{position:absolute;right:6%;top:14%;left:36%}#tagcard small{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}#tagcard b{display:block;line-height:1.05;font-size:clamp(28px,9vw,42px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}#tagcard i{position:absolute;right:6%;bottom:9%;font:600 13px/1 Saira,system-ui,sans-serif}
 @media(max-height:700px) and (orientation:portrait){:root{--bh:104px;--rb:50px}#map{left:auto!important;right:calc(var(--r) + 18px)!important;top:calc(var(--t) + 152px)!important}}
 @media(max-height:620px) and (orientation:portrait){:root{--rb:46px;--bh:96px}#hud .side{height:var(--rb)!important}.left{gap:8px}}
 @media(max-width:350px){#fire{width:86px;height:86px}#aim{width:78px;height:78px}.kit button:not(#dodge){--rb:38px}.kit>div{gap:7px!important}#slots{left:calc(var(--l) + 60px);right:calc(var(--r) + 68px);gap:4px}#reload{right:calc(var(--r) + 18px);bottom:calc(var(--b) + 98px)}#amn,#hpn{font-size:15px}}
@@ -184,7 +184,7 @@ html,body{touch-action:none}#hud *,#stage *{touch-action:none}.screen button,.lo
 #mine{position:absolute!important;left:96px;bottom:8px}#mark{position:absolute!important;left:96px;bottom:66px}
 #reload{right:calc(var(--r) + 51px);bottom:calc(var(--b) + 102px)}#slots{left:auto;right:calc(var(--r) + 134px);bottom:calc(var(--b) + 62px);display:flex;gap:5px}#slots button{width:50px;flex:none;height:38px;display:grid}#slots svg{width:42px}
 #rmed{left:calc(var(--l) + 32px)!important;top:calc(var(--t) + 84px)!important;bottom:auto!important}#camera,#mic{right:calc(var(--r) + 34px)!important;top:calc(var(--t) + 86px)!important}#talk{right:calc(var(--r) + 96px);top:calc(var(--t) + 114px)}
-#map{top:var(--t)!important;left:auto;right:calc(var(--r) + 88px);bottom:auto;width:80px;height:90px}#dodge{height:36px}#msg{left:22%;right:22%;top:calc(var(--t) + 60px);text-align:center;padding:0}#msg b{font-size:36px}#hint{top:auto!important;bottom:calc(var(--b) + 106px);padding:0 24%}#buff{top:auto;bottom:calc(var(--b) + 136px)}#tagcard{top:40%;width:min(46vw,400px)}}
+#map{top:var(--t)!important;left:auto;right:calc(var(--r) + 88px);bottom:auto;width:80px;height:90px}#dodge{height:36px}#msg{left:22%;right:22%;top:calc(var(--t) + 60px);text-align:center;padding:0}#msg b{font-size:36px}#hint{top:auto!important;bottom:calc(var(--b) + 106px);padding:0 24%}#buff{top:auto;bottom:calc(var(--b) + 136px)}#tagcard{top:40%;width:min(46vw,400px)}#tagcard div{top:10%}#tagcard b{font-size:clamp(24px,4.6vw,38px)}#tagcard i{bottom:7%}}
 @media(max-height:350px){:root{--rb:44px}#fire{width:84px;height:84px}#aim{width:76px;height:76px}#reload{bottom:calc(var(--b) + 92px)}}
 @media(max-height:350px){#alive{font-size:11px;gap:8px;transform:translateX(-24px)}}
 @media(max-width:350px){#wave{font-size:12px;padding:7px 10px;max-width:34vw}}
@@ -455,17 +455,17 @@ body.out:not(.grey) :is(#hp,#hpn,#amn,#mag,#stains,#fire,#aim,#grenade,#shield,#
 (() => { const b = document.getElementById('play'), stuck = () => { if (!b.disabled || !/Loading|slow/i.test(b.textContent)) return; b.disabled = false; b.textContent = 'Tap to reload'; b.onclick = () => location.reload(); };
   window.addEventListener('error', e => { if (b.disabled && !e.target?.src) setTimeout(stuck, 300); }, true); window.addEventListener('unhandledrejection', () => setTimeout(stuck, 300)); setTimeout(() => { if (b.disabled) b.textContent = 'Loading, slow internet'; }, 12000); setTimeout(stuck, 45000); })();
 </script>
-<script src="audio/lightwars-audio.js?v=42"></script>
-<script src="shield/lw-shield.js?v=42"></script>
-<script src="map/lw-map.js?v=42"></script>
-<script src="voice/lw-voice.js?v=42"></script>
-<script src="controls/lw-controls.js?v=42"></script>
-<script src="cover/lw-cover.js?v=42"></script>
-<script src="visuals/lw-visuals.global.js?v=42"></script>
-<script src="visuals/lw-bombs.js?v=42"></script>
+<script src="audio/lightwars-audio.js?v=43"></script>
+<script src="shield/lw-shield.js?v=43"></script>
+<script src="map/lw-map.js?v=43"></script>
+<script src="voice/lw-voice.js?v=43"></script>
+<script src="controls/lw-controls.js?v=43"></script>
+<script src="cover/lw-cover.js?v=43"></script>
+<script src="visuals/lw-visuals.global.js?v=43"></script>
+<script src="visuals/lw-bombs.js?v=43"></script>
 <script type="module">
-import { MED, walkDetector } from './pvp/med.js?v=42';
-import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=42';
+import { MED, walkDetector } from './pvp/med.js?v=43';
+import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=43';
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
   colors: { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f, night: 0x0b110f, power: 0x59d8ff },
@@ -977,7 +977,8 @@ const S = { mode: 'title', gun: 'pulse', kick: new THREE.Vector2(), spin: 0, foe
 const eyeAt = S.eye = new V3(), fwd = new V3();
 const polar = (az, r, y) => new V3(Math.sin(az) * r, y, -Math.cos(az) * r);
 
-function gone(e) { scene.remove(e.m.g, e.shade); e.m.v?.dispose(); if (e.line) dropLine(e); }
+const shadeGeo = new THREE.PlaneGeometry(1, 1); // one for all drones
+function gone(e) { scene.remove(e.m.g, e.shade); e.shade.material.dispose(); e.m.v?.dispose(); if (e.line) dropLine(e); }
 function clearField() {
   for (const e of S.foes) gone(e); for (const k of ['bolts', 'shots', 'orbs']) { for (const b of S[k]) { scene.remove(b.o); b.trail?.stop?.(); b.pv?.dispose(); b.o.userData.free?.(); } S[k] = []; } drawStains([]);
   for (const f of fx) scene.remove(f.o); fx.length = 0; S.foes = []; vis?.fx.clearMarks?.(); cover?.reset(); bombs?.clear();
@@ -1005,7 +1006,7 @@ function spawn(type, az, at) {
   const d = CONFIG.drones[type], m = model(type, CONFIG.bossLooks[(S.wave / CONFIG.bossEvery - 1 | 0) % CONFIG.bossLooks.length]), k = 1 + (S.wave - 1) * .05, e = { type, d, m, hp: d.hp * k, max: d.hp * k, t: rnd(0, 9), stun: 0, charge: 0, cd: rnd(1.6, 3.2), hitT: 0, pos: new V3() };
   const spread = Math.min(Math.PI, .4 + S.wave * .22);
   e.az = az ?? heading(camera.quaternion) + rnd(-spread, spread); e.r = at ?? 15; e.y = type === 'boss' ? 1 : rnd(-.3, 1.7); e.to = e.az; e.va = 0; e.hold = rnd(1, 2.6); e.dist = d.dist + rnd(-.6, .9);
-  e.shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false })); e.shade.rotation.x = -Math.PI / 2; e.shade.scale.setScalar(d.r * 4);
+  e.shade = new THREE.Mesh(shadeGeo, new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false })); e.shade.rotation.x = -Math.PI / 2; e.shade.scale.setScalar(d.r * 4);
   scene.add(m.g, e.shade); S.foes.push(e); e.pos.copy(polar(e.az, e.r, e.y)); if (type !== 'node') vis?.fx.spawn(e.pos, { size: d.r * 2 }); return e;
 }
 function spawnBoss() { if (extras?.giant()) return; const b = spawn('boss', heading(camera.quaternion)); S.bossE = b; b.nodes = [0, 1, 2, 3].map(i => { const n = spawn('node', b.az, b.r); n.boss = b; n.slot = i * Math.PI / 2; return n; }); }
@@ -1200,13 +1201,13 @@ function launch(kind) {
 }
 
 function tick(dt) {
-  S.t += dt; for (const k of ['cool', 'dbl', 'dodgeCd', 'slideT', 'hitT', 'hurtT', 'shake', 'comboT', 'white']) S[k] = Math.max(0, (S[k] || 0) - dt * (k === 'hurtT' ? 1.8 : k === 'white' ? .9 : 1));
+  S.t += dt; for (const k of ['cool', 'dbl', 'dodgeCd', 'slideT', 'hitT', 'hurtT', 'shake', 'comboT', 'white']) S[k] = Math.max(k === 'cool' && S.firing ? -dt : 0, (S[k] || 0) - dt * (k === 'hurtT' ? 1.8 : k === 'white' ? .9 : 1));
   if (!S.comboT) S.combo = 1; readLamp(dt);
   // where the player's head is, including dodges
   const want = S.slideT > 0 ? S.slide * 1.15 : 0; S.side += (want - S.side) * Math.min(1, dt * 11); if (S.slideAxis) eyeAt.copy(S.slideAxis).multiplyScalar(S.side);
   camera.position.copy(eyeAt); if (S.shake) camera.position.add(new V3().randomDirection().multiplyScalar(S.shake * .06));
   camera.updateMatrixWorld(); camera.getWorldDirection(fwd); handleGun(dt);
-  if (S.firing && !S.reload && loaded(S.gun) && !S.cool && !guarding()) shoot();
+  if (S.firing && !S.reload && loaded(S.gun) && S.cool <= 0 && !guarding()) shoot();
 
   // waves
   if (!extras?.ownWaves && !S.queue.length && !S.foes.length) { S.gap -= dt; if (S.gap <= 0) { S.gap = 2.2; nextWave(); } }
@@ -1260,6 +1261,7 @@ function tick(dt) {
     s.o.position.addScaledVector(s.v, dt); s.o.lookAt(s.o.position.clone().add(s.v)); if (s.kind === 'rocket') burst(s.o.position, C.you, 1, .4);
     if (s.life <= 0 || s.o.position.y < CONFIG.floor || (s.kind === 'rocket' && cover?.stops(s.o.position.clone().addScaledVector(s.v, -dt), s.o.position, 0)) || S.foes.some(e => e.pos.distanceTo(s.o.position) < e.d.r + (s.kind === 'grenade' ? .8 : .25))) { s.life = 0; s.trail?.stop?.(); s.pv?.dispose(); blast(s.o.position, s.kind === 'rocket' ? 1.9 : 3, s.kind === 'rocket' ? 130 : 60, s.kind === 'rocket' ? 'explosion' : 'grenade_explode', s.kind); }
   }
+  if (S.orbs.length && !ex('crates')) for (const o of S.orbs) if (o.a != null || !['repair', 'guard'].includes(o.kind)) o.life = 0; // switched off in Pause
   tickLoot(dt, fwd); extras?.solo(dt); if (S.mode !== 'play') return; if ((S.lootT -= dt) <= 0) { S.lootT = rnd(9, 16); if (S.wave && lyingLoot().length < lootAmount(1)) placeLoot(S.hp < 40 && Math.random() < .5 ? 'repair' : undefined); }
   if (S.wave !== S.supplied && S.wave > 1) { S.supplied = S.wave; if (ex('crates')) { placeLoot('ammo'); note('Ammo crate nearby. Check the blue dot on the radar'); } }
   if (left(slots[0]) + left(slots[1]) < 15 && !S.orbs.some(o => o.kind === 'ammo') && (S.sos = (S.sos || 0) - dt) <= 0) { S.sos = 6; if (ex('crates')) { placeLoot('ammo'); note('Ammo crate nearby. Check the blue dot on the radar'); } }
@@ -1283,7 +1285,7 @@ function roomLight(d) {
   for (let c = 0; c < 3; c++) room[c] += (m[c] - room[c]) * .2; vis?.setRoomLight?.(...room); vis?.setRoomImage?.(d);
 }
 function lampLevel(d) { let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11 > 232) n++; return clamp((n / (d.length / 4) - .04) / .3, 0, 1); }
-function dropLine(e) { scene.remove(e.line); e.line = null; }
+function dropLine(e) { scene.remove(e.line); e.line.material.dispose(); e.line = null; }
 function fadeFx(dt) {
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i], k = (f.t += dt) / f.dur; if (k >= 1) { scene.remove(f.o); f.o.material.dispose(); if (f.geo) f.o.geometry.dispose(); fx.splice(i, 1); continue; } f.o.material.opacity = 1 - k; if (!f.beam) f.o.scale.setScalar(f.size * (.25 + .75 * Math.sqrt(k))); }
   for (let i = 0; i < N; i++) { const q = parts[i]; if (q.life <= 0) continue; q.life -= dt; const j = i * 3, k = Math.max(0, q.life / q.max); q.v.multiplyScalar(1 - dt * 1.8); pPos[j] += q.v.x * dt; pPos[j + 1] += (q.v.y - .4) * dt; pPos[j + 2] += q.v.z * dt; pCol[j] = q.c.r * k; pCol[j + 1] = q.c.g * k; pCol[j + 2] = q.c.b * k; if (!k) pPos[j] = 999; }
@@ -1390,12 +1392,12 @@ async function openPvp(first) {
   const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; }; vis?.loadHuman?.();
   try {
     const cam = await openCam(1920, 1080); if (ask !== asked) return fail(said); if (!cam) { fail('Playing with friends needs the camera.'); return camHelp(() => openPvp(first)); }
-    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=42'), import('./pvp/lobby.js?v=42'), import('./pvp/shop.js?v=42')]); if (ask !== asked) return fail(said);
-    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own, countdownMs: 2500 }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=42')).mountMarks($('marks'), pvp, $('cam'));
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=43'), import('./pvp/lobby.js?v=43'), import('./pvp/shop.js?v=43')]); if (ask !== asked) return fail(said);
+    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own, countdownMs: 2500 }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=43')).mountMarks($('marks'), pvp, $('cam'));
     voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     map = window.LWMap?.create({ pvp, canvas: $('map'), heading: () => look.seen && window.LWCover ? window.LWCover.heading(look.q) : null, zoom: () => scope.hw, note: t => S.mode === 'pvp' && note(t), onChange: on => $('place').textContent = 'Share my location: ' + (on ? 'on' : 'off') }) ?? null; $('place').textContent = 'Share my location: off';
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
-    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=42'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, sheet: matchSheet, gun: p => p.id === pvp?.state?.me ? gunPic(p.look?.gun) : gunPic(p.look?.gun, {}, skins()[0]?.id), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up(), onBack: () => pause() }); unmount = () => { offLobby(); offShop(); };
+    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=43'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, sheet: matchSheet, gun: p => p.id === pvp?.state?.me ? gunPic(p.look?.gun) : gunPic(p.look?.gun, {}, skins()[0]?.id), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up(), onBack: () => pause() }); unmount = () => { offLobby(); offShop(); };
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { home.forEach(b => b.disabled = false); if ($('tell').textContent === 'Opening the camera') $('tell').textContent = said; }
 }
@@ -1508,11 +1510,11 @@ function drawStains(list) {
 function tickPvp(dt) {
   marks?.tick();
   const s = pvp?.state, me = s?.players.find(p => p.id === s.me); if (!me) return; const live = s.phase === 'live' && me.alive;
-  S.t += dt; for (const k of ['cool', 'dbl', 'hitT', 'hurtT', 'white']) S[k] = Math.max(0, (S[k] || 0) - dt * (k === 'hurtT' ? 1.8 : 1));
+  S.t += dt; for (const k of ['cool', 'dbl', 'hitT', 'hurtT', 'white']) S[k] = Math.max(k === 'cool' && S.firing ? -dt : 0, (S[k] || 0) - dt * (k === 'hurtT' ? 1.8 : 1));
   showExtras(); S.alive = me.alive; S.hp = me.health; S.meds = me.meds; drawStains(live ? pvp.stains?.() || [] : []); camera.updateMatrixWorld(); camera.getWorldDirection(fwd); readLamp(dt);
 
   if (s.phase === 'countdown') { if (!s.round && !S.count) { S.count = 1; $('tagcard').classList.remove('on'); banner(MODE_NAME[s.mode] || 'Go', s.teams ? (me.team === 'sun' ? 'Sun team' : 'Moon team') : ''); } const n = Math.ceil(s.msLeft / 1000); if (s.round && n !== S.count && n > 0 && !(s.round && (n > 3 || s.round.stage !== 'shop'))) { S.count = n; say(String(n), 'Spread out'); snd.fx('countdown'); } }
-  tickBodies(s); drawAlive(s, me); handleGun(dt); if (live && S.firing && !S.reload && loaded(S.gun) && !S.cool && !guarding()) {
+  tickBodies(s); drawAlive(s, me); handleGun(dt); if (live && S.firing && !S.reload && loaded(S.gun) && S.cool <= 0 && !guarding()) {
     if (CONFIG.guns[S.gun].melee) swing(); else {
     const id = S.gun; barrel(laser.dir); S.kick.set(0, 0); pull(new V3(0, 0, -30)); S.kick.set(0, 0); if (pvp.fire(id, { aimed: S.aiming })?.id === 'boss') S.landed++; S.fired++; }
   }
@@ -1526,7 +1528,7 @@ function tickPvp(dt) {
   if ((S.mixT -= dt) <= 0) { S.mixT = .15; snd.mix(); window.LWAudio?.intensity(live ? .7 : .2); }
   const ms = s.msLeft, best = extras?.goal(s, me) || (s.teams ? `Sun ${s.teams.sun}  Moon ${s.teams.moon}` : 'First to ' + s.scoreLimit); const solo1 = oneLife();
   const rest = Math.max(0, ...s.players.filter(p => p !== me).map(p => p.tags)), lead = me.tags > rest, place = 1 + s.players.filter(p => p.tags > me.tags).length; if (live && lead && !S.led && me.tags >= CONFIG.premium.leadTags) unlock('You lead the match'); S.led = lead;
-  hudCommon(); set('sc', me.dealt ?? me.tags, v => $('score').textContent = v); document.querySelector('.tl').classList.toggle('once', solo1); set('co', best, v => $('combo').textContent = v); pillText(extras?.role(s, me) || (s.teams ? (me.team === 'sun' ? 'Sun team' : 'Moon team') : lead ? 'Leading' : ['1st', '2nd', '3rd', '4th'][place - 1] || '')); outView(s.phase === 'live' && !me.alive, solo1 ? 'You are out. Watch the rest' : s.round ? 'Back next round' : 'Back in ' + Math.max(1, Math.ceil((me.respawnMs || 0) / 1000)));
+  hudCommon(); set('sc', me.dealt != null ? Math.round(me.dealt * HPX) : me.tags, v => $('score').textContent = v); document.querySelector('.tl').classList.toggle('once', solo1); set('co', best, v => $('combo').textContent = v); pillText(extras?.role(s, me) || (s.teams ? (me.team === 'sun' ? 'Sun team' : 'Moon team') : lead ? 'Leading' : ['1st', '2nd', '3rd', '4th'][place - 1] || '')); outView(s.phase === 'live' && !me.alive, solo1 ? 'You are out. Watch the rest' : s.round ? 'Back next round' : 'Back in ' + Math.max(1, Math.ceil((me.respawnMs || 0) / 1000)));
   const shown = solo1 ? 300000 - ms : ms; set('cl', s.phase === 'live' && !(solo1 && s.teams) ? Math.floor(shown / 60000) + ':' + String(Math.floor(shown / 1000) % 60).padStart(2, '0') : '', v => { $('clock').textContent = v; document.querySelector('.tl').classList.toggle('timed', !!v); });
 }
 function launchPvp(kind) {
@@ -1653,7 +1655,8 @@ async function startAR() {
 }
 try { if (sessionStorage.getItem('lw-asked')) { sessionStorage.removeItem('lw-asked'); $('tell').textContent = 'Access allowed. Tap start once more to enter.'; } } catch {}
 document.addEventListener('click', e => { if (e.target.closest('#title button, #around button, #pause button, #over button')) shell?.full?.(); }, true); document.addEventListener('focusout', () => setTimeout(() => shell?.fit?.(), 300));
-let invited = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (invited.length === 4) $('play').textContent = 'Join ' + invited; else { invited = ''; $('play').textContent = 'Play'; } $('play').disabled = false;
+let seat = null; try { seat = JSON.parse(sessionStorage.getItem('lw-seat')); } catch {} if (!seat || !(Date.now() - seat.at < 6e5)) seat = null;
+let invited = (seat?.code || new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (invited.length === 4) $('play').textContent = (seat ? 'Back to ' : 'Join ') + invited; else { invited = ''; $('play').textContent = 'Play'; } $('play').disabled = false;
 const pickMode = on => { if (on && invited) { const code = invited; invited = ''; $('play').textContent = 'Play'; return void openPvp({ join: true, code }); } if (!on) asked++; $('title').classList.toggle('pick', on); }; let agreed = location.hash === '#test'; $('play').onclick = () => { if (agreed) pickMode(true); else $('around').hidden = false; }; $('agree').onclick = () => { agreed = true; $('around').hidden = true; pickMode(true); }; $('notyet').onclick = () => $('around').hidden = true; $('skinbtn').onclick = () => { looking = myGun; if (skins().length > 1) slot = 'skin'; openSmith(); }; $('unpick').onclick = $('tabhome').onclick = () => pickMode(false); $('tabguns').onclick = () => openArmory(); $('go').onclick = () => { S.temple = false; startAR(); }; $('temple').onclick = () => { if ($('go').hidden) return plain(true); S.temple = true; startAR(); }; $('friends').onclick = () => openPvp(); $('ffa').onclick = () => openPvp({ mode: 'ffa' }); $('team').onclick = () => openPvp({ join: true }); $('joinb').onclick = () => openPvp({ join: true });
 /* ---------- Gun screen: every gun drawn from its own 3D model, with its real numbers ---------- */
 const shots = {};
@@ -1727,7 +1730,7 @@ function drawSetup() {
 function flip(k) {
   own[k] = !own[k]; store.set('lw-extras', JSON.stringify(own)); drawSetup();
   if (!pvp && S.ammo && S.kit) { // a Solo game is waiting behind this screen
-    refit(k); if (k === 'shield') own.shield ? stream && raiseHand() : shield?.stop(); if (k === 'crates' && !own.crates) { for (const o of S.orbs) freeCrate(o); S.orbs = []; }
+    refit(k); if (k === 'shield') own.shield ? stream && raiseHand() : shield?.stop();
   } else if (pvp?.state?.phase === 'lobby') sendLook(); // the room hears about it
   showExtras();
 }
@@ -1792,7 +1795,7 @@ addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { S.firing =
 addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat && (!['play', 'pause'].includes(S.mode) || ['setup', 'smith', 'armory', 'around', 'camhelp'].some(id => !$(id).hidden))) return void goBack(); if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) k === 'rocket' ? launch(k) : pinOut(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') ex('shield') && shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') pinOut('grenade'); if (k === '3') pinOut('flash'); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === '2') throwOut('grenade'); if (e.key === '3') throwOut('flash'); if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
-try { extras = (await import('./extras/lw-extras.js?v=42')).create({ spawn, gone, shootAt, hurt, beam, polar, end, eye: () => eyeAt.clone(), get shield() { return shield; }, ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
+try { extras = (await import('./extras/lw-extras.js?v=43')).create({ spawn, gone, shootAt, hurt, beam, polar, end, eye: () => eyeAt.clone(), get shield() { return shield; }, ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
 catch (e) { console.warn('Extras not used', e); }
 toTitle();
 applied = ''; showExtras(); shell?.changed(); if (location.hash === '#test') window.lw = { gear, CONFIG, ex, own, setBackdrop, flip, openArmory, openSetup, gunPic, bombs, get extras() { return extras }, dropSupplies, wide, camOn, camOff, pace, keepPace, renderer, drawStains, cover, useMine, useMed, startReload, setLoadout, addAmmo, left, scope, steady, markHit, bearing, hurt, unlock, LOOT, placeLoot, take, look2: look, get gun() { return gun }, get stream() { return stream }, set stream(v) { stream = v }, view, fitView, laser, room, roomLight, swapGun, useGun, pickSlot, slots, lootGun, firstHit, barrel, get pvp() { return pvp }, shield, S, lampLevel, readLamp, step, look, camera, CONFIG, spawn, spawnBoss, nextWave, newGame, launch, dodge, drop, kill, scene, fx, render: () => renderer.render(scene, camera) }; else renderer.setAnimationLoop(frame);

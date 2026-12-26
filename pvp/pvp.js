@@ -1,11 +1,11 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=42';
-import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=42';
-import { Radar, RADAR } from './radar.js?v=42';
-import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=42';
-import { watchRush, chargeDetector } from './rush.js?v=42';
-import { Lines, LINE } from './modes.js?v=42';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=42';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=43';
+import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=43';
+import { Radar, RADAR } from './radar.js?v=43';
+import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=43';
+import { watchRush, chargeDetector } from './rush.js?v=43';
+import { Lines, LINE } from './modes.js?v=43';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=43';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
@@ -15,6 +15,11 @@ const CALLS = { lucas: 'lucas_dead' };
 const SNAP = 0.2; // a mark jumps to an opponent this close to the crosshair, as a share of the picture's short side
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** The seat this phone holds as a guest, so a page that reloads in the middle of a match is known again. It lives as long as this tab. */
+const seatStore = {
+  get() { try { return JSON.parse(sessionStorage.getItem('lw-seat')); } catch { return null; } },
+  set(v) { try { if (v) sessionStorage.setItem('lw-seat', JSON.stringify(v)); else sessionStorage.removeItem('lw-seat'); } catch { /* private browsing */ } },
+};
 export function create({ video, getWeapon, getShield = () => globalThis.LWShield, getHeading = () => null, hitFoe = () => false, hasLine = () => false, getZoom = () => 1, network, detector, assetBase = ASSETS, rules } = {}) {
   const net = network || peerNetwork({ assetBase });
   const eyes = detector || new HitDetector(video, { assetBase });
@@ -387,7 +392,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     await leave();
     code = cleanCode(code);
     if (code.length !== 4) throw Object.assign(new Error('bad code'), { code: 'bad_code' });
-    const r = { isHost: false, code, key: crypto.randomUUID() };
+    const held = seatStore.get(), r = { isHost: false, code, key: held?.code === code && typeof held.key === 'string' ? held.key : crypto.randomUUID() };
     const connect = () => new Promise((ok, no) => {
       const refuse = (reason) => no(Object.assign(new Error(reason), { code: reason }));
       let mine = null, dead = false;
@@ -397,10 +402,10 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
         open() {},
         message(_, msg) {
           if (dead) return;
-          if (msg?.t === 'sorry') { r.over = true; clearTimeout(slow); refuse(msg.reason); if (room === r && r.meId) dropped(msg.reason); return; }
+          if (msg?.t === 'sorry') { r.over = true; seatStore.set(null); clearTimeout(slow); refuse(msg.reason); if (room === r && r.meId) dropped(msg.reason); return; }
           r.heard = Date.now();
           if (msg?.t === 'again') { mine?.send({ t: 'hello', key: r.key, name }); if (myLook) mine?.send({ t: 'look', look: myLook }); return; }
-          if (msg?.t === 'state') { clearTimeout(slow); ok(); }
+          if (msg?.t === 'state') { clearTimeout(slow); ok(); if (room === r && Date.now() - (r.seatAt || 0) > 5000) { r.seatAt = Date.now(); seatStore.set({ code, key: r.key, at: r.seatAt }); } }
           news(r, msg);
         },
         close() {
@@ -455,6 +460,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     stopRush = null;
     wake?.release?.().catch(() => {});
     if (!r) return;
+    if (!r.isHost) seatStore.set(null); // went home on purpose, or the room is gone
     r.mine = null;
     dropBadges(r);
     clearInterval(r.timer);
