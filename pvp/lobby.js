@@ -1,12 +1,12 @@
 // Ready-made room screens: make a room in one tap, join by link, QR code or four letters, start, results.
 // mountLobby(element, pvp, {onPlay, onClose, first}) returns an unmount function. `first` is {mode} to make a room at once,
 // or {join: true, code} to join one; without a code the letters are asked for. All player text is set as text, never HTML.
-import { COLOURS, MODES } from './pvp.js?v=41';
-import { LETTERS, cleanCode } from './net.js?v=41';
+import { COLOURS, MODES } from './pvp.js?v=42';
+import { LETTERS, cleanCode } from './net.js?v=42';
 
 const SAY = {
   room_not_found: 'No room with that code. Check the letters, and ask the host to keep the game open on their screen.', room_full: 'That room is full.',
-  match_running: 'That match has already started.', bad_code: 'The code is 4 letters.',
+  match_running: 'That match has already started.', match_over: 'Their match just ended. Ask the host to tap Play again, then join.', left: '', bad_code: 'The code is 4 letters.',
   cannot_connect: 'The host’s phone did not answer. Ask them to open the game on their screen, then try again.',
   offline: 'No connection. Check your internet and try again.', host_gone: 'The host left, so the match is over.',
   removed: 'The host removed you from the room.', no_detector: 'The hit detector did not load. Reload the page.',
@@ -28,16 +28,16 @@ const CSS = `
 .lwl .start{position:sticky;bottom:0;z-index:1;flex:none}.lwl .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lwl .rank{color:var(--lime);white-space:nowrap}.lwl .err{color:#ff9dac;min-height:1.45em}.lwl .out{opacity:.5}
 .lwl .rm-top{display:flex;align-items:center;gap:12px;flex:none}.lwl .rm-top h2{flex:1;font:italic 700 20px/1.1 Saira,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em}
 .lwl .rm-top .rm-name{display:flex;align-items:center;gap:8px;font-size:14px}.lwl .rm-top .rm-name input{width:150px;min-height:44px}
-.lwl .rm-room{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:stretch}
+.lwl .rm-room{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:start}
 .lwl .rm-invite,.lwl .rm-side{display:flex;flex-direction:column;gap:10px}.lwl .rm-invite{background:var(--panel);clip-path:var(--cut);padding:14px 16px}
 .lwl .rm-invite .rm-how{display:flex;gap:16px;align-items:center;flex:1}.lwl .rm-qr{filter:none!important;flex:none;width:124px;height:124px;background:#fff;display:block}.lwl .rm-qr:not([src]){visibility:hidden}
-.lwl .rm-big4{font:800 58px/1 'Saira Extra Condensed',Impact,sans-serif;letter-spacing:.14em;margin-right:-.14em;white-space:nowrap}.lwl .rm-invite small,.lwl .rm-fine{font-size:14px;color:#dbe6f7}
+.lwl .rm-big4{font:800 clamp(40px,6.9vw,58px)/1 'Saira Extra Condensed',Impact,sans-serif;letter-spacing:.14em;margin-right:-.14em;white-space:nowrap}.lwl .rm-invite small,.lwl .rm-fine{font-size:14px;color:#dbe6f7}
 .lwl .rm-who{gap:6px}.lwl .rm-who li{min-height:44px;padding:0 0 0 14px;border:0;border-left:4px solid var(--c);background:var(--panel)}.lwl .rm-who li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lwl .rm-who small{font-size:13px;color:#dbe6f7;white-space:nowrap;padding-right:12px}.lwl .rm-who button{border:0;background:none;min-height:44px;font-size:14px}
 .lwl .rm-free{border-left-style:dashed!important;color:#dbe6f7}.lwl .rm-seg{display:flex;flex-wrap:wrap;gap:6px}.lwl .rm-seg button{flex:1 0 auto;min-height:44px;padding:0 10px;font-size:14px;font-weight:600}.lwl .rm-seg [aria-pressed=true]{background:#2d6db8}
-.lwl .rm-side .go{margin-top:auto}.lwl details{border-top:1px solid var(--line)}.lwl summary{min-height:48px;display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}.lwl summary::before{content:'+';font-size:22px;width:16px}.lwl details[open] summary::before{content:'–'}.lwl summary::-webkit-details-marker{display:none}
+.lwl .rm-side .go{margin-top:auto;position:sticky;bottom:8px;z-index:1}.lwl .rs{align-items:start}.lwl details{border-top:1px solid var(--line)}.lwl summary{min-height:48px;display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}.lwl summary::before{content:'+';font-size:22px;width:16px}.lwl details[open] summary::before{content:'–'}.lwl summary::-webkit-details-marker{display:none}
 .lwl .rm-typing{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;flex:1}.lwl .rm-boxes{display:flex;gap:8px;justify-content:center}.lwl .rm-boxes i{width:58px;height:74px;display:grid;place-items:center;background:var(--panel);border-bottom:4px solid var(--line);font:800 52px/1 'Saira Extra Condensed',Impact,sans-serif}.lwl .rm-boxes i.on{border-color:#fff}
 .lwl .rm-pad{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.lwl .rm-pad button{padding:0;min-height:54px;font-size:22px;font-weight:700}.lwl .rm-pad:disabled button{opacity:.45}.lwl fieldset{border:0;margin:0;padding:0}
-@media(orientation:portrait){.lwl .rm-room,.lwl .rm-typing{grid-template-columns:1fr}}@media(max-height:350px){.lwl .rm-pad button{min-height:46px}.lwl .rm-qr{width:100px;height:100px}.lwl .rm-big4{font-size:46px}
+@media(orientation:portrait){.lwl .rm-room,.lwl .rm-typing{grid-template-columns:1fr}}@media(max-width:720px) and (orientation:landscape){.lwl .rm-qr{width:96px;height:96px}.lwl .rm-invite .rm-how{gap:12px}.lwl .rm-big4{font-size:36px;letter-spacing:.1em;margin-right:-.1em}}@media(max-height:350px){.lwl .rm-pad button{min-height:46px}.lwl .rm-qr{width:100px;height:100px}.lwl .rm-big4{font-size:46px}
 .lwl{gap:8px;padding-top:max(8px,var(--sat,0px));padding-bottom:max(8px,var(--sab,0px))}.lwl .rm-top .back{min-height:44px}.lwl .rm-room{align-items:start}.lwl .rm-invite{padding:8px 12px;gap:6px}.lwl .rm-invite .rm-big4~small{display:none}.lwl .rm-side{gap:6px}.lwl .rm-who{gap:4px}.lwl .rm-who li,.lwl .rm-who button{min-height:36px}.lwl .rm-side .go{min-height:46px;position:sticky;bottom:8px;z-index:1}
 .lwl .rm-boxes i{width:min(58px,9vw);height:56px;font-size:42px}.lwl .rm-pad{gap:4px}.lwl .rs{gap:12px;align-items:start}.lwl .rs>div:last-child{gap:6px}.lwl .rs .go,.lwl .rs button{min-height:44px}.lwl .rs .podium img{height:38px}.lwl .rs .podium>div{gap:3px}.lwl .rs .podium i{font-size:32px;padding-top:4px;height:calc(var(--h)*.5)}}
 @media(max-height:300px){.lwl .rm-side{display:grid;grid-template-columns:1fr 1fr}.lwl .rm-side>*{grid-column:1/-1;order:3}.lwl .rm-side .rm-who{order:1}.lwl .rm-side .rm-seg{grid-column:1;order:2;flex-wrap:nowrap;overflow-x:auto}.lwl .rm-seg button{padding:0 5px;font-size:12px;line-height:1.1}.lwl .rm-side .go{grid-column:2;order:2;padding:0 6px;font-size:14px;letter-spacing:.02em}.lwl .rs .sheet b{font-size:14px;white-space:nowrap}.lwl .rs .sheet span{font-size:10.5px}.lwl .rm-typing{gap:14px;align-items:start}.lwl .rm-pad button{min-height:44px}.lwl .rm-typing .go{min-height:46px}.lwl .rs .podium img{display:none}.lwl .rs .podium i{height:calc(var(--h)*.42)}}`;
@@ -63,7 +63,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
   named = !!name.trim();
   const box = el('section', { className: 'lwl' });
   const err = el('p', { className: 'err', role: 'status' });
-  const oops = (code) => { err.textContent = SAY[code] || 'Something went wrong. Try again.'; };
+  const oops = (code) => { err.textContent = SAY[code] ?? 'Something went wrong. Try again.'; };
   root.replaceChildren(el('style', { textContent: CSS }), box);
 
   async function attempt(f, what) {
@@ -127,7 +127,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
     qrFor = code;
     qr.removeAttribute('src');
     try {
-      const { default: qrcode } = await import('./qrcode.js?v=41');
+      const { default: qrcode } = await import('./qrcode.js?v=42');
       const q = qrcode(0, 'M');
       q.addData(linkFor(code));
       q.make();
@@ -184,11 +184,11 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
           send),
         el('div', { className: 'rm-side' },
           el('ul', { className: 'rm-who' }, ...s.players.map((p) => seat(p, s)), s.players.length < 2 ? el('li', { className: 'rm-free', textContent: 'Waiting for a friend…' }) : null),
-          s.isHost ? el('div', { className: 'rm-seg', role: 'group', 'aria-label': 'Mode' }, ...picks.map(([id, m]) => el('button', { textContent: m.name, 'aria-pressed': String(s.mode === id), onclick: () => { if (!pvp.setMode(id)) err.textContent = `${m.name} is for up to ${m.maxPlayers} players.`; } })))
+          s.isHost ? el('div', { className: 'rm-seg', role: 'group', 'aria-label': 'Mode' }, ...picks.map(([id, m]) => el('button', { textContent: m.name, 'aria-pressed': String(s.mode === id), onclick: () => { err.textContent = pvp.setMode(id) ? '' : `${m.name} is for up to ${m.maxPlayers} players.`; } })))
             : el('p', { textContent: MODES[s.mode].name }),
           s.teams && el('button', { textContent: `Switch to ${TEAM[mine?.team === 'sun' ? 'moon' : 'sun']} team`, onclick: () => pvp.setTeam(mine?.team === 'sun' ? 'moon' : 'sun') }),
           err,
-          s.isHost ? el('button', { className: 'go', disabled: !!s.blocker, textContent: s.blocker ? SAY[s.blocker] : 'Start match', onclick: () => pvp.start() })
+          s.isHost ? el('button', { className: 'go', disabled: !!s.blocker, textContent: s.blocker ? SAY[s.blocker] : 'Start match', onclick: () => { err.textContent = ''; pvp.start(); } })
             : el('p', { textContent: `You are in. ${host.name} starts the match.` }))),
       MODES[s.mode].about && el('p', { className: 'rm-fine', textContent: MODES[s.mode].about }),
       s.mode === 'rounds' && el('p', { className: 'rm-fine', textContent: 'Two teams of 1 to 3. First to 4 rounds. Buy guns and ammo before each round, and once you are out you wait for the next one.' }),
@@ -211,9 +211,9 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
     return [
       top(title, leave), s.teams && el('p', { textContent: `Sun ${s.teams.sun}, Moon ${s.teams.moon}${s.round ? ' in rounds' : ''}` }),
       el('div', { className: 'rs' },
-        solo && order.length > 1 ? podium(s, order, (p) => (w.length === 1 && p.id === w[0] ? 1e6 : 0) + (p.step ?? 0) * 1e3 + p.tags) : el('ul', {}, ...order.map((p) => person(p, s))),
-        el('div', {}, sheet(), s.isHost ? el('div', { className: 'row' }, el('button', { textContent: 'Home', onclick: leave }), el('button', { className: 'go', textContent: 'Play again', onclick: () => pvp.rematch() }))
-          : el('div', { className: 'row' }, el('button', { textContent: 'Home', onclick: leave }), el('p', { textContent: `${s.players[0].name} can start another match.` })))),
+        solo && order.length > 1 ? podium(s, order, (p) => (w.includes(p.id) ? 1e6 : 0) + (p.step ?? 0) * 1e3 + p.tags) : el('ul', {}, ...order.map((p) => person(p, s))),
+        el('div', {}, sheet(s), s.isHost ? el('div', { className: 'row' }, el('button', { textContent: 'Home', onclick: leave }), el('button', { className: 'go', textContent: 'Play again', onclick: () => pvp.rematch() }))
+          : el('div', { className: 'row' }, el('button', { textContent: 'Home', onclick: leave }), el('p', { textContent: s === kept ? 'The host left, so this room is closed.' : `${s.players[0].name} can start another match.` })))),
       err,
       solo && order.length > 1 && el('ul', {}, ...order.map((p) => person(p, s))),
       pvp.resultCard,
@@ -221,18 +221,23 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
     ];
   }
 
-  let shown = '';
+  let shown = '', kept = null, last = null; // kept: the results stay up when the host goes home
   function draw() {
-    const s = pvp.state, live = s && (s.phase === 'countdown' || s.phase === 'live');
+    if (pvp.state) { last = pvp.state; kept = null; }
+    const s = pvp.state || kept, live = s && (s.phase === 'countdown' || s.phase === 'live');
     if (live !== playing) { playing = live; box.hidden = !!live; box.style.display = live ? 'none' : ''; root.scrollTop = box.scrollTop = 0; if (live) onPlay(s); }
     if (live) { shown = ''; return; }
     // Redraw only on a real change, so taps and typing are not interrupted.
-    const key = s ? JSON.stringify([s.phase, s.players.map((p) => [p.id, p.name, p.colour, p.team, p.online, p.rank, p.look?.gun]), s.blocker, s.mode]) : JSON.stringify(['front', busy, typed, !!first?.join]);
+    const key = s ? JSON.stringify([s.phase, s.players.map((p) => [p.id, p.name, p.colour, p.team, p.online, p.rank, p.look?.gun]), s.blocker, s.mode, !!kept]) : JSON.stringify(['front', busy, typed, !!first?.join]);
     if (key === shown) return;
     shown = key;
     box.replaceChildren(...(!s ? front() : s.phase === 'ended' ? results(s) : lobby(s)).filter(Boolean));
   }
-  const offs = [pvp.on('state', draw), pvp.on('error', (e) => { draw(); oops(e.code); }),
+  const offs = [pvp.on('state', draw), pvp.on('error', (e) => {
+    if (e.code === 'host_gone' && last?.phase === 'ended') kept = last;
+    if (e.code === 'host_gone') { typed = ''; last = null; }
+    draw(); if (kept) err.textContent = ''; else oops(e.code);
+  }),
     pvp.on('connection', ({ ok }) => { err.textContent = ok ? '' : 'Connection lost. Reconnecting…'; })];
   draw();
   if (first?.mode) make(); // straight into your own room

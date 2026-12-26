@@ -1,7 +1,7 @@
 // Shop and round screen for the Rounds mode. mountRounds(element, pvp) returns an unmount function.
 // Draws over the game while a rounds match runs, and hides itself in the other modes. All player text is set as text, never HTML.
-import { SHOP, AMMO, ROUNDS } from './rounds.js?v=41';
-import { MED } from './med.js?v=41';
+import { SHOP, AMMO, ROUNDS } from './rounds.js?v=42';
+import { MED } from './med.js?v=42';
 
 const SAY = {
   no_coins: 'Not enough coins', guns_full: 'Two guns is the limit. Hand one back first', ammo_full: 'You can’t carry more of that',
@@ -18,9 +18,9 @@ const CSS = `
 .lwr{--ink:#f1f4fa;--lime:#9cbcff;--blue:#9cbcff;--bg:#0f2a5c;--line:#ffffff2b;--dim:#c3cde0;color:var(--ink);font:16px/1.35 Saira,system-ui,sans-serif}
 .lwr *{box-sizing:border-box;min-width:0}.lwr [hidden]{display:none!important}.lwr h2,.lwr .n{font:800 34px/1 'Saira Extra Condensed',Impact,sans-serif;margin:0}
 .lwr button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}.lwr button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.lwr .shop{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column;padding:max(14px,var(--sat,env(safe-area-inset-top))) max(16px,var(--sar,env(safe-area-inset-right))) max(14px,var(--sab,env(safe-area-inset-bottom))) max(16px,var(--sal,env(safe-area-inset-left)))}
+.lwr .shop{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;padding:max(14px,var(--sat,env(safe-area-inset-top))) max(16px,var(--sar,env(safe-area-inset-right))) max(14px,var(--sab,env(safe-area-inset-bottom))) max(16px,var(--sal,env(safe-area-inset-left)))}
 .lwr .head{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:end;padding-bottom:10px;border-bottom:1px solid var(--line)}
-.lwr .head p{margin:0;color:var(--dim)}.lwr .coins{color:var(--lime);text-align:right}.lwr .clock{text-align:right}
+.lwr .head.arrow{padding-left:56px;position:relative}.lwr .home{position:absolute;left:0;top:0;width:44px;height:44px;border:1px solid var(--line);background:#24497f;color:#fff;font-size:20px;font-weight:600}.lwr .head p{margin:0;color:var(--dim)}.lwr .coins{color:var(--lime);text-align:right}.lwr .clock{text-align:right}
 .lwr .list{flex:1;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:4px 0 12px}
 @media(orientation:landscape){.lwr .list{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;align-content:start}}
 .lwr h3{font:600 15px/1 Saira,system-ui,sans-serif;color:var(--dim);margin:12px 0 6px}
@@ -43,12 +43,12 @@ function el(tag, props = {}, ...kids) {
   return n;
 }
 
-export function mountRounds(root, pvp, { onSound = () => {} } = {}) {
+export function mountRounds(root, pvp, { onSound = () => {}, onBack } = {}) {
   const wrap = el('div', { className: 'lwr' });
   const title = el('h2'), coins = el('div', { className: 'n coins' }), sub = el('p'), clock = el('p', { className: 'clock' });
   const list = el('div', { className: 'list' }), msg = el('p', { className: 'msg', role: 'status' });
   const go = el('button', { className: 'go', onclick: () => { const l = mine()?.load; if (l) pvp.ready(!l.ready); } });
-  const shop = el('section', { className: 'shop', hidden: true }, el('div', { className: 'head' }, title, coins, sub, clock), list, el('div', { className: 'foot' }, msg, go));
+  const shop = el('section', { className: 'shop', hidden: true }, el('div', { className: onBack ? 'head arrow' : 'head' }, onBack ? el('button', { className: 'home', textContent: '‹', ariaLabel: 'Back', onclick: onBack }) : '', title, coins, sub, clock), list, el('div', { className: 'foot' }, msg, go));
   const endT = el('h2'), endS = el('div', { className: 'n' }), endP = el('p'), end = el('section', { className: 'end', hidden: true, role: 'status' }, endT, endS, endP);
   const watchT = el('h2', { textContent: 'You are out' }), watchP = el('p'), watch = el('div', { className: 'watch', hidden: true }, watchT, watchP);
   wrap.append(shop, end, watch);

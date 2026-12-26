@@ -158,13 +158,14 @@
       drag();
     }
     function panel() {
-      const set = current(), b = placed.get(sel), list = items(), on = list.find(i => i.id === sel);
+      const set = current(), b = placed.get(sel), list = items().filter(i => placed.has(i.id)), on = list.find(i => i.id === sel);
       [...ui.tabs.children].forEach((t, n) => { const me = n - 1 === data.on; t.textContent = n ? data.sets[n - 1].name : 'Default'; t.classList.toggle('on', me); t.setAttribute('aria-pressed', me); });
       ui.tabs.hidden = renaming; ui.name.hidden = !renaming; ui.who.textContent = on?.label || '';
       if (b) for (const k of ['s', 'o']) { ui[k].value = b[k]; ui[k + 'o'].textContent = b[k] + '%'; }
       ui.undo.disabled = !undo.length; ui.reset.disabled = !set || !Object.keys({ ...set.p, ...set.l }).length;
       // Small screens ship with a few buttons touching, so only warn about ones the player moved
-      const mine = set?.[side()] || {}; let bad = 0; for (const i of list) { const me = placed.get(i.id), hit = [...placed].some(([id, o]) => id !== i.id && (mine[id] || mine[i.id]) && clash(me, o, -8)); bad += hit; i.el.classList.toggle('lwc-bad', hit); i.el.classList.toggle('lwc-sel', i.id === sel); }
+      const mine = set?.[side()] || {}; let bad = 0; const arrow = hud.querySelector('#leave')?.getBoundingClientRect(), al = arrow?.width && { cx: arrow.left + arrow.width / 2, cy: arrow.top + arrow.height / 2, w: arrow.width, h: arrow.height, s: 100 };
+      for (const i of list) { const me = placed.get(i.id), hit = !!(al && mine[i.id] && clash(me, al, -8)) || [...placed].some(([id, o]) => id !== i.id && (mine[id] || mine[i.id]) && clash(me, o, -8)); bad += hit; i.el.classList.toggle('lwc-bad', hit); i.el.classList.toggle('lwc-sel', i.id === sel); }
       ui.tip.textContent = bad ? 'Buttons outlined in red overlap' : tip || (set ? 'Drag a button to move it. Tap ' + set.name + ' to rename' : 'Drag any button to start your own preset');
       if (b) { const need = ui.panel.offsetHeight + 24, top = b.cy - b.h * b.s / 200, low = b.cy + b.h * b.s / 200; ui.panel.classList.toggle('low', top < need && low < innerHeight - need); }
     }
@@ -188,7 +189,7 @@
       data.on = i; undo = []; tip = ''; save(); refresh();
     }
     function named() { const n = ui.input.value.trim().slice(0, 12); if (n) current().name = n; renaming = false; ui.input.blur(); save(); panel(); }
-    function cycle(d) { const l = items(), n = l.findIndex(i => i.id === sel); sel = l[(n + d + l.length) % l.length].id; panel(); }
+    function cycle(d) { const l = items().filter(i => placed.has(i.id)), n = l.findIndex(i => i.id === sel); sel = l[(n + d + l.length) % l.length].id; panel(); }
     function back() { const u = undo.pop(); if (!u) return; const [on, set] = JSON.parse(u); data.on = on; data.sets[on] = { ...set, name: data.sets[on].name }; save(); refresh(); }
     function reset() { if (!current() || !begin()) return; const s = current(); s.p = {}; s.l = {}; s.known = []; tip = 'Reset. Undo brings it back'; save(); refresh(); }
     function flip() { if (!begin()) return panel(); for (const [id, b] of [...placed]) if (id !== 'pbtn') put(id, { cx: innerWidth - b.cx }); }

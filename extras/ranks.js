@@ -23,7 +23,7 @@ export const rankAt = (xp) => STEPS.findLastIndex((s) => xp >= s);
 
 export function createRanks({ store, now = () => new Date(), onUp = () => {}, onMission = () => {} }) {
   let me = { xp: 0, streak: 0, last: 0, day: '', did: 0, done: false };
-  try { const old = JSON.parse(store.get('lw-rank') || '{}'); for (const k in me) if (typeof old[k] === typeof me[k]) me[k] = old[k]; } catch { /* starts fresh */ }
+  try { const old = JSON.parse(store.get('lw-rank') || '{}'); for (const k in me) if (typeof old[k] === typeof me[k] && (typeof me[k] !== 'number' || (Number.isFinite(old[k]) && old[k] >= 0))) me[k] = old[k]; } catch { /* starts fresh */ }
   me.xp = Math.max(0, Math.floor(me.xp) || 0);
   const save = () => store.set('lw-rank', JSON.stringify(me));
   function today() { const d = now(), key = dayKey(d); if (me.day !== key) Object.assign(me, { day: key, did: 0, done: false }); return dayNumber(d); }

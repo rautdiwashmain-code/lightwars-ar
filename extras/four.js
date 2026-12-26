@@ -1,11 +1,11 @@
 // Four extras for the game, each with its own switch: floor power-ups (pads), the giant drone (giant), and Defend the temple (temple).
 // The fourth, the kill replay, is in clips.js. lw-extras.js calls the hooks returned here; with the switches off none of them does anything.
-import { createTemple } from './temple.js?v=41';
+import { createTemple } from './temple.js?v=42';
 
 const CSS = `
-#walk{position:absolute;left:calc(var(--l) + 236px);bottom:calc(var(--b) + 6px);width:72px;height:72px;border-radius:50%;border:2px solid #fff;background:var(--glass,#0b110f80);display:grid;place-items:center;align-content:center;font-size:13px;font-weight:600}
+#walk{position:absolute;right:calc(var(--r) + 122px);bottom:calc(var(--b) + 6px);width:66px;height:66px;border-radius:50%;border:2px solid #fff;background:var(--glass,#0b110f80);display:grid;place-items:center;align-content:center;font-size:13px;font-weight:600}
 #walk[hidden]{display:none}#walk svg{width:28px;height:28px}#walk.down{background:#0fa65a}
-@media(orientation:portrait){#walk{left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 150px)}}
+@media(orientation:portrait){#walk{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--b) + 150px)}}
 #lamps,#core{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--t) + 62px)}#lamps[hidden],#core[hidden]{display:none}
 #lamps{display:flex;gap:7px}#lamps svg{width:24px;height:28px;filter:drop-shadow(0 1px 2px #000a)}#lamps .off path:first-child{opacity:0}
 #core{top:calc(var(--t) + 82px);width:min(46vw,380px);height:16px;background:#0b110fb3;border:1px solid #ffd23e;font:600 11px/14px Saira,sans-serif;text-align:center;overflow:hidden}#core i{position:absolute;inset:0;background:#ffb01f;transform-origin:0 50%}#core span{position:relative;text-shadow:0 1px 2px #000}

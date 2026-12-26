@@ -1,10 +1,10 @@
 // Everything extra around the game: Gun Game, Zombie Night and Boss Fight on screen, best-moment clips, death lines,
 // ranks with a daily mission, festival events, floor power-ups, the giant drone, the kill replay and Defend the temple. The page calls the hooks returned by create(); without this file it plays as before.
-import { createClips } from './clips.js?v=41';
-import { createLines } from './lines.js?v=41';
-import { createRanks, RANKS } from './ranks.js?v=41';
-import { createEvents } from './events.js?v=41';
-import { createFour } from './four.js?v=41';
+import { createClips } from './clips.js?v=42';
+import { createLines } from './lines.js?v=42';
+import { createRanks, RANKS } from './ranks.js?v=42';
+import { createEvents } from './events.js?v=42';
+import { createFour } from './four.js?v=42';
 
 const CSS = `
 #lwx-dark{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 50%,#04080a26 min(26vw,22vh),#04080ab8 min(62vw,48vh))}
@@ -202,7 +202,8 @@ export function create(g) {
     const toggle = (text, get, flip) => el('button', { className: 'line', textContent: text + ': ' + (get() ? 'on' : 'off'), onclick: () => { flip(!get()); show(); } });
     const rec = el('button', { className: 'line', textContent: recording ? 'Stop' : lines.mine ? 'Record again' : 'Record', onclick: () => recordLine() });
     const level = bar(0); level.id = 'lwx-level'; level.hidden = !recording;
-    page.replaceChildren(el('div', {},
+    const done = () => { lines.finish(); page.hidden = true; };
+    page.replaceChildren(el('button', { className: 'back fix', textContent: '‹', ariaLabel: 'Back', onclick: done }), el('div', {},
       el('section', {}, el('h2', { textContent: ranks.name }), el('p', { textContent: ranks.about }), n ? bar(n.share) : null,
         el('p', { className: 'dim', textContent: (n ? `${n.left} points to ${n.name}. ` : 'You are at the top. ') + (ranks.streak ? `${ranks.streak} ${ranks.streak === 1 ? 'day' : 'days'} in a row.` : 'Finish a game today to start a day streak.') })),
       el('section', {}, el('h3', { textContent: m.done ? 'Today’s mission: done' : 'Today’s mission' }), el('p', { textContent: m.text }), bar(m.did / m.need), el('p', { className: 'dim', textContent: m.done ? 'A new one comes tomorrow.' : `${m.did} of ${m.need}` })),
@@ -212,7 +213,7 @@ export function create(g) {
         lines.mine && !recording ? el('button', { className: 'line', textContent: 'Delete it', onclick: () => { lines.remove(); show(); } }) : null, trouble ? el('p', { textContent: trouble }) : null,
         toggle('Hear death lines', () => lines.hear, (v) => lines.hear = v)),
       el('section', {}, el('h3', { textContent: 'Best-moment clip' }), el('p', { textContent: clips.able ? 'Your best moment of each game can be made into a short video. It stays on this phone until you share it.' : 'This browser cannot make videos.' }), clips.able ? toggle('Clips', () => clips.on, (v) => clips.on = v) : null),
-      el('button', { className: 'big', textContent: 'Done', onclick: () => { lines.finish(); page.hidden = true; } })));
+      el('button', { className: 'big', textContent: 'Done', onclick: done })));
     page.hidden = false; chip();
   }
   async function recordLine() {

@@ -1,11 +1,11 @@
 // Player-versus-player laser tag. See README.md for how the game page uses it.
-import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=41';
-import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=41';
-import { Radar, RADAR } from './radar.js?v=41';
-import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=41';
-import { watchRush, chargeDetector } from './rush.js?v=41';
-import { Lines, LINE } from './modes.js?v=41';
-import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=41';
+import { HitDetector, COLOURS, wholeBody, spotOn, pointOf } from './vision.js?v=42';
+import { Match, MODES, weaponIds, AUTOMATIC } from './match.js?v=42';
+import { Radar, RADAR } from './radar.js?v=42';
+import { cleanBadge, badgeParts, BadgeInbox } from './badge.js?v=42';
+import { watchRush, chargeDetector } from './rush.js?v=42';
+import { Lines, LINE } from './modes.js?v=42';
+import { peerNetwork, memoryNetwork, makeCode, cleanCode } from './net.js?v=42';
 
 const ASSETS = new URL('./vendor/', import.meta.url).href;
 // How far off the crosshair a blast still counts, as a share of the picture's short side.
@@ -265,6 +265,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
   // ---- host ----
   async function host(name, mode = 'ffa') {
     await leave();
+    const turn = left;
     const r = { isHost: true, seats: new Map(), lines: new Lines() };
     const tell = (link, msg) => { if (link === 'me') queueMicrotask(() => news(r, msg)); else link.send(msg); };
     const everyone = (msg) => { for (const link of r.seats.keys()) tell(link, msg); };
@@ -362,6 +363,7 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
       r.code = makeCode();
       try { r.server = await net.host(r.code, hooks); break; } catch (e) { if (e.code !== 'code_taken' || tries > 4) throw e; }
     }
+    if (turn !== left) { r.server.close(); throw Object.assign(new Error('left'), { code: 'left' }); } // went home while the room was being made
     room = r;
     r.send = (msg) => r.handle('me', msg);
     sit('me', 'host', name);
@@ -443,7 +445,9 @@ export function create({ video, getWeapon, getShield = () => globalThis.LWShield
     return code;
   }
 
+  let left = 0;
   async function leave() {
+    left++;
     const r = room;
     room = null;
     clearTimeout(aimTimer);
