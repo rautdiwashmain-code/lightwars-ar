@@ -96,12 +96,12 @@ class Zombie extends Twist {
   stateOf(id) { return { zombie: this.is(id) }; }
 }
 
-/** Balance of the boss fight. One player's own ammo is about 1,100 damage, plus throwables and crates. */
+/** Balance of the boss fight. */
 export const BOSS = {
-  hp: { base: 400, each: 900 },
+  hp: { base: 600, each: 1350 },              // half as much again since every gun fires faster
   firstMs: 6000, everyMs: [6500, 4500],  // time between attacks: healthy, then below half health
   chargeMs: [2600, 2200],
-  breakAt: 60,                           // damage per standing player, during a charge, that breaks the attack
+  breakAt: 90,                           // damage per standing player, during a charge, that breaks the attack
   stunMs: 3500, stunBonus: 1.5, flashBreak: 60,
   damage: 45, sweep: 0.9,                // sweep: radians it wanders either side of its middle
 };

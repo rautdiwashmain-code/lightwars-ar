@@ -1,5 +1,5 @@
 // Real shadows on your floor: everything that stands there is drawn once more from the lamp's side, and what the lamp sees is laid down, soft, on the ground.
-import { LIGHT } from './roomlight.js?v=53';
+import { LIGHT } from './roomlight.js?v=54';
 export const SHADOWS = 3; // the layer of things that throw one
 export function createShadows(THREE, { scene, renderer, lamp, floor, size = 512, reach = 5.4, home = scene }) {
   const V3 = THREE.Vector3, rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true }), cam = new THREE.OrthographicCamera(-reach, reach, reach, -reach, 0.5, 34), col = new THREE.Color(), mid = new V3(); cam.layers.set(SHADOWS);

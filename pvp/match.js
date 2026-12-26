@@ -1,11 +1,11 @@
 // Match rules. Runs only on the host's phone, which referees every hit. No DOM, no network.
-import { COLOURS } from './vision.js?v=53';
-import { Field } from './cover.js?v=53';
-import { EXTRA_MODES, makeTwist } from './modes.js?v=53';
-import { Rounds, ROUNDS } from './rounds.js?v=53';
-import { Meds, MED } from './med.js?v=53';
-import { Loot } from './loot.js?v=53';
-import { Summons } from './summons.js?v=53';
+import { COLOURS } from './vision.js?v=54';
+import { Field } from './cover.js?v=54';
+import { EXTRA_MODES, makeTwist } from './modes.js?v=54';
+import { Rounds, ROUNDS } from './rounds.js?v=54';
+import { Meds, MED } from './med.js?v=54';
+import { Loot } from './loot.js?v=54';
+import { Summons } from './summons.js?v=54';
 
 export const MODES = {
   ffa: { name: 'Free For All', maxPlayers: 4, teams: false, scoreLimit: 10, seconds: 300 },
@@ -15,8 +15,8 @@ export const MODES = {
 };
 export const RULES = { health: 100, countdownMs: 5000, respawnMs: 5000, shieldMs: 2500, blindMs: 2000, silentMs: 8000, goneMs: 8000, guardDamage: 60, rushEveryMs: 12000, raiseGraceMs: 250, healMax: 35, healEveryMs: 15000, markMs: 6000, markEveryMs: 700 };
 const FALLBACK = {
-  deagle: { damage: 34, rate: 2.2 }, ar15: { damage: 11, rate: 9 }, ak47: { damage: 15, rate: 7 }, scar: { damage: 19, rate: 6 },
-  pulse: { damage: 10, rate: 6.5 }, mg: { damage: 5, rate: 14 }, scatter: { damage: 40, rate: 1.4 }, rail: { damage: 60, rate: 0.8 }, khukuri: { damage: 50, rate: 1.6 }, rocket: { damage: 130, rate: 1 },
+  deagle: { damage: 38, rate: 3.5 }, ar15: { damage: 12.4, rate: 13 }, ak47: { damage: 16.8, rate: 10 }, scar: { damage: 21.2, rate: 8 },
+  pulse: { damage: 11.2, rate: 10 }, mg: { damage: 5.6, rate: 20 }, scatter: { damage: 44.8, rate: 2.2 }, rail: { damage: 67.2, rate: 1.2 }, khukuri: { damage: 50, rate: 1.6 }, rocket: { damage: 130, rate: 1 },
   grenade: { damage: 60, rate: 1 }, flash: { damage: 0, rate: 1 },
 };
 export const weaponIds = Object.keys(FALLBACK);
@@ -37,13 +37,11 @@ function cleanSpot(spot) {
   s.part = s.v < 0.15 ? 'head' : s.v > 0.55 ? 'leg' : Math.abs(s.u) > 0.12 ? 'arm' : s.v < 0.4 ? 'chest' : 'stomach';
   return s;
 }
-/** What each barrel or trigger part does to damage or fire rate. */
-const PART = [1, 1.04, 1.08, 1.12];
-/** Health is shown out of 500, so a part may add fifths of a point. */
+/** Health is shown out of 500, so damage may hold fifths of a point. */
 const HEAL = { untilMs: 120000, waitMs: 1200, perSecond: 11, top: 70 };
-const fifth = (n, up) => up ? Math.round(n * 5) / 5 : Math.round(n);
+const fifth = (n) => Math.round(n * 5) / 5;
 /** How a player's fighter looks: a few plain words. The page knows which ones exist and falls back for the rest. */
-const LOOK = ['skin', 'hair', 'hairColor', 'beard', 'shirt', 'gun', 'parts'];
+const LOOK = ['skin', 'hair', 'hairColor', 'beard', 'shirt', 'gun'];
 function cleanLook(look) {
   const out = {};
   for (const k of LOOK) if (typeof look?.[k] === 'string' && /^[a-zA-Z0-9]{1,12}$/.test(look[k])) out[k] = look[k];
@@ -233,7 +231,7 @@ export class Match {
     if (barred) return barred;
     const dry = this.rounds?.refuse(s.id, weapon);
     if (dry) return dry;
-    const w = this.boost(s, weapon, { ...FALLBACK[weapon], ...this.getWeapon?.(weapon) });
+    const w = { ...FALLBACK[weapon], ...this.getWeapon?.(weapon) };
     const gap = 1000 / (w.rate || FALLBACK[weapon].rate) / (weapon === 'pulse' && aimed ? 0.7 : 1);
     // Shots are paced with a small credit, so network jitter does not eat honest shots.
     // Fast weapons get more, because a late packet holds up more rounds. The long-run rate stays the same.
@@ -246,7 +244,7 @@ export class Match {
     }
     if (!hits) return 'too_fast';
     if (this.rounds) hits = this.rounds.take(s.id, weapon, hits);
-    const raw = fifth((Number(w.damage) || 0) * (weapon === 'pulse' && aimed ? 1.5 : 1), w.up) * hits;
+    const raw = fifth((Number(w.damage) || 0) * (weapon === 'pulse' && aimed ? 1.5 : 1)) * hits;
     const hit = { s, target, weapon, raw, hits, yaw, north, spot };
     if (!FUSED.includes(weapon) || !(delay > 0)) return this.strike(hit);
     // A thrown bomb is paced and paid for now. Who it hits is settled when it goes off.
@@ -254,13 +252,6 @@ export class Match {
     if (foul) return foul;
     this.thrown.push({ ...hit, at: now + Math.min(MAX_FUSE, delay) });
     return null;
-  }
-
-  /** Barrel and trigger parts of the player's own gun, when the host allows them. `look.parts` is two digits, 0 to 3. */
-  boost(s, weapon, w) {
-    if (this.rounds || this.twist || !this.extras?.upgrades || s.look?.gun !== weapon || !/^[0-3]{2}$/.test(s.look.parts || '')) return w;
-    const [barrel, trigger] = s.look.parts;
-    return { ...w, damage: w.damage * PART[barrel], rate: w.rate * PART[trigger], up: true };
   }
 
   /** Why s may never hit t, or null. */

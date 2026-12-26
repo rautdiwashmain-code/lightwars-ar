@@ -10,7 +10,7 @@ export function createGuardsSolo(g) {
   const on = () => S.mode === 'play' && !S.adventure && !!g.vis && ex('guards'), heading = () => g.heading(camera.quaternion);
   function load() {
     if (pair || loading || performance.now() < retry) return;
-    loading = import('./guards-pair.js?v=53').then(async (m) => { const p = m.createPair(THREE, { vis: g.vis, snd, floor: F, eye: () => camera.position, buzz: g.buzz, scene, renderer: g.renderer }); await p.load(); pair = p; })
+    loading = import('./guards-pair.js?v=54').then(async (m) => { const p = m.createPair(THREE, { vis: g.vis, snd, floor: F, eye: () => camera.position, buzz: g.buzz, scene, renderer: g.renderer }); await p.load(); pair = p; })
       .catch((e) => { console.warn('Blitz did not load', e); retry = performance.now() + 5000; }).finally(() => { loading = null; });
   }
   function clear() { man = foe = spot = null; leaving.clear(); pair?.clear(); }

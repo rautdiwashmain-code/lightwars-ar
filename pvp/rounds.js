@@ -1,7 +1,7 @@
 // The Rounds mode: two teams, first to 4 rounds, a shop before each round, no way back in until the next one.
 // Runs only on the host's phone, like cover.js. No DOM, no network. All names, prices and amounts are our own.
 
-import { MED } from './med.js?v=53';
+import { MED } from './med.js?v=54';
 
 export const ROUNDS = {
   firstTo: 4, maxRounds: 9,          // rounds nobody wins still count towards maxRounds, so a match always ends
@@ -9,14 +9,14 @@ export const ROUNDS = {
   seconds: { 1: 90, 2: 120, 3: 150 }, // by the size of the larger team
   coins: { start: 500, win: 1500, lose: 900, streak: 300, loseMax: 1800, draw: 900, tag: 200, max: 9000 },
   // Per opponent more than your own side has, shared out over your side.
-  short: { coins: 300, ammo: 24 },
+  short: { coins: 300, ammo: 36 },
   goneMs: 6000,                      // offline this long means out for the round
   freeMeds: 1,
   leadTags: 2, streakTags: 3,        // what opens the earned gun
 };
 /** Magazine and spare rounds each gun comes with. One wall has 200 HP, so breaking one costs a real share. */
 export const AMMO = {
-  pulse: { mag: 12, spare: 36 }, mg: { mag: 40, spare: 80 }, scatter: { mag: 4, spare: 8 }, rail: { mag: 3, spare: 3 },
+  pulse: { mag: 18, spare: 54 }, mg: { mag: 60, spare: 120 }, scatter: { mag: 7, spare: 14 }, rail: { mag: 6, spare: 6 },
 };
 const full = (g) => AMMO[g].mag + AMMO[g].spare;
 /** kind: gun, ammo, kit, vest or med. max: how many you can hold (guns: one each, two in all). */
@@ -24,10 +24,10 @@ export const SHOP = {
   mg: { name: 'Machine gun', kind: 'gun', price: 1200 },
   scatter: { name: 'Scatter gun', kind: 'gun', price: 1400 },
   rail: { name: 'Rail gun', kind: 'gun', price: 2000, earned: true },
-  'ammo:pulse': { name: 'Carbine ammo', kind: 'ammo', gun: 'pulse', add: 24, price: 100 },
-  'ammo:mg': { name: 'Machine gun ammo', kind: 'ammo', gun: 'mg', add: 40, price: 200 },
-  'ammo:scatter': { name: 'Scatter ammo', kind: 'ammo', gun: 'scatter', add: 4, price: 200 },
-  'ammo:rail': { name: 'Rail ammo', kind: 'ammo', gun: 'rail', add: 3, price: 400 },
+  'ammo:pulse': { name: 'Carbine ammo', kind: 'ammo', gun: 'pulse', add: 36, price: 100 },
+  'ammo:mg': { name: 'Machine gun ammo', kind: 'ammo', gun: 'mg', add: 60, price: 200 },
+  'ammo:scatter': { name: 'Scatter ammo', kind: 'ammo', gun: 'scatter', add: 7, price: 200 },
+  'ammo:rail': { name: 'Rail ammo', kind: 'ammo', gun: 'rail', add: 6, price: 400 },
   vest: { name: 'Light vest', kind: 'vest', add: 30, price: 300 },
   heavy: { name: 'Heavy vest', kind: 'vest', add: 60, price: 700 },
   med: { name: 'Med kit', kind: 'med', max: MED.max, price: 200 },
