@@ -6,13 +6,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Lightwars AR">
 <meta name="theme-color" content="#15213a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-2.png"><link rel="icon" href="icon-2.png">
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#0b110f;touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 iframe{position:fixed;left:0;top:0;border:0;transform-origin:0 0;background:#0b110f}
 #safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 </style>
@@ -23,23 +23,34 @@ iframe{position:fixed;left:0;top:0;border:0;transform-origin:0 0;background:#0b1
 /* The game is always sideways. iPhone browsers cannot lock the screen, so this page holds the game (play.html) in a frame and
    turns the frame when the browser's own screen is upright, for example with Portrait Lock on. Computers just get the full window. */
 const frame = document.createElement('iframe'), touch = matchMedia('(pointer:coarse)').matches || /iP(hone|ad|od)|Android/.test(navigator.userAgent);
-const lwShell = window.lwShell = { turn: 0, inset: {}, changed: null, tilt };
-let side = 90, seen = '';
+const lwShell = window.lwShell = { turn: 0, inset: {}, changed: null, tilt, fit, full };
+const android = /Android/.test(navigator.userAgent), iphone = /iP(hone|od)/.test(navigator.userAgent), alone = navigator.standalone || matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches;
+/* Android: the game asks for the whole screen, without the clock or the browser's bars, on a tap in its menus. Refused is fine too. */
+function full() {
+  const d = document.documentElement; if (!android || document.fullscreenElement || !d.requestFullscreen) return;
+  d.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}).finally(soon);
+}
+/* The keyboard makes the window small: never turn the game around while someone types. */
+const typing = () => { try { return /INPUT|TEXTAREA/.test(frame.contentDocument.activeElement?.tagName); } catch { return false; } };
+let side = 90, seen = '', last = 0;
 /* Which way round: gravity decides, once the phone is clearly on its side. */
 function tilt(x) { const want = x > .6 ? 90 : x < -.6 ? 270 : side; if (want !== side) { side = want; fit(); } }
 function fit() {
   const w = innerWidth, h = innerHeight, turn = touch && h > w ? side : 0, p = getComputedStyle(document.getElementById('safe')), i = k => parseFloat(p['padding' + k]) || 0;
-  const [t, r, b, l] = turn === 90 ? [i('Right'), i('Bottom'), i('Left'), i('Top')] : turn ? [i('Left'), i('Top'), i('Right'), i('Bottom')] : [i('Top'), i('Right'), i('Bottom'), i('Left')];
+  if (seen && typing() && w === last) return; last = w;
+  // an app on the iPhone home screen gets a blur below the clock, wider than the safe area says
+  const blur = iphone && alone && turn && i('Top') > 20 ? 22 : 0;
+  const [t, r, b, l] = turn === 90 ? [i('Right'), i('Bottom'), i('Left'), i('Top') + blur] : turn ? [i('Left'), i('Top') + blur, i('Right'), i('Bottom')] : [i('Top'), i('Right'), i('Bottom'), i('Left')];
   const now = [w, h, turn, t, r, b, l].join(); if (now === seen) return; seen = now;
   const s = frame.style; s.width = (turn ? h : w) + 'px'; s.height = (turn ? w : h) + 'px';
   s.transform = turn === 90 ? `translate(${w}px,0) rotate(90deg)` : turn ? `translate(0,${h}px) rotate(-90deg)` : 'none';
   lwShell.turn = turn; lwShell.inset = { t, r, b, l }; lwShell.changed?.();
 }
 const soon = () => { fit(); for (const t of [60, 250, 600, 1200]) setTimeout(() => { scrollTo(0, 0); fit(); }, t); };
-addEventListener('resize', fit); addEventListener('orientationchange', soon); visualViewport?.addEventListener('resize', () => setTimeout(fit, 60));
+addEventListener('resize', fit); document.addEventListener('fullscreenchange', soon); addEventListener('orientationchange', soon); visualViewport?.addEventListener('resize', () => setTimeout(fit, 60));
 for (const t of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
 frame.allow = 'camera; microphone; accelerometer; gyroscope; magnetometer; autoplay; fullscreen; screen-wake-lock; clipboard-write; web-share; geolocation';
-frame.title = 'Lightwars AR'; frame.src = 'play.html?v=38' + location.search.replace('?', '&') + location.hash; soon(); document.body.append(frame); frame.onload = () => frame.contentWindow.focus();
+frame.title = 'Lightwars AR'; frame.src = 'play.html?v=39' + location.search.replace('?', '&') + location.hash; soon(); document.body.append(frame); frame.onload = () => frame.contentWindow.focus();
 </script>
 </body>
 </html>
