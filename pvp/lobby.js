@@ -1,8 +1,8 @@
 // Ready-made room screens: make a room in one tap, join by link, QR code or four letters, start, results.
 // mountLobby(element, pvp, {onPlay, onClose, first}) returns an unmount function. `first` is {mode} to make a room at once,
 // or {join: true, code} to join one; without a code the letters are asked for. All player text is set as text, never HTML.
-import { COLOURS, MODES } from './pvp.js?v=48';
-import { LETTERS, cleanCode } from './net.js?v=48';
+import { COLOURS, MODES } from './pvp.js?v=50';
+import { LETTERS, cleanCode } from './net.js?v=50';
 
 const SAY = {
   room_not_found: 'No room with that code. Check the letters, and ask the host to keep the game open on their screen.', room_full: 'That room is full.',
@@ -127,7 +127,7 @@ export function mountLobby(root, pvp, { onPlay = () => {}, onClose, extra, gun =
     qrFor = code;
     qr.removeAttribute('src');
     try {
-      const { default: qrcode } = await import('./qrcode.js?v=48');
+      const { default: qrcode } = await import('./qrcode.js?v=50');
       const q = qrcode(0, 'M');
       q.addData(linkFor(code));
       q.make();

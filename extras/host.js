@@ -1,6 +1,6 @@
 // The Ash Host: the one army you fight. Soldiers burnt to coal inside scorched iron, with the fire still under the skin. Six kinds and their king,
 // all made by the same hand, so they are one army, and each with its own outline, weapon and way to fight, so you know them at a glance. Every name and look is our own.
-import { SOULS, dye } from './souls.js?v=48';
+import { SOULS, dye } from './souls.js?v=50';
 const TAU = Math.PI * 2, LR = Math.PI / 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), M = { metal: 0.85 };
 const IRON = 0x45403c, DARK = 0x26221f, BRONZE = 0x7a4a26, WOOL = 0x3b2a22, RAG = 0x4a1512, EMBER = 0xff5a14;
 /** hp, speed in metres a second, dmg, poise (how much it takes before it staggers) and the way it fights. */

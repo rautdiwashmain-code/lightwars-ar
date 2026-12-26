@@ -1,6 +1,6 @@
 // Your guard, and there is only one: Blitz, your dark side. A masked man in a torn black coat who comes with empty hands. He fights with fists, elbows, knees
 // and feet, takes the weapon out of an enemy's hand when he feels like it, uses it better than its owner did, and throws it away. Nobody is above him. All our own.
-import { MOVES, strike } from './moves.js?v=48';
+import { MOVES, strike } from './moves.js?v=50';
 const TAU = Math.PI * 2, LR = Math.PI / 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), M = { metal: 0.9 };
 export const GUARDS = [
   { id: 301, way: 'blitz', name: 'Blitz', title: 'your dark side', line: 'Rest your hands. I only need mine.', says: ['Too slow.', 'Was that your best?', 'Next.', 'You were brave to stand up.', 'I have not started yet.', 'Look up when you fall.'], takes: ['I will borrow this.', 'You were holding it wrong.', 'Mine now.'], drops: ['Useless.', 'I prefer my hands.'],

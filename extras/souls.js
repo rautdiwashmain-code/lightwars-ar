@@ -1,6 +1,6 @@
 // Who each soldier of the Ash Host is. Every kind has its own clan: colours, fire, temper, voice, way of standing, one mocking habit and one
 // special move that no other kind has. host.js reads the look, adventure.js and laststand.js read the rest.
-import { MOVES, track } from './moves.js?v=48';
+import { MOVES, track } from './moves.js?v=50';
 const rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
 
 /**

@@ -2,12 +2,12 @@
 // createPair() is cheap. load() fetches the body once; make('blitz') then gives one guard to place, move and time blows with.
 // Everything is in room coordinates: y up, the floor at `floor`. A guard walks inside its group g, which itself stays at zero, because his coat
 // is moving cloth. To turn the whole picture with the phone, put g in a parent and turn the parent.
-import { createPeople } from './people.js?v=48';
-import { createGear } from './gear.js?v=48';
-import { createGrowls } from './growls.js?v=48';
-import { createWorkshop } from './workshop.js?v=48';
-import { createGuards, createGuardFight, GUARDS } from './guards.js?v=48';
-import { MOVES, strike } from './moves.js?v=48';
+import { createPeople } from './people.js?v=50';
+import { createGear } from './gear.js?v=50';
+import { createGrowls } from './growls.js?v=50';
+import { createWorkshop } from './workshop.js?v=50';
+import { createGuards, createGuardFight, GUARDS } from './guards.js?v=50';
+import { MOVES, strike } from './moves.js?v=50';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ROAM = 1.3, pick = (a) => a[Math.floor(Math.random() * a.length)];
 

@@ -26,7 +26,7 @@ export function createGuardsMatch(g, { bossAt = () => null, buzz = () => {} } = 
 
   function load() {
     if (pair || loading || performance.now() < retry) return;
-    loading = import('./guards-pair.js?v=48').then(async (m) => {
+    loading = import('./guards-pair.js?v=50').then(async (m) => {
       const p = m.createPair(THREE, { vis: g.vis, snd, floor: CONFIG.floor, eye: () => new V3(), buzz });
       await p.load();
       pair = p;
