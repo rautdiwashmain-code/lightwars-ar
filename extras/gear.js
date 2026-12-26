@@ -1,6 +1,6 @@
 // What the fighters of Adventure wear and carry. Everything is built from simple solids in code and joined into one mesh per item.
 // Clothes are placed on a standing body, in metres from the floor, facing -Z. Weapons have the grip at 0 and point along -Z.
-import { LIGHT } from './roomlight.js?v=54';
+import { LIGHT } from './roomlight.js?v=55';
 const VERT = `
   #include <common>
   #include <skinning_pars_vertex>

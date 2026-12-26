@@ -4,7 +4,7 @@
 
 // Added to the body's own shader. style picks what the body is made of; everything is drawn from the place on the body, so no extra pictures are needed.
 export const STYLE = { human: 0, zombie: 1, stone: 2, metal: 3, lava: 4, ice: 5, mummy: 6, scales: 7, shadow: 8, bones: 9, ninja: 10, ash: 11 };
-import { LIGHT } from './roomlight.js?v=54';
+import { LIGHT } from './roomlight.js?v=55';
 const HEAD = `
   uniform vec3 high, low; uniform float keyK, grain_;
   uniform int style; uniform float seed, gore, glowK, flat_, floorY, fade_; uniform vec3 pants, glow, tone, eyes, soak; uniform float pantsK, eyesK, soakK, auraK; uniform vec3 aura, woundC; uniform vec4 wounds[8];

@@ -790,7 +790,7 @@
   let ctx = null, bus = null, muted = false, unlocked = false, sessionType = 'playback';
   let songWanted = 'off', song = null, energy = 0.5;
   const voices = new Set(), loops = new Set(), lastStart = {};
-  const recorded = {}, lastShot = {}; // guns with a real recording; the newest shot of each gun
+  const recorded = {}, lastOf = {}; // guns with a real recording; the newest shot of each gun, and the newest reload part
 
   const num = (x, d, lo, hi) => (typeof x === 'number' && isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d);
   const visible = () => root.document.visibilityState !== 'hidden';
@@ -1030,10 +1030,13 @@
     voices.add(v.src);
     v.src.onended = () => { voices.delete(v.src); (v.pan || v.g).disconnect(); };
     v.src.start();
-    if (GUN_LEVEL[name]) { // the next shot pushes the last one's echo down, so fast fire stays crisp
-      const last = lastShot[name];
-      if (last && voices.has(last.src)) last.g.gain.setTargetAtTime(last.level * 0.3, now, 0.02);
-      lastShot[name] = { src: v.src, g: v.g, level: o.volume };
+    // The next shot of a gun pushes the last one's echo down, so fast fire stays crisp. Reload parts
+    // do the same to each other, so a quick reload is still separate clicks.
+    const part = name.startsWith('cue_'), group = part ? 'cue' : GUN_LEVEL[name] ? name : '';
+    if (group) {
+      const last = lastOf[group];
+      if (last && voices.has(last.src)) last.g.gain.setTargetAtTime(last.level * (part ? 0.12 : 0.3), now, part ? 0.012 : 0.02);
+      lastOf[group] = { src: v.src, g: v.g, level: o.volume };
     }
     if (voiceBuffers[name]) {
       const c = chain(voiceBuffers[name], { pan: o.pan * 0.5, volume: o.volume, rate: 1 }, false, bus.sfx);
