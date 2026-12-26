@@ -1,6 +1,6 @@
 // Four extras for the game, each with its own switch: floor power-ups (pads), the giant drone (giant), and Defend the temple (temple).
 // The fourth, the kill replay, is in clips.js. lw-extras.js calls the hooks returned here; with the switches off none of them does anything.
-import { createTemple } from './temple.js?v=43';
+import { createTemple } from './temple.js?v=44';
 
 const CSS = `
 #walk{position:absolute;right:calc(var(--r) + 122px);bottom:calc(var(--b) + 6px);width:66px;height:66px;border-radius:50%;border:2px solid #fff;background:var(--glass,#0b110f80);display:grid;place-items:center;align-content:center;font-size:13px;font-weight:600}
@@ -96,7 +96,7 @@ export function createFour(g, { events, ranks }) {
     if (green) { const n = Math.min(50, CONFIG.player.hp - S.hp); S.hp += n; note('Health +' + Math.round(n * 5)); } else { S.dbl = 12; note('Double damage for 12 seconds'); }
   }
   function tickPads(dt) {
-    if (!ex('pads') || temple) { if (pads.length) dropPads(); return; }
+    if (!ex('pads') || temple || S.adventure) { if (pads.length) dropPads(); return; }
     if (!pads.length) { for (const k of ['health', 'double']) lay(buildPad(k), true); note(look.motion ? 'Walk onto a floor pad. Look down for it' : 'Hold Walk to step onto a floor pad'); }
     walkEl.hidden = !!look.motion; if (held && !walkEl.hidden) to.add(ahead(1.7 * dt));
     const gap = to.distanceTo(at); if (gap > 0) at.lerp(to, Math.min(1, dt * 2.4 / gap)); // the pads glide by at walking speed

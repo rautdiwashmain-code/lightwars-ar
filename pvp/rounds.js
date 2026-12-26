@@ -1,7 +1,7 @@
 // The Rounds mode: two teams, first to 4 rounds, a shop before each round, no way back in until the next one.
 // Runs only on the host's phone, like cover.js. No DOM, no network. All names, prices and amounts are our own.
 
-import { MED } from './med.js?v=43';
+import { MED } from './med.js?v=44';
 
 export const ROUNDS = {
   firstTo: 4, maxRounds: 9,          // rounds nobody wins still count towards maxRounds, so a match always ends

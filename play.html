@@ -422,6 +422,8 @@ body.out:not(.grey) :is(#hp,#hpn,#amn,#mag,#stains,#fire,#aim,#grenade,#shield,#
   <div id="pick">
     <div class="ptop"><button class="back" id="unpick" aria-label="Back">‹</button><h2>Choose mode</h2><label>Name <input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" placeholder="Player"></label><button id="friends" class="chip">More modes</button><button id="joinb" class="chip">Join a room</button></div>
     <button id="go" class="mode"><i class="pic" data-pic="drone"></i><b>Solo</b><span>Drones and bosses</span></button>
+    <button id="adventure" class="mode xoff"><i class="pic"><img src="extras/adventure.webp" alt=""></i><b>Adventure</b><span>The Ash Host is coming</span></button>
+    <button id="laststand" class="mode xoff"><i class="pic"><img src="extras/laststand.webp" alt=""></i><b>Last Stand</b><span>You, your two guards, one battle</span></button>
     <button id="ffa" class="mode"><i class="pic x" data-pic="scatter"></i><b>Make a room</b><span>Friends join you</span></button>
     <button id="team" class="mode"><i class="pic"><svg viewBox="0 0 120 70"><g stroke="#1b1540" stroke-width="2.500" stroke-linejoin="round"><path fill="#7fe3ff" d="M62 6l22 5 6 20-6 22-16 13-16-13-6-22 4-18z"/><path fill="#122447" d="M52 26l14 5h8l14-5-3 14-12 4h-9l-10-4z"/><path fill="#ff9ad1" d="M34 12l22 5 6 18-6 20-16 12-16-12-6-20 4-16z"/><path fill="#122447" d="M24 32l14 5h6l14-5-3 13-11 4h-8l-10-4z"/><path fill="#fff" d="M29 39l8 2-6 2zM53 39l-8 2 6 2zM57 33l8 2-6 2zM82 33l-8 2 6 2z"/></g></svg></i><b>Join a room</b><span>Scan or type 4 letters</span></button>
     <button id="temple" class="mode xoff"><i class="pic"><svg viewBox="0 0 120 70"><g stroke="#2a1208" stroke-width="2.500" stroke-linejoin="round"><path fill="#ffd36b" d="M58 9l2-7 2 7z"/><path fill="#e0703c" d="M60 8l16 11c3 1 6 1 8 0-1 4-4 6-8 6H44c-4 0-7-2-8-6 2 1 5 1 8 0z"/><path fill="#b5432c" d="M48 25h24v8H48z"/><path fill="#e0703c" d="M46 32h28l14 8c3 1 6 1 8 0-1 4-4 6-8 6H32c-4 0-7-2-8-6 2 1 5 1 8 0z"/><path fill="#b5432c" d="M41 46h38v14H41z"/><path fill="#4a2a18" d="M54 48h12v12H54z"/><path fill="#d8b48f" d="M32 60h56v6H32z"/></g><g fill="#ffb01f"><circle cx="37" cy="56" r="2.500"/><circle cx="83" cy="56" r="2.500"/></g></svg></i><b>Temple</b><span>Keep its lamps burning</span></button>
@@ -455,17 +457,17 @@ body.out:not(.grey) :is(#hp,#hpn,#amn,#mag,#stains,#fire,#aim,#grenade,#shield,#
 (() => { const b = document.getElementById('play'), stuck = () => { if (!b.disabled || !/Loading|slow/i.test(b.textContent)) return; b.disabled = false; b.textContent = 'Tap to reload'; b.onclick = () => location.reload(); };
   window.addEventListener('error', e => { if (b.disabled && !e.target?.src) setTimeout(stuck, 300); }, true); window.addEventListener('unhandledrejection', () => setTimeout(stuck, 300)); setTimeout(() => { if (b.disabled) b.textContent = 'Loading, slow internet'; }, 12000); setTimeout(stuck, 45000); })();
 </script>
-<script src="audio/lightwars-audio.js?v=43"></script>
-<script src="shield/lw-shield.js?v=43"></script>
-<script src="map/lw-map.js?v=43"></script>
-<script src="voice/lw-voice.js?v=43"></script>
-<script src="controls/lw-controls.js?v=43"></script>
-<script src="cover/lw-cover.js?v=43"></script>
-<script src="visuals/lw-visuals.global.js?v=43"></script>
-<script src="visuals/lw-bombs.js?v=43"></script>
+<script src="audio/lightwars-audio.js?v=44"></script>
+<script src="shield/lw-shield.js?v=44"></script>
+<script src="map/lw-map.js?v=44"></script>
+<script src="voice/lw-voice.js?v=44"></script>
+<script src="controls/lw-controls.js?v=44"></script>
+<script src="cover/lw-cover.js?v=44"></script>
+<script src="visuals/lw-visuals.global.js?v=44"></script>
+<script src="visuals/lw-bombs.js?v=44"></script>
 <script type="module">
-import { MED, walkDetector } from './pvp/med.js?v=43';
-import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=43';
+import { MED, walkDetector } from './pvp/med.js?v=44';
+import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=44';
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
   colors: { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f, night: 0x0b110f, power: 0x59d8ff },
@@ -530,6 +532,7 @@ const EXTRAS = {
   giant: ['Giant drone', 'Boss waves in Solo, and Boss Fight in the extra modes', 0, ''],
   replay: ['Kill replay', 'Your best kill in slow motion after each round', 0, ''],
   temple: ['Defend the temple', 'A new mode beside Solo', 0, '#temple'],
+  adventure: ['Adventure', 'The Ash Host climbs out of your floor, and you call your two guards, Pride and Silence. Two modes beside Solo', 1, '#adventure,#laststand'],
   selfie: ['Selfie badge', 'Your photo on the card when you tag someone', 0, '.x-selfie,#photos'],
 };
 const PLAY = ['shield', 'khukuri', 'crates', 'second', 'earned', 'mines', 'rockets', 'meds']; // the extra modes are built on these and always have them
@@ -621,7 +624,7 @@ const skins = () => vis?.finishes || [], skinOpen = i => { const u = SKIN_RULES[
 const skinOf = id => { const i = skins().findIndex(f => f.id === gear.skin[id]); return i > 0 && skinOpen(i) ? gear.skin[id] : skins()[0]?.id; };
 let earned = 0; function earn(n, what) { gear.credits += n; earned += n; if (what) gear[what]++; keepGear(); }
 
-const slots = ['pulse', 'mg', null, 'khukuri'], canUse = id => id && (!CONFIG.guns[id].melee || !vis || guns[id]) && (S.mode !== 'pvp' || (pvp?.weaponIds || ['pulse']).includes(id));
+const slots = ['pulse', 'mg', null, 'khukuri', null, null, null], canUse = id => id && (!CONFIG.guns[id].melee || !vis || guns[id]) && (S.mode !== 'pvp' || (pvp?.weaponIds || ['pulse']).includes(id));
 /* Ammo: S.ammo[id] = { mag, reserve }. The khukuri has none and never runs out. */
 const has = id => S.ammo?.[id], loaded = id => CONFIG.guns[id].melee || has(id)?.mag > 0, left = id => (has(id)?.mag || 0) + (has(id)?.reserve || 0);
 const fillGun = id => { const G = CONFIG.guns[id]; S.ammo[id] = { mag: G.mag, reserve: ex('crates') ? G.reserve : Infinity }; }; // without crates nothing could refill you, so only the magazine runs out
@@ -633,7 +636,7 @@ const flick = { on: store.get('lw-flick') === '1', y: 0, t: 0, rest: 0 };
 function readFlick(dt) { flick.t += dt; flick.rest -= dt; const y = Math.asin(clamp(fwd.y, -1, 1)); if (flick.on && look.motion && flick.rest < 0 && flick.y - y > .3) { flick.rest = 1; startReload(true); } if (flick.t > .1) { flick.t = 0; flick.y = y; } }
 function startReload(asked) {
   const G = CONFIG.guns[S.gun], a = has(S.gun); if (S.reload > 0 || !a || a.mag >= G.mag) return; if (!a.reserve) { if (asked || !a.mag) { snd.no(); tell('Out of ammo. Find a crate, switch guns or use the khukuri', true); } return; }
-  S.reload = 1; snd.fx(G.real ? S.gun + '_reload' : 'reload', null, () => snd.play('square', 420, 200, .1, .15)); tell(stream ? 'Reloading. Point at a lamp or a bright wall to go faster' : 'Reloading. Aim at a lit pillar to go faster');
+  S.reload = 1; snd.fx(G.real ? S.gun + '_reload' : 'reload', null, () => snd.play('square', 420, 200, .1, .15)); if (!S.adventure) tell(stream ? 'Reloading. Point at a lamp or a bright wall to go faster' : 'Reloading. Aim at a lit pillar to go faster');
 }
 function tickReload(dt) {
   if (!(S.reload > 0)) return; S.reload -= dt * (1 + S.lamp * CONFIG.player.lampReload) / CONFIG.guns[S.gun].reload; if (S.reload > 0) return;
@@ -645,11 +648,11 @@ function pickSlot(i) {
   const id = slots[i]; if ((S.mode !== 'play' && S.mode !== 'pvp') || !canUse(id)) return; if (id === S.gun) return startReload(true); if (slots.indexOf(S.gun) !== 2) S.lastGun = S.gun;
   S.slash = 0; useGun(id); if (S.aiming) scope.open(); S.cool = Math.max(S.cool, .3); gunDip = 1; buzz(15); snd.fx(id === 'khukuri' ? 'khukuri_draw' : 'weapon_swap', null, () => snd.play('square', 300, 160, .08, .15)); note(CONFIG.guns[id].name);
 }
-const swapGun = () => { let i = slots.indexOf(S.gun); do i = (i + 1) % 4; while (!canUse(slots[i])); pickSlot(i); };
+const swapGun = () => { let i = slots.indexOf(S.gun); do i = (i + 1) % slots.length; while (!canUse(slots[i])); pickSlot(i); };
 function lootGun(id) { const was = slots.indexOf(S.gun), a = has(id), G = CONFIG.guns[id]; if (a && slots.includes(id)) { a.reserve = Math.min(Math.max(G.most, a.reserve), a.reserve + G.mag + G.reserve); return; } slots[2] = id; fillGun(id); if (was === 2) useGun(id); else pickSlot(2); }
 /* Earned, so it goes into the slot without pulling the gun out of your hands. */
 function unlock(why) {
-  if (extras?.locked() || !ex('earned')) return;
+  if (extras?.locked() || !ex('earned') || (S.mode === 'play' && S.adventure)) return;
   if (S.mode === 'pvp' && pvp?.state?.round) return;
   const id = CONFIG.premium.gun; if (!canUse(id)) return; S.streak = 0; const held = S.gun === slots[2]; slots[2] = id; fillGun(id); if (held) useGun(id);
   say(CONFIG.guns[id].name + ' unlocked', why); snd.up(); buzz([40, 40, 40, 40, 120]); const b = $('slots').children[2]; b.classList.remove('won'); void b.offsetWidth; b.classList.add('won');
@@ -811,7 +814,7 @@ const snd = {
   quiet() { for (const k in this.loops) this.loop(k, '', false); },
   // hums, recharge and low-health loops, a few times a second
   mix() {
-    const near = S.foes.filter(e => e.type !== 'node').sort((a, b) => a.r - b.r).slice(0, 3); for (let i = 0; i < 3; i++) { const e = near[i]; this.loop('hum' + i, e?.type === 'boss' ? 'boss_hum' : 'drone_hum', !!e, e && { pan: this.pan(e.pos), volume: clamp(1.1 - e.r / 12, .05, .7), rate: e.type === 'bomber' ? 1.5 : 1 }); }
+    const near = S.foes.filter(e => e.type !== 'node' && !e.dies).sort((a, b) => a.r - b.r).slice(0, 3); for (let i = 0; i < 3; i++) { const e = near[i]; this.loop('hum' + i, e?.type === 'boss' ? 'boss_hum' : 'drone_hum', !!e, e && { pan: this.pan(e.pos), volume: clamp(1.1 - e.r / 12, .05, .7), rate: e.type === 'bomber' ? 1.5 : 1 }); }
     this.loop('soak', 'light_charge', S.lamp > .3 && S.reload > 0, { rate: 2 - S.reload, volume: .6 }); this.loop('low', 'low_health', S.hp < 30, { volume: .7 });
     this.music(S.bossE || extras?.bossMusic() ? 'boss' : 'battle'); window.LWAudio?.intensity(!S.foes.length ? .1 : S.bossE ? (S.bossE.hp < S.bossE.max / 2 ? 1 : .7) : S.queue.length ? .5 : .8);
   },
@@ -1035,11 +1038,11 @@ function dodge(dir) { if (S.mode !== 'play' || S.dodgeCd > 0) return; S.dodgeCd 
 function damage(e, n, blast) {
   if (e.type === 'boss' && e.nodes.some(k => k.hp > 0)) { snd.armor(e.pos); return tell('Core is shielded. Break the nodes'); }
   if (e.type === 'shield' && !blast && !e.charge && !e.stun) { snd.armor(e.pos); burst(e.pos, C.foe, 3, 1.5); return tell('Wait for its shield to open, or use a rocket'); }
-  if (e.take) n = e.take(n); S.dealt += Math.min(n, Math.max(0, e.hp)); e.hp -= n; e.hitT = .1; showDamage(n); if (e.hp <= 0) kill(e); else snd.hit(e.pos);
+  if (e.take) n = e.take(n, blast); S.dealt += Math.min(n, Math.max(0, e.hp)); e.hp -= n; e.hitT = .1; showDamage(n); if (e.hp <= 0) kill(e); else if (!e.dies) snd.hit(e.pos);
 }
 function kill(e) {
   const i = S.foes.indexOf(e); if (i < 0) return; S.foes.splice(i, 1); gone(e); const big = e.type === 'boss' || !!e.big; extras?.killed(e, big); e.onKill?.();
-  const part = e.type === 'node'; S.score += Math.round(e.d.pts * S.combo); if (!part) S.kills++; earn(big ? 25 : Math.max(1, Math.round(e.d.pts / 100)), !part && 'drones'); if (++S.streak >= CONFIG.premium.soloStreak) unlock(CONFIG.premium.soloStreak + ' kills without a hit'); S.combo = Math.min(8, S.combo + 1); S.topCombo = Math.max(S.topCombo, S.combo); S.comboT = 4.5;
+  const part = e.type === 'node'; S.score += Math.round(e.d.pts * S.combo); if (!part) S.kills++; earn(big ? 25 : Math.max(1, Math.round(e.d.pts / 100)), !part && 'drones'); if (++S.streak >= CONFIG.premium.soloStreak) unlock(CONFIG.premium.soloStreak + ' kills without a hit'); S.combo = Math.min(8, S.combo + 1); S.topCombo = Math.max(S.topCombo, S.combo); S.comboT = 4.5; if (e.dies) return e.dies();
   burst(e.pos, C.foe, big ? 120 : 26, big ? 7 : 3.5); burst(e.pos, 0xffffff, big ? 50 : 10, big ? 5 : 2.4); vis ? vis.fx.explosion(e.pos, { size: big ? 3.2 : e.d.r * 2.6, color: C.foe, kind: big ? 'boss' : 'drone' }) : pop(e.pos, 0xffd0c8, big ? 7 : 2.2); ringFx(e.pos, C.foe, big ? 5 : 1.3); snd.boom(e.pos, big, big ? 'boss_die' : 'drone_die'); buzz(big ? [60, 40, 120] : 30);
   if (big) { S.bossE = null; for (const f of [...S.foes]) kill(f); S.kit = ex('rockets') ? { rocket: 5, grenade: 5, flash: 4 } : { ...freshKit(), grenade: 4 }; drop(e.pos, 'repair'); dropSupplies(); say(S.bossName + ' down', 'Weapons restocked'); }
   else if (e.type !== 'node' && Math.random() < .2) drop(e.pos);
@@ -1073,7 +1076,7 @@ const layLoot = (it, more) => drop(polar(it.a, it.r, onFloor), it.kind, Infinity
 const lyingLoot = () => S.orbs.filter(o => o.life > 0 && o.a != null);
 // Which gun lies in a gun crate, and how often, in Solo and in friend battles
 const CRATE_GUNS = { scatter: 15, deagle: 6, ar15: 6, ak47: 6, scar: 2 };
-function placeLoot(kind) { if (!ex('crates')) return; kind ||= pickKind(); if (kind === 'scatter') kind = pickKind(Math.random, [], CRATE_GUNS); for (const it of lootGroup(lyingLoot(), kind, Math.random, CRATE_GUNS)) layLoot(it); }
+function placeLoot(kind) { if (!ex('crates') || S.adventure) return; kind ||= pickKind(); if (kind === 'scatter') kind = pickKind(Math.random, [], CRATE_GUNS); for (const it of lootGroup(lyingLoot(), kind, Math.random, CRATE_GUNS)) layLoot(it); }
 function dropSupplies() { if (!ex('crates')) return; if (S.orbs.some(o => o.kind === 'air')) return; placeLoot('air'); snd.fx('pickup', null, null, .5); note('Supply drop coming down. Look for the gold beam'); }
 /* Friend battles: the host's list is the truth. Crates that others took disappear here too. */
 function syncLoot(list) {
@@ -1109,12 +1112,12 @@ function gain(kind, at) {
 }
 function blast(p, rad, n, mine, kind = 'mine') {
   vis ? vis.fx.explosion(p, { size: rad, color: C.you, kind }) : pop(p, 0xfff2c0, rad * 2.2, .4); ringFx(p, C.you, rad); burst(p, C.you, 40, 5); snd.boom(p, true, mine); S.shake = calm ? 0 : .15;
-  for (const e of [...S.foes]) { const d = e.pos.distanceTo(p) - e.d.r; if (d < rad) damage(e, kind === 'grenade' ? Math.round(n * (1 - .6 * clamp(d / rad, 0, 1))) : n, true); } // a grenade is weaker at the edge
+  for (const e of [...S.foes]) { const d = e.pos.distanceTo(p) - e.d.r; if (d < rad) damage(e, kind === 'grenade' ? Math.round(n * (1 - .6 * clamp(d / rad, 0, 1))) : n, p); } // a grenade is weaker at the edge
   for (const b of S.bolts) if (b.o.position.distanceTo(p) < rad) b.life = 0;
 }
 /* Nearest thing under the crosshair. "assist" widens targets slightly with distance. */
 function trace(list, posOf, radOf, assist, dir) {
-  let best = null, bd = 1e9; for (const e of list) { const v = posOf(e).clone().sub(camera.position), d = v.dot(dir); if (d < .2 || d > bd) continue; if (Math.sqrt(Math.max(0, v.lengthSq() - d * d)) < radOf(e) + d * assist) { best = e; bd = d; } } return [best, bd];
+  let best = null, bd = 1e9; for (const e of list) { if (e.ray) { const t = e.ray(camera.position, dir, assist); if (t && t < bd) { best = e; bd = t; } continue; } const v = posOf(e).clone().sub(camera.position), d = v.dot(dir); if (d < .2 || d > bd) continue; if (Math.sqrt(Math.max(0, v.lengthSq() - d * d)) < radOf(e) + d * assist) { best = e; bd = d; } } return [best, bd];
 }
 function firstHit(dir) {
   const a = CONFIG.guns[S.gun].assist ?? (S.aiming ? .006 : .02), [e, de] = trace(S.foes, x => x.pos, x => x.d.r, a, dir), [b, db] = trace(S.bolts, x => x.o.position, () => .14, a, dir), [o, dor] = trace(extras ? S.orbs.concat(extras.kites.filter(k => !k.cut)) : S.orbs, x => x.o.position, x => x.r || .25, a, dir), d = Math.min(de, db, dor);
@@ -1138,13 +1141,13 @@ function tickSlash(dt) {
   const G = CONFIG.guns.khukuri, near = (p, rad) => { const v = p.clone().sub(camera.position), d = v.length(); return d - rad < G.reach && v.dot(fwd) > d * G.cone; }; let n = 0; S.fired++;
   for (const b of S.bolts) if (b.life > 0 && near(b.o.position, .1)) { b.life = 0; n++; S.score += 15; pop(b.o.position, C.foe, .8); }
   for (const o of S.orbs) if (o.life > 0 && near(o.o.position, .2)) take(o);
-  for (const e of [...S.foes]) if (near(e.pos, e.d.r)) { n++; const at = e.pos.clone().addScaledVector(fwd, -e.d.r * .6); vis?.fx.hitMark?.(at, 'khukuri', { kind: 'scorch', on: e.m.g }); vis?.fx.impact(at, { color: C.you, size: .5 }); damage(e, G.damage * (S.dbl > 0 ? 2 : 1), true); }
+  for (const e of [...S.foes]) if (near(e.pos, e.d.r)) { n++; const at = e.pos.clone().addScaledVector(fwd, -e.d.r * .6); if (!e.ray) vis?.fx.hitMark?.(at, 'khukuri', { kind: 'scorch', on: e.m.g }); vis?.fx.impact(at, { color: e.hue ?? C.you, size: .5 }); damage(e, G.damage * (S.dbl > 0 ? 2 : 1), true); }
   if (n) { S.landed++; S.hitT = .14; S.shake = calm ? 0 : .1; buzz(40); snd.fx('khukuri_hit', null, () => snd.play('square', 900, 300, .1, .25)); } else if (S.foes.length) tell('The khukuri reaches 3 metres. Let them come close', true);
 }
 function shoot() {
-  if (CONFIG.guns[S.gun].melee) return swing();
+  if (CONFIG.guns[S.gun].melee) return swing(); if (extras?.trigger?.()) return;
   S.fired++; barrel(laser.dir); const h = firstHit(laser.dir), end = camera.position.clone().addScaledVector(laser.dir, h.d < 1e8 ? h.d : 30), P = pull(end), e = h.foe;
-  if (h.d > 1e8) return; if (!e && !h.bolt && !h.orb) { vis?.fx.impact(end, { color: C.you, size: .3 }); return; } S.landed++; S.hitT = .14; burst(end, C.you, 5, 1.6); if (e && !(e.type === 'shield' && !e.charge && !e.stun)) vis?.fx.hitMark?.(end, CONFIG.guns[S.gun].model, { kind: 'scorch', on: e.m.g }); if (e) vis?.fx[e.type === 'shield' && !e.charge && !e.stun ? 'shield' : 'impact'](end, { color: C.you, size: P.rate > 6.5 ? .32 : .5 });
+  if (h.d > 1e8) return; if (!e && !h.bolt && !h.orb) { vis?.fx.impact(end, { color: C.you, size: .3 }); return; } S.landed++; S.hitT = .14; burst(end, C.you, 5, 1.6); if (e && !e.ray && !(e.type === 'shield' && !e.charge && !e.stun)) vis?.fx.hitMark?.(end, CONFIG.guns[S.gun].model, { kind: 'scorch', on: e.m.g }); if (e) vis?.fx[e.type === 'shield' && !e.charge && !e.stun ? 'shield' : 'impact'](end, { color: e.hue ?? C.you, size: e.ray ? .16 : P.rate > 6.5 ? .32 : .5 });
   if (h.orb) take(h.orb); else if (h.bolt) { h.bolt.life = 0; S.score += 10; pop(h.bolt.o.position, C.foe, .8); } else if (e) damage(e, (P.loot && S.mode === 'play' ? 1.5 : 1) * P.damage * (P.falloff ? clamp(1.4 - h.d / P.falloff / 1.4, .35, 1.2) : 1) * (S.aiming ? P.aimDamage : 1) * (S.dbl > 0 ? 2 : 1));
 }
 /* Barrel spin and recoil settling */
@@ -1201,6 +1204,7 @@ function launch(kind) {
 }
 
 function tick(dt) {
+  dt *= extras?.slow?.(dt) ?? 1;
   S.t += dt; for (const k of ['cool', 'dbl', 'dodgeCd', 'slideT', 'hitT', 'hurtT', 'shake', 'comboT', 'white']) S[k] = Math.max(k === 'cool' && S.firing ? -dt : 0, (S[k] || 0) - dt * (k === 'hurtT' ? 1.8 : k === 'white' ? .9 : 1));
   if (!S.comboT) S.combo = 1; readLamp(dt);
   // where the player's head is, including dodges
@@ -1266,7 +1270,7 @@ function tick(dt) {
   if (S.wave !== S.supplied && S.wave > 1) { S.supplied = S.wave; if (ex('crates')) { placeLoot('ammo'); note('Ammo crate nearby. Check the blue dot on the radar'); } }
   if (left(slots[0]) + left(slots[1]) < 15 && !S.orbs.some(o => o.kind === 'ammo') && (S.sos = (S.sos || 0) - dt) <= 0) { S.sos = 6; if (ex('crates')) { placeLoot('ammo'); note('Ammo crate nearby. Check the blue dot on the radar'); } }
   for (const k of ['bolts', 'shots', 'orbs']) S[k] = S[k].filter(b => b.life > 0 || (freeCrate(b), false));
-  if (S.wave === 1 && S.t < 14) { if (S.t > 5 && !S.fired) tell('Put the circle on a drone and hold Fire', true); else if (S.t > 2.5 && S.foes.length && !S.fired) tell(look.motion ? 'Turn your phone. Red arrows point to drones' : 'Drag to look. Red arrows point to drones'); }
+  if (S.wave === 1 && S.t < 14 && !S.adventure) { if (S.t > 5 && !S.fired) tell('Put the circle on a drone and hold Fire', true); else if (S.t > 2.5 && S.foes.length && !S.fired) tell(look.motion ? 'Turn your phone. Red arrows point to drones' : 'Drag to look. Red arrows point to drones'); }
 }
 /* Signature rule: real light is ammo. 0..1 = how much near-white there is in the middle of the camera picture. */
 const eyeC = document.createElement('canvas'); eyeC.width = eyeC.height = 16; const eye2 = eyeC.getContext('2d', { willReadFrequently: true });
@@ -1293,11 +1297,11 @@ function fadeFx(dt) {
 }
 const bestScore = k => { const n = +store.get(k); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0; };
 function end() {
-  S.mode = 'over'; S.firing = S.aiming = false; const bk = extras?.bestKey() || 'lw-best', had = bestScore(bk), best = Math.max(had, S.score), rec = S.score > had; store.set(bk, best); $('over').querySelector('h2').textContent = extras?.title() || 'Lights out'; snd.quiet(); snd.music('off'); snd.boom(null, true, 'lose'); buzz([80, 60, 200]);
+  S.mode = 'over'; S.firing = S.aiming = false; const bk = extras?.bestKey() || 'lw-best', had = bestScore(bk), best = Math.max(had, S.score), rec = S.score > had; store.set(bk, best); $('over').querySelector('h2').textContent = extras?.title() || 'Lights out'; snd.quiet(); snd.music('off'); snd.boom(null, true, extras?.won?.() ? 'win' : 'lose'); buzz([80, 60, 200]);
   $('fs').firstChild.textContent = S.score.toLocaleString(); $('fs').lastChild.textContent = rec ? 'New best score' : 'Best: ' + best.toLocaleString();
   $('gain').textContent = `+${earned} credits. You have ${gear.credits.toLocaleString()} for gun parts`;
-  const longer = !S.temple && S.t > gear.longest + 1, first = !gear.longest; if (longer) { gear.longest = Math.floor(S.t); keepGear(); }
-  $('sheet').replaceChildren(sheet([['Time survived', clockText(S.t), longer && !first], ['Wave reached', S.wave, !S.temple && S.waveBest > 0 && S.wave > S.waveBest], ['Drones down', S.kills], ['Accuracy', percent(S.landed, S.fired)], ['Damage dealt', shown5(S.dealt)], ['Damage taken', shown5(S.taken)], ['Best combo', '×' + S.topCombo], !S.temple && ['Longest game', clockText(gear.longest)], !S.temple && ['Best wave', gear.wave]])); $('hud').hidden = true; $('over').hidden = false; extras?.over(); $('hurt').style.opacity = 0; $('white').style.opacity = 0;
+  const longer = !S.temple && !S.adventure && S.t > gear.longest + 1, first = !gear.longest; if (longer) { gear.longest = Math.floor(S.t); keepGear(); }
+  $('sheet').replaceChildren(sheet([['Time survived', clockText(S.t), longer && !first], ['Wave reached', S.wave, !S.temple && S.waveBest > 0 && S.wave > S.waveBest], [S.adventure ? 'Enemies down' : 'Drones down', S.kills], ['Accuracy', percent(S.landed, S.fired)], ['Damage dealt', shown5(S.dealt)], ['Damage taken', shown5(S.taken)], ['Best combo', '×' + S.topCombo], !S.temple && ['Longest game', clockText(gear.longest)], !S.temple && ['Best wave', gear.wave]])); $('hud').hidden = true; $('over').hidden = false; extras?.over(); $('hurt').style.opacity = 0; $('white').style.opacity = 0;
 }
 
 /* ---------- HUD ---------- */
@@ -1349,7 +1353,7 @@ function hudSolo() {
   rc.fillStyle = '#d2ff3c'; rc.beginPath(); rc.arc(R, R, 6, 0, 7); rc.fill();
   // arrows toward drones that are off screen
   let n = 0; const inv = camera.quaternion.clone().invert(), th = Math.tan(camera.fov * Math.PI / 360), rad = Math.min(innerWidth, innerHeight) * .33;
-  for (const e of S.foes) { if (n >= arrows.length || e.type === 'node') continue; const v = e.pos.clone().sub(camera.position).applyQuaternion(inv), on = v.z < 0 && Math.abs(v.x / v.z) < th * camera.aspect && Math.abs(v.y / v.z) < th; if (on) continue; const a = Math.atan2(v.x, v.z > 0 ? v.y * .3 : v.y); const el = arrows[n++]; el.style.opacity = .95; el.style.transform = `rotate(${a}rad) translateY(${-rad}px)`; }
+  for (const e of S.foes) { if (n >= arrows.length || e.type === 'node' || (e.dies && !e.token)) continue; const v = e.pos.clone().sub(camera.position).applyQuaternion(inv), on = v.z < 0 && Math.abs(v.x / v.z) < th * camera.aspect && Math.abs(v.y / v.z) < th; if (on) continue; const a = Math.atan2(v.x, v.z > 0 ? v.y * .3 : v.y); const el = arrows[n++]; el.style.opacity = .95; el.style.transform = `rotate(${a}rad) translateY(${-rad}px)`; }
   for (; n < arrows.length; n++) arrows[n].style.opacity = 0;
 }
 
@@ -1392,12 +1396,12 @@ async function openPvp(first) {
   const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; }; vis?.loadHuman?.();
   try {
     const cam = await openCam(1920, 1080); if (ask !== asked) return fail(said); if (!cam) { fail('Playing with friends needs the camera.'); return camHelp(() => openPvp(first)); }
-    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=43'), import('./pvp/lobby.js?v=43'), import('./pvp/shop.js?v=43')]); if (ask !== asked) return fail(said);
-    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own, countdownMs: 2500 }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=43')).mountMarks($('marks'), pvp, $('cam'));
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=44'), import('./pvp/lobby.js?v=44'), import('./pvp/shop.js?v=44')]); if (ask !== asked) return fail(said);
+    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own, countdownMs: 2500 }, hitFoe: w => extras?.hitFoe(w) || false, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=44')).mountMarks($('marks'), pvp, $('cam'));
     voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     map = window.LWMap?.create({ pvp, canvas: $('map'), heading: () => look.seen && window.LWCover ? window.LWCover.heading(look.q) : null, zoom: () => scope.hw, note: t => S.mode === 'pvp' && note(t), onChange: on => $('place').textContent = 'Share my location: ' + (on ? 'on' : 'off') }) ?? null; $('place').textContent = 'Share my location: off';
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
-    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=43'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, sheet: matchSheet, gun: p => p.id === pvp?.state?.me ? gunPic(p.look?.gun) : gunPic(p.look?.gun, {}, skins()[0]?.id), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up(), onBack: () => pause() }); unmount = () => { offLobby(); offShop(); };
+    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=44'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, sheet: matchSheet, gun: p => p.id === pvp?.state?.me ? gunPic(p.look?.gun) : gunPic(p.look?.gun, {}, skins()[0]?.id), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up(), onBack: () => pause() }); unmount = () => { offLobby(); offShop(); };
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { home.forEach(b => b.disabled = false); if ($('tell').textContent === 'Opening the camera') $('tell').textContent = said; }
 }
@@ -1657,10 +1661,11 @@ try { if (sessionStorage.getItem('lw-asked')) { sessionStorage.removeItem('lw-as
 document.addEventListener('click', e => { if (e.target.closest('#title button, #around button, #pause button, #over button')) shell?.full?.(); }, true); document.addEventListener('focusout', () => setTimeout(() => shell?.fit?.(), 300));
 let seat = null; try { seat = JSON.parse(sessionStorage.getItem('lw-seat')); } catch {} if (!seat || !(Date.now() - seat.at < 6e5)) seat = null;
 let invited = (seat?.code || new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (invited.length === 4) $('play').textContent = (seat ? 'Back to ' : 'Join ') + invited; else { invited = ''; $('play').textContent = 'Play'; } $('play').disabled = false;
-const pickMode = on => { if (on && invited) { const code = invited; invited = ''; $('play').textContent = 'Play'; return void openPvp({ join: true, code }); } if (!on) asked++; $('title').classList.toggle('pick', on); }; let agreed = location.hash === '#test'; $('play').onclick = () => { if (agreed) pickMode(true); else $('around').hidden = false; }; $('agree').onclick = () => { agreed = true; $('around').hidden = true; pickMode(true); }; $('notyet').onclick = () => $('around').hidden = true; $('skinbtn').onclick = () => { looking = myGun; if (skins().length > 1) slot = 'skin'; openSmith(); }; $('unpick').onclick = $('tabhome').onclick = () => pickMode(false); $('tabguns').onclick = () => openArmory(); $('go').onclick = () => { S.temple = false; startAR(); }; $('temple').onclick = () => { if ($('go').hidden) return plain(true); S.temple = true; startAR(); }; $('friends').onclick = () => openPvp(); $('ffa').onclick = () => openPvp({ mode: 'ffa' }); $('team').onclick = () => openPvp({ join: true }); $('joinb').onclick = () => openPvp({ join: true });
+const pickMode = on => { if (on && invited) { const code = invited; invited = ''; $('play').textContent = 'Play'; return void openPvp({ join: true, code }); } if (!on) asked++; $('title').classList.toggle('pick', on); }; let agreed = location.hash === '#test'; $('play').onclick = () => { if (agreed) pickMode(true); else $('around').hidden = false; }; $('agree').onclick = () => { agreed = true; $('around').hidden = true; pickMode(true); }; $('notyet').onclick = () => $('around').hidden = true; $('skinbtn').onclick = () => { looking = myGun; if (skins().length > 1) slot = 'skin'; openSmith(); }; $('unpick').onclick = $('tabhome').onclick = () => pickMode(false); $('tabguns').onclick = () => openArmory(); $('go').onclick = () => { S.temple = S.adventure = S.last = false; startAR(); }; for (const id of ['adventure', 'laststand']) $(id).onclick = () => { S.temple = false; S.adventure = true; S.last = id === 'laststand'; extras?.warm?.(); if ($('go').hidden) return plain(false); startAR(); }; $('temple').onclick = () => { S.adventure = S.last = false; if ($('go').hidden) return plain(true); S.temple = true; startAR(); }; $('friends').onclick = () => openPvp(); $('ffa').onclick = () => openPvp({ mode: 'ffa' }); $('team').onclick = () => openPvp({ join: true }); $('joinb').onclick = () => openPvp({ join: true });
 /* ---------- Gun screen: every gun drawn from its own 3D model, with its real numbers ---------- */
 const shots = {};
 function gunPic(id, fit = guns[id] && CONFIG.guns[id] && !CONFIG.guns[id].melee ? fitOf(id) : {}, skin = skinOf(id), focus) {
+  if (guns[id]?.pic) return Object.assign(new Image(), { src: guns[id].pic, alt: CONFIG.guns[id].name });
   const key = id + JSON.stringify(fit) + skin + (focus || ''); if (Object.keys(shots).length > 40) for (const k in shots) delete shots[k];
   const drone = id === 'drone', item = drone || id === 'grenade'; if (!CONFIG.guns[id] && !item) id = 'pulse'; const i = new Image(); i.alt = drone ? 'Drone' : item ? 'Grenade' : CONFIG.guns[id].name;
   if (!shots[key]) try {
@@ -1718,7 +1723,7 @@ let applied = '';
 function showExtras() {
   const now = Object.keys(EXTRAS).map(k => +ex(k)).join(''); if (now === applied) return; applied = now;
   for (const k in EXTRAS) if (EXTRAS[k][3]) for (const e of document.querySelectorAll(EXTRAS[k][3])) e.classList.toggle('xoff', !ex(k));
-  $('pick').classList.toggle('four', !!ex('temple')); $('bag').classList.toggle('xoff', !['rockets', 'mines', 'marks'].some(ex)); if (['rockets', 'mines', 'marks'].every(k => !ex(k))) $('hud').classList.remove('bagged'); roomPanel.now?.draw(); layout?.refresh();
+  { const n = 3 + !!ex('temple') + 2 * !!ex('adventure'); $('pick').classList.toggle('four', n === 4); $('pick').classList.toggle('n5', n === 5); $('pick').classList.toggle('n6', n === 6); } $('bag').classList.toggle('xoff', !['rockets', 'mines', 'marks'].some(ex)); if (['rockets', 'mines', 'marks'].every(k => !ex(k))) $('hud').classList.remove('bagged'); roomPanel.now?.draw(); layout?.refresh();
 }
 function drawSetup() {
   const s = roomNow(), guest = s && !s.isHost, running = s && (s.phase === 'live' || s.phase === 'countdown');
@@ -1740,7 +1745,7 @@ for (const b of $('setup').querySelectorAll('nav button')) b.onclick = () => set
 $('setbtn').onclick = $('setbtn2').onclick = openSetup; $('setup').querySelector('.back').onclick = () => $('setup').hidden = true;
 showGun(); showExtras();
 function plain(temple) { S.temple = temple; snd.start(); look.motion = false; stopCam(); setBackdrop(false); newGame(); }
-$('go2').onclick = () => plain(false);
+$('go2').onclick = ev => { if (ev.isTrusted) S.adventure = S.last = false; plain(false); };
 
 /* ---------- Controls ---------- */
 const drags = new Map();
@@ -1795,7 +1800,7 @@ addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { S.firing =
 addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat && (!['play', 'pause'].includes(S.mode) || ['setup', 'smith', 'armory', 'around', 'camhelp'].some(id => !$(id).hidden))) return void goBack(); if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) k === 'rocket' ? launch(k) : pinOut(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') ex('shield') && shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') pinOut('grenade'); if (k === '3') pinOut('flash'); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === '2') throwOut('grenade'); if (e.key === '3') throwOut('flash'); if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
-try { extras = (await import('./extras/lw-extras.js?v=43')).create({ spawn, gone, shootAt, hurt, beam, polar, end, eye: () => eyeAt.clone(), get shield() { return shield; }, ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
+try { extras = (await import('./extras/lw-extras.js?v=44')).create({ renderer, damage, blast, launch, kill, burst, startReload, guns, gunRig, room, arena, get gun() { return gun; }, spawn, gone, shootAt, hurt, beam, polar, end, eye: () => eyeAt.clone(), get shield() { return shield; }, ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
 catch (e) { console.warn('Extras not used', e); }
 toTitle();
 applied = ''; showExtras(); shell?.changed(); if (location.hash === '#test') window.lw = { gear, CONFIG, ex, own, setBackdrop, flip, openArmory, openSetup, gunPic, bombs, get extras() { return extras }, dropSupplies, wide, camOn, camOff, pace, keepPace, renderer, drawStains, cover, useMine, useMed, startReload, setLoadout, addAmmo, left, scope, steady, markHit, bearing, hurt, unlock, LOOT, placeLoot, take, look2: look, get gun() { return gun }, get stream() { return stream }, set stream(v) { stream = v }, view, fitView, laser, room, roomLight, swapGun, useGun, pickSlot, slots, lootGun, firstHit, barrel, get pvp() { return pvp }, shield, S, lampLevel, readLamp, step, look, camera, CONFIG, spawn, spawnBoss, nextWave, newGame, launch, dodge, drop, kill, scene, fx, render: () => renderer.render(scene, camera) }; else renderer.setAnimationLoop(frame);
