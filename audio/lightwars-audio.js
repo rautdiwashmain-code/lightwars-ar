@@ -7,6 +7,9 @@
  *   LWAudio.play(name, {pan, volume, rate})   one-shot. pan -1 (left) .. 1 (right)
  *   LWAudio.shot(gun, {...})                  that gun's shot, or the plain blaster for an unknown gun
  *   LWAudio.reload(gun, {...})                that gun's reload, or the plain one
+ *   LWAudio.cue(name, gun, {...})             one part of a reload, at the moment gun.onCue(name) names it:
+ *                                             magOut magIn boltBack bolt slide shell pump coverOpen
+ *                                             belt coverClose charge. Use it instead of reload().
  *   const h = LWAudio.loop(name, {...})       looping sound. h.set({pan, volume, rate}); h.stop()
  *   LWAudio.music('menu'|'battle'|'boss'|'off')   the scene. The game has no music, so this is silent;
  *                                             only the soundboard (LW_CLASSIC_MUSIC) plays tracks.
@@ -190,6 +193,17 @@
     });
     // Magazine out, new one in, then the slide or bolt: two clicks 0.16 s apart at the very end.
     const magazine = (o, d, r, weight) => clicks(o, [[0.06, 1000, 0.8], [d * 0.44, 3000, 0.9], [d - 0.34, 4600, 1], [d - 0.18, 2100, 0.9 + weight * 0.12]], r);
+
+    /* Parts of a reload, one sound for each thing the hands do. Metal is a hard tick plus a few short
+     * uneven ringing notes; a slide of metal on metal is a moving hiss. All sit above 500 Hz, where a
+     * phone speaker is clear. */
+    const metal = (o, t, f, g, ring = 0.06, weight = 0) => {
+      noise(o, { t, d: 0.012, f: f * 1.6, m: 'bp', q: 0.9, g: g * 1.5, k: 4 });
+      noise(o, { t, d: 0.04, f, m: 'bp', q: 2, g: g * 1.1, k: 5 });
+      [1, 1.62, 2.41, 3.37].forEach((m, i) => tone(o, { t, d: ring * (1 - i * 0.16), f: f * m * 0.8, g: g * 0.3 / (i + 1), k: 5 }));
+      if (weight) { tone(o, { t, d: 0.05, f: 620, f2: 380, sweep: 2, g: g * weight, k: 4.5, drive: 1.8 }); noise(o, { t, d: 0.03, f: 700, m: 'bp', q: 1.2, g: g * weight, k: 4 }); }
+    };
+    const scrape = (o, t, d, f, f2, g) => noise(o, { t, d, f, f2, m: 'bp', q: 2, a: d * 0.35, g, k: 3 });
 
     const SFX = {
       // Your first gun: thump, then a crack that rings.
@@ -434,6 +448,43 @@
       ar15_reload: { d: 2.2, peak: 0.34, make(o) { magazine(o, 2.2, 1.25, 0); } },
       ak47_reload: { d: 2.5, peak: 0.34, make(o) { magazine(o, 2.5, 0.75, 2); } },
       scar_reload: { d: 2.4, peak: 0.34, make(o) { magazine(o, 2.4, 0.95, 2); } },
+      // The parts of a reload, played by LWAudio.cue(name, gun) as the hands get there.
+      cue_magOut: { d: 0.2, peak: 0.34, takes: 2, make(o, v) { // catch pressed, magazine slides free
+        metal(o, 0, 1500 + v * 90, 0.8, 0.04); scrape(o, 0.02, 0.15, 1900, 1000, 0.9);
+      } },
+      cue_magIn: { d: 0.18, peak: 0.42, takes: 2, make(o, v) { // home with the heel of the hand, then the catch
+        metal(o, 0, 1150 + v * 60, 1, 0.06, 0.9); metal(o, 0.035, 2900, 0.7, 0.05);
+      } },
+      cue_boltBack: { d: 0.12, peak: 0.36, takes: 2, make(o, v) { // short, because the bolt slams home right after
+        scrape(o, 0, 0.07, 1700, 3000, 0.9); metal(o, 0.045, 2100 + v * 120, 0.8, 0.05);
+      } },
+      cue_bolt: { d: 0.22, peak: 0.46, takes: 2, make(o, v) {
+        metal(o, 0, 1750 + v * 80, 1.1, 0.11, 1.1); metal(o, 0.018, 3600, 0.5, 0.06);
+      } },
+      cue_slide: { d: 0.2, peak: 0.46, takes: 2, make(o, v) { // lighter and brighter than a bolt
+        scrape(o, 0, 0.03, 2600, 4200, 0.6); metal(o, 0.014, 2300 + v * 100, 1.1, 0.09, 0.7); metal(o, 0.034, 4600, 0.5, 0.05);
+      } },
+      cue_shell: { d: 0.17, peak: 0.36, takes: 4, make(o, v) { // plastic and brass pushed past a spring
+        const r = 1 + (v - 1.5) * 0.05;
+        scrape(o, 0, 0.06, 900 * r, 1500 * r, 0.8); metal(o, 0.05, 1350 * r, 0.8, 0.035, 0.5); metal(o, 0.085, 3100 * r, 0.45, 0.04);
+      } },
+      cue_pump: { d: 0.36, peak: 0.5, takes: 2, make(o, v) { // back, then forward
+        scrape(o, 0, 0.07, 1300, 900, 0.7); metal(o, 0.03, 1250 + v * 60, 0.9, 0.06, 0.9);
+        scrape(o, 0.1, 0.06, 1000, 1700, 0.7); metal(o, 0.145, 1600 + v * 60, 1.15, 0.09, 1.1);
+      } },
+      cue_coverOpen: { d: 0.3, peak: 0.36, make(o) { // latch, then the hinge up to its stop
+        metal(o, 0, 2400, 0.9, 0.05); scrape(o, 0.03, 0.15, 800, 1500, 0.6); metal(o, 0.17, 950, 0.6, 0.11, 0.4);
+      } },
+      cue_belt: { d: 0.4, peak: 0.34, make(o) { // linked rounds rattle over the tray, then settle
+        [0, 0.035, 0.064, 0.1, 0.13, 0.168, 0.2, 0.245].forEach((t, i) => metal(o, t, 2500 + rand() * 1700, 0.45 + rand() * 0.4, 0.06));
+        metal(o, 0.29, 1300, 0.9, 0.05, 0.5);
+      } },
+      cue_coverClose: { d: 0.28, peak: 0.48, make(o) { // sheet steel pressed shut, then the latch
+        metal(o, 0, 880, 1.2, 0.13, 1.2); metal(o, 0.055, 2700, 0.7, 0.05);
+      } },
+      cue_charge: { d: 0.34, peak: 0.44, make(o) { // handle back and let go; the pitch stays mechanical
+        scrape(o, 0, 0.13, 1200, 2500, 0.9); metal(o, 0.12, 1900, 0.8, 0.05); metal(o, 0.2, 1500, 1.1, 0.09, 1);
+      } },
       // Doom hits under the announcer: one to open, one on the word "dead".
       lucas_dead: { d: 3.4, peak: 0.8, make(o) {
         [[0, 0.8], [1.6, 1.1]].forEach(([t, g]) => {
@@ -717,6 +768,7 @@
   const COOLDOWN = { rush: 12, lucas_dead: 4 }; // seconds, shared by all callers
   const LONG_DUCK = { win: 2.6, lose: 2.6, rush: 3.6, lucas_dead: 2.4 };
   const MIN_GAP = 0.03;      // seconds between two starts of the same sound
+  const CUE_PITCH = { mg: 0.84, ak47: 0.88, scatter: 0.92, scar: 0.95, deagle: 1, pulse: 1.05, rail: 1.1, ar15: 1.12 }; // heavy guns sound lower
   const DUCK = { deagle_shot: 0.75, explosion: 0.45, grenade_explode: 0.45, boss_die: 0.3, boss_spawn: 0.4, flash_bang: 0.2, rocket_launch: 0.7, rush: 0.3, lucas_dead: 0.25, scatter_shot: 0.65, rail_shot: 0.65, win: 0.15, lose: 0.15 };
 
   const voiceBuffers = {};
@@ -1031,6 +1083,8 @@
     loop,
     shot: (gun, o) => play(synth.sfxNames.includes(gun + '_shot') ? gun + '_shot' : 'fire', o),
     reload: (gun, o) => play(synth.sfxNames.includes(gun + '_reload') ? gun + '_reload' : 'reload', o),
+    // One part of a reload. False if the name is unknown, so the page can fall back.
+    cue: (name, gun, o) => synth.sfxNames.includes('cue_' + name) && play('cue_' + name, Object.assign({}, o, { rate: (CUE_PITCH[gun] || 1) * ((o && o.rate) || 1) })),
     music(name) {
       const n = name || 'off';
       if (n !== 'off' && !SCENES.includes(n)) { console.warn('LWAudio: unknown music "' + n + '"'); return; }
