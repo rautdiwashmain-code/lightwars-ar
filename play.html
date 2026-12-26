@@ -239,6 +239,11 @@ body:not(.lwc-edit) #hud.bagged #slots button{visibility:hidden}
 }
 @media(min-height:481px),(orientation:portrait){#ret .new{display:none}#slots img{width:84%;height:24px;object-fit:contain}#grenade img{width:80%;height:80%;object-fit:contain}}
 .turned #cam,.turned .camv{inset:auto;width:100vh;height:100vw;left:calc(50vw - 50vh);top:calc(50vh - 50vw)}
+/* the gun picker */
+#arms{position:fixed;right:calc(var(--r) + var(--in,30px) + 68px);bottom:calc(var(--low,90px) + var(--big,84px) + 8px);width:48px;height:48px;border-radius:50%;border:2px solid #fffffff2;background:var(--glass);color:#fff;display:grid;place-items:center;align-content:center;padding:0}#arms svg{width:24px;height:22px}#arms span{font:700 9px/1 Saira,system-ui,sans-serif}#arms[aria-expanded=true]{background:#fff;color:#131a28}#arms[hidden],#armsbox[hidden],body.out:not(.grey) :is(#arms,#armsbox){display:none}
+#armsbox{position:fixed;z-index:3;left:50%;transform:translateX(-50%);top:calc(var(--t) + 42px);display:grid;grid-template-columns:repeat(4,86px);gap:6px;padding:7px;border-radius:10px;background:#0b110fd9}#armsbox button{height:52px;padding:2px 0 0;border:1.5px solid #ffffff4d;border-radius:7px;background:#ffffff14;color:#fff;display:grid;justify-items:center;align-content:center;gap:2px;touch-action:none}#armsbox img{width:66px;height:28px;object-fit:contain;filter:brightness(1.7) drop-shadow(0 0 1px #fff);pointer-events:none}#armsbox span{font:600 11px/1 Saira,system-ui,sans-serif;white-space:nowrap}#armsbox .on{border-color:var(--you);color:var(--you)}#armsbox .down{background:#ffffff4d}
+@media(max-height:370px){#armsbox{grid-template-columns:repeat(4,74px);gap:4px;padding:5px;top:calc(var(--t) + 34px)}#armsbox button{height:42px}#armsbox img{height:22px}#armsbox span{font-size:10px}}@media(max-height:330px){#armsbox{grid-template-columns:repeat(4,68px)}#armsbox button{height:36px}#armsbox img{height:17px}}
+@media(orientation:portrait){#armsbox{grid-template-columns:repeat(2,110px)}}
 /* ---------- Home, gun screen and Settings ---------- */
 :is(.xoff,#x1#x2#x3){display:none!important}
 #title{overflow-y:auto;touch-action:pan-y;justify-content:flex-start!important;gap:10px}#title *{touch-action:pan-y}
@@ -391,6 +396,7 @@ body.out:not(.grey) :is(#hp,#hpn,#amn,#mag,#stains,#fire,#aim,#grenade,#shield,#
   <button id="camera" data-ctl="Camera" aria-label="Turn camera on" hidden><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.500"/><path class="slash" d="M3 3l18 18"/></svg><span>Camera off</span></button>
   <button id="mic" data-ctl="Mic" aria-label="Turn mic on" hidden></button><div id="talk"></div>
   <canvas id="map" data-ctl="Mini-map" width="224" height="252" aria-label="Mini-map" hidden></canvas>
+  <button id="arms" data-ctl="Guns" aria-label="Choose any gun" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M2 7h13l1 1h6v2h-6l-1 2h-4l-1.500 4H7l1-4H6l-3 2z"/><path d="M12 20h8m-2.500-2.500L20 20l-2.500 2.500"/></svg><span>Guns</span></button><div id="armsbox" role="group" aria-label="Guns" hidden></div>
   <div id="slots"></div><div id="buff"></div>
   <button id="rmed" class="side" data-ctl="Med kit" aria-label="Med kit"><svg viewBox="0 0 26 22" fill="currentColor" fill-rule="evenodd"><path d="M9 2h8v3h7v15H2V5h7zM11 4v1h4V4zM11 8v3H8v3h3v3h4v-3h3v-3h-3V8z"/></svg><span></span></button>
   <button id="bag" data-ctl="Bag" aria-label="Gadgets" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linejoin="round"><path d="M4 9h16v12H4zM8 9V6a4 4 0 0 1 8 0v3M4 14h16"/></svg></button>
@@ -457,17 +463,17 @@ body.out:not(.grey) :is(#hp,#hpn,#amn,#mag,#stains,#fire,#aim,#grenade,#shield,#
 (() => { const b = document.getElementById('play'), stuck = () => { if (!b.disabled || !/Loading|slow/i.test(b.textContent)) return; b.disabled = false; b.textContent = 'Tap to reload'; b.onclick = () => location.reload(); };
   window.addEventListener('error', e => { if (b.disabled && !e.target?.src) setTimeout(stuck, 300); }, true); window.addEventListener('unhandledrejection', () => setTimeout(stuck, 300)); setTimeout(() => { if (b.disabled) b.textContent = 'Loading, slow internet'; }, 12000); setTimeout(stuck, 45000); })();
 </script>
-<script src="audio/lightwars-audio.js?v=46"></script>
-<script src="shield/lw-shield.js?v=46"></script>
-<script src="map/lw-map.js?v=46"></script>
-<script src="voice/lw-voice.js?v=46"></script>
-<script src="controls/lw-controls.js?v=46"></script>
-<script src="cover/lw-cover.js?v=46"></script>
-<script src="visuals/lw-visuals.global.js?v=46"></script>
-<script src="visuals/lw-bombs.js?v=46"></script>
+<script src="audio/lightwars-audio.js?v=47"></script>
+<script src="shield/lw-shield.js?v=47"></script>
+<script src="map/lw-map.js?v=47"></script>
+<script src="voice/lw-voice.js?v=47"></script>
+<script src="controls/lw-controls.js?v=47"></script>
+<script src="cover/lw-cover.js?v=47"></script>
+<script src="visuals/lw-visuals.global.js?v=47"></script>
+<script src="visuals/lw-bombs.js?v=47"></script>
 <script type="module">
-import { MED, walkDetector } from './pvp/med.js?v=46';
-import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=46';
+import { MED, walkDetector } from './pvp/med.js?v=47';
+import { group as lootGroup, pickKind, lootAmount } from './pvp/loot.js?v=47';
 /* ---------- Everything you may want to retune or re-theme lives here ---------- */
 const CONFIG = {
   colors: { you: 0xd2ff3c, foe: 0xff4260, hull: 0xe6eae2, dark: 0x2a322f, night: 0x0b110f, power: 0x59d8ff },
@@ -533,6 +539,7 @@ const EXTRAS = {
   replay: ['Kill replay', 'Your best kill in slow motion after each round', 0, ''],
   temple: ['Defend the temple', 'A new mode beside Solo', 0, '#temple'],
   adventure: ['Adventure', 'The Ash Host climbs out of your floor, and you call your two guards, Pride and Silence. Two modes beside Solo', 1, '#adventure,#laststand'],
+  anygun: ['Any gun, any time', 'The Guns button in a match opens every gun. Gun Game and Rounds keep their own', 1, '#arms'],
   guards: ['Guards in friend matches', 'Call Pride or Silence with the Guards button. One at a time, then they rest', 1, ''],
   selfie: ['Selfie badge', 'Your photo on the card when you tag someone', 0, '.x-selfie,#photos'],
 };
@@ -643,6 +650,14 @@ function tickReload(dt) {
   if (!(S.reload > 0)) return; S.reload -= dt * (1 + S.lamp * CONFIG.player.lampReload) / CONFIG.guns[S.gun].reload; if (S.reload > 0) return;
   S.reload = 0; const G = CONFIG.guns[S.gun], a = has(S.gun), n = Math.min(G.mag - a.mag, a.reserve); a.mag += n; a.reserve -= n; buzz(15); snd.fx('weapon_swap', null, () => snd.play('square', 300, 500, .06, .15), .6);
 }
+/* Every gun, at any moment: the Guns button. The gun goes into the first slot and each gun keeps its own rounds. */
+const ALL_GUNS = [...PICKS, 'rail'], mainGun = () => S.main || myGun;
+const freeGuns = () => ex('anygun') && !extras?.locked() && !(S.mode === 'pvp' && pvp?.state?.round);
+function takeGun(id) {
+  if (!ALL_GUNS.includes(id) || !['play', 'pvp'].includes(S.mode) || !freeGuns() || !canUse(id)) return; if (id === S.gun) return; const there = slots.indexOf(id); if (there > 0) return pickSlot(there);
+  S.main = id; slots[0] = id; if (PICKS.includes(id)) { myGun = id; store.set('lw-gun', id); if (S.mode === 'pvp') { tune(); sendLook(); } }
+  if (!has(id)) { fillGun(id); if (S.adventure) S.ammo[id].reserve = Infinity; } if (!slots.includes(S.lastGun)) S.lastGun = id; pickSlot(0);
+}
 let gunFresh = true; // the next frame puts the gun straight in its place, instead of letting it fly in across the picture
 function useGun(id) { S.reload = 0; S.gun = id; gunFresh = true; for (const k in guns) guns[k].object3d.visible = k === id; gun = guns[id] || null; S.kick.set(0, 0); }
 function pickSlot(i) {
@@ -661,13 +676,13 @@ function unlock(why) {
 /* An extra switched while a Solo game waits changes only its own part of what you carry. */
 function refit(k) {
   if (k === 'khukuri') slots[3] = own.khukuri ? 'khukuri' : null;
-  if (k === 'second') { slots[1] = own.second ? myGun === 'mg' ? 'pulse' : 'mg' : null; if (slots[1] && !has(slots[1])) fillGun(slots[1]); }
+  if (k === 'second') { slots[1] = own.second ? mainGun() === 'mg' ? 'pulse' : 'mg' : null; if (slots[1] && !has(slots[1])) fillGun(slots[1]); }
   if (k === 'crates') { if (!own.crates) S.spareWas = {}; for (const id of slots) if (has(id)) { if (!own.crates) S.spareWas[id] = S.ammo[id].reserve; S.ammo[id].reserve = own.crates ? S.spareWas?.[id] ?? CONFIG.guns[id].reserve : Infinity; } }
   if (k === 'rockets') { if (own.rockets) Object.assign(S.kit, S.kitWas || { rocket: CONFIG.kit.rocket, flash: CONFIG.kit.flash }); else { S.kitWas = { rocket: S.kit.rocket, flash: S.kit.flash }; S.kit.rocket = S.kit.flash = 0; } }
   if (k === 'meds') { S.med = null; if (own.meds) S.meds = S.medsWas ?? MED.start; else { S.medsWas = S.meds; S.meds = 0; } }
   if (!slots.includes(S.gun)) useGun(slots[0]); if (!slots.includes(S.lastGun)) S.lastGun = slots[0];
 }
-function resetGuns() { tune(); S.streak = 0; S.led = false; S.ammo = {}; slots[0] = myGun; slots[1] = ex('second') ? myGun === 'mg' ? 'pulse' : 'mg' : null; slots[2] = null; slots[3] = ex('khukuri') ? 'khukuri' : null; for (const id of slots) if (id && !CONFIG.guns[id].melee) fillGun(id); S.lastGun = myGun; useGun(myGun); }
+function resetGuns() { tune(); S.streak = 0; S.led = false; S.ammo = {}; slots[0] = mainGun(); slots[1] = ex('second') ? mainGun() === 'mg' ? 'pulse' : 'mg' : null; slots[2] = null; slots[3] = ex('khukuri') ? 'khukuri' : null; for (const id of slots) if (id && !CONFIG.guns[id].melee) fillGun(id); S.lastGun = slots[0]; useGun(slots[0]); }
 const GUN_ART = {
   deagle: 'M35.6 25.5L35.1 25.2L35.2 24.2L33.7 17.4L32.0 17.9L26.8 17.4L25.6 16.2L25.2 13.0L17.2 13.0L14.1 11.3L13.5 8.6L11.2 8.4L11.0 5.3L11.2 4.2L12.0 3.8L12.0 2.5L12.6 2.5L13.6 3.8L14.1 3.8L14.1 3.4L14.6 3.4L14.7 3.8L15.2 3.4L15.7 3.4L15.7 3.8L16.2 3.8L16.2 3.4L16.8 3.8L17.2 3.8L17.3 3.4L17.7 3.4L17.8 3.8L18.3 3.4L18.8 3.4L18.9 3.8L19.4 3.4L19.9 3.8L20.3 3.8L20.4 3.4L20.8 3.4L20.9 3.8L21.4 3.4L21.9 3.4L22.0 3.8L22.5 3.4L22.9 3.4L23.0 3.8L23.4 3.8L23.5 3.4L24.0 3.8L24.5 3.4L25.0 3.4L25.1 3.8L26.0 3.4L26.1 3.8L28.4 4.0L28.7 7.4L29.0 4.2L44.8 4.5L45.0 5.1L43.9 6.1L43.5 6.0L43.3 8.6L44.9 10.4L43.2 11.7L39.0 12.6L38.9 16.5L40.9 23.3L41.6 23.4L41.6 24.4zM43.0 4.1L42.2 4.0L42.2 2.7L43.1 2.8zM32.4 17.0L33.1 15.8L32.5 12.9L31.0 13.0L30.7 14.6L29.6 16.2L29.1 16.0L29.8 14.2L29.6 13.0L26.3 13.0L26.4 15.4L27.1 16.4z', ar15: 'M41.8 7.9L27.5 7.6L31.7 7.6L31.4 4.9L34.8 4.9L34.9 7.1L34.5 7.6L41.7 7.4zM27.0 10.5L12.1 10.4L12.0 9.6L2.1 9.8L2.0 8.7L12.0 8.6L12.2 7.4L26.4 7.4L27.1 7.9zM29.1 23.1L25.6 21.9L26.8 19.6L27.5 16.5L27.3 8.1L53.7 8.2L54.0 16.0L51.7 15.6L50.0 12.9L47.6 10.8L45.8 10.5L45.4 10.1L42.5 10.2L42.4 9.7L42.4 11.7L39.8 12.6L39.7 14.7L40.8 18.9L41.3 19.0L40.9 19.6L37.6 20.2L36.7 15.5L35.8 15.8L32.5 15.3L31.9 14.5L31.9 12.5L31.5 12.5L30.2 19.9zM35.9 15.2L36.3 14.6L36.0 12.8L35.2 12.7L34.3 14.8L34.0 14.6L34.3 12.7L32.4 12.9L32.8 14.9z', ak47: 'M23.4 22.6L21.2 19.7L23.2 17.9L24.6 15.4L25.3 11.7L26.0 11.6L25.7 9.0L25.4 10.7L16.9 10.4L16.6 10.7L16.4 9.5L2.2 9.6L2.0 8.4L5.6 8.5L6.2 5.4L6.8 5.5L7.4 8.5L13.5 8.5L13.7 7.1L14.7 6.8L23.3 6.8L23.6 7.8L24.5 6.7L27.5 6.5L27.6 5.7L27.7 7.2L27.1 7.3L27.3 8.9L27.8 8.9L27.9 7.3L39.9 7.3L40.3 9.1L45.8 9.2L54.0 10.2L53.2 16.4L42.5 12.1L40.2 11.4L37.9 11.8L37.8 14.1L39.4 18.9L35.9 19.5L35.5 19.3L34.8 14.9L30.5 14.7L30.0 13.9L30.0 11.8L29.2 11.8L28.9 13.0L28.8 12.2L28.3 15.7L27.1 18.5L25.4 20.8zM17.0 8.7L23.5 8.4L23.5 8.1L15.6 8.1L15.7 8.5L16.8 8.4zM16.3 10.0L4.8 9.8L16.3 9.7zM34.0 14.6L34.4 13.8L34.1 12.1L33.2 12.1L32.3 14.1L32.3 12.1L30.4 12.3L31.0 14.3z', scar: 'M29.4 22.6L25.5 21.6L26.6 16.5L25.7 11.8L14.7 12.1L13.9 11.7L13.9 11.2L2.2 11.3L2.0 9.9L12.1 10.0L12.2 9.7L10.7 9.7L10.6 9.1L12.2 9.1L12.2 9.6L12.6 8.9L13.7 8.9L13.9 9.9L14.1 8.4L14.4 8.6L29.0 8.4L29.2 8.6L29.1 7.8L29.8 7.7L29.9 5.4L32.5 5.4L32.7 7.7L34.2 7.7L34.5 8.6L41.2 8.4L41.2 8.9L42.4 9.3L43.4 9.2L43.9 8.4L49.7 8.3L50.7 9.3L52.4 9.5L53.0 10.4L53.1 9.8L53.6 9.9L54.0 16.0L53.4 18.0L52.9 18.0L53.0 17.4L49.4 17.4L47.8 14.8L45.8 13.1L41.3 12.0L41.0 13.3L39.2 13.8L39.0 15.3L40.3 20.3L40.7 20.4L40.8 20.9L37.0 21.6L36.1 16.9L35.2 17.2L31.8 16.7L31.3 16.2L31.0 13.9L30.7 15.6L30.3 16.0zM35.3 16.6L35.7 16.0L35.4 14.1L34.5 14.2L33.8 16.1L33.4 16.1L33.7 14.1L31.6 14.4L32.1 16.2z',
   pulse: 'M27.6 24.3L27.2 23.8L26.2 15.7L25.7 15.3L25.1 13.6L24.9 15.9L24.3 16.6L20.6 17.1L19.7 16.8L18.7 21.9L14.6 21.2L16.3 16.1L16.3 13.5L13.3 12.7L12.9 10.8L10.0 10.8L6.8 11.8L3.1 17.3L0.7 18.0L0.8 8.5L10.4 8.3L10.8 8.8L12.9 8.8L13.1 8.3L13.7 8.3L14.1 7.7L14.5 8.0L14.8 7.7L15.1 8.0L15.5 7.7L15.8 8.0L16.1 7.7L16.5 8.0L16.8 7.7L19.3 8.0L19.7 7.7L20.0 8.0L20.1 7.0L20.9 6.9L20.9 3.9L21.8 3.7L25.4 4.0L25.4 6.9L26.5 7.3L27.0 8.0L27.4 7.7L27.7 8.0L28.0 7.7L28.3 8.0L30.9 7.7L31.1 8.2L32.3 7.7L32.6 8.0L33.0 7.7L33.3 8.0L33.6 7.7L34.0 8.0L34.3 7.7L34.6 8.0L35.0 7.7L35.3 8.0L35.6 7.7L36.0 8.0L36.2 7.7L36.6 8.0L36.9 7.7L37.2 8.0L37.6 7.7L37.9 8.0L38.2 7.7L38.6 8.0L38.9 7.7L39.2 8.0L39.6 7.7L42.1 8.0L42.5 7.7L42.8 8.0L43.1 7.7L43.5 8.0L44.0 7.4L45.5 7.5L45.9 8.3L46.7 8.5L46.7 9.2L55.5 9.1L55.5 10.5L55.1 10.6L46.7 10.4L46.7 11.0L46.2 11.2L31.3 11.3L31.2 12.5L30.3 14.3L30.3 15.7L29.8 16.0L30.9 22.9L31.3 23.5zM20.8 16.5L24.0 16.0L24.4 14.0L22.3 13.8L22.6 15.8L22.2 16.0L21.3 13.8L20.5 13.8L20.1 15.8L20.3 16.4z', mg: 'M2 8h8V5h16v3h6v-2h20v3H34v2h18v3H34v2h-6l2 8h-9l-2-7h-3l-2 5H6l2-6H2z',
@@ -675,8 +690,15 @@ const GUN_ART = {
   scatter: 'M2 9l10-2h38v4H34v2h14v3H20l-3 3h-5l-4 7H2l3-9z', rail: 'M2 10h8l2-4h12v3h30v2H26v2h28v2H24l-3 4h-4l-2 7H8l2-8H2z',
 };
 $('slots').append(...slots.map((_, i) => { const b = document.createElement('button'); b.innerHTML = '<img alt=""><span></span>'; return b; }));
+/* The gun picker */
+const armsBox = $('armsbox'); let armsT = 0;
+for (const id of ALL_GUNS) { const b = document.createElement('button'); b.dataset.gun = id; b.append(new Image(), document.createElement('span')); b.lastChild.textContent = CONFIG.guns[id].name; b.setAttribute('aria-label', CONFIG.guns[id].name); armsBox.append(b); }
+function openGuns(on) { armsBox.hidden = !on; $('arms').setAttribute('aria-expanded', String(on)); clearTimeout(armsT); if (!on) return; for (const b of armsBox.children) { b.firstChild.src = gunPic(b.dataset.gun).src; b.classList.toggle('on', b.dataset.gun === S.gun); } armsT = setTimeout(openGuns, 8000, false); }
+/* The pictures are drawn on the home screen, one at a time, so that opening the picker in a fight does not stutter. */
+const warmGuns = (i = 0) => { clearTimeout(warmGuns.t); if (i < ALL_GUNS.length) warmGuns.t = setTimeout(() => { if (S.mode === 'title') { gunPic(ALL_GUNS[i]); warmGuns(i + 1); } }, 250); };
 let slotWas = ''; // the way the gun buttons are laid out; moved buttons are placed again when it changes
 function hudSlots() {
+  set('ag', freeGuns() && S.hp > 0, v => { $('arms').hidden = !v; if (!v) openGuns(false); });
   const two = clean.matches && !ex('crates') && !ex('earned') && !$('hud').classList.contains('bagged') && slots.filter(Boolean).length === 2; // two weapons: one round button for the other one
   set('s2', two, v => $('slots').classList.toggle('two', v)); set('s3', two && !$('bag').classList.contains('xoff'), v => $('slots').classList.toggle('far', v));
   [...$('slots').children].forEach((b, i) => {
@@ -824,17 +846,11 @@ const buzz = p => { try { navigator.vibrate?.(p) } catch {} };
 
 /* The phone's main camera sees about 67 degrees along its long side (my estimate from its 26 mm lens). The picture is cropped to fill the screen, so the angle that is left depends on the screen's shape. */
 const view = { fov: CONFIG.fov };
-/* Scope. The 3D view and the camera picture always zoom by the same amount. Where the browser offers the camera's own zoom
-   the picture stays sharp; otherwise it is enlarged and gets softer. Friend battles only enlarge, because hits read the picture. */
-const scope = { zoom: 1, last: {}, hw: 1, busy: false, max: 1, base: 1, range: () => CONFIG.guns[S.gun].zoom || [1, 1] };
-scope.probe = () => { scope.hw = scope.max = scope.base = 1; scope.busy = false; try { const t = stream?.getVideoTracks()[0], z = t?.getCapabilities?.().zoom; if (z) { scope.base = t.getSettings().zoom || 1; scope.max = z.max / scope.base; } } catch {} };
+/* Scope. The 3D view and the camera picture always zoom by the same amount, and the picture is only ever enlarged on the page.
+   The phone's own camera zoom is left alone: it answers late or not at all, and the picture then shrank to a part of the screen. */
+const scope = { zoom: 1, last: {}, hw: 1, range: () => CONFIG.guns[S.gun].zoom || [1, 1] };
 scope.open = () => { const [a, b] = scope.range(); S.aiming = true; scope.zoom = clamp(scope.last[S.gun] || a, 1, b); if (b > 2.5) tell('Slide up on AIM to zoom in', true); };
 scope.slide = k => { if (!S.aiming) return; scope.zoom = scope.last[S.gun] = clamp(scope.zoom * k, 1, scope.range()[1]); };
-scope.camera = () => {
-  const want = S.aiming && S.mode === 'play' && scope.zoom > 2.4 ? Math.min(scope.max, 2 ** Math.floor(Math.log2(scope.zoom / 1.2))) : 1, t = stream?.getVideoTracks()[0];
-  if (scope.busy || !t || scope.max < 1.5 || want === scope.hw) return; scope.busy = true;
-  t.applyConstraints({ advanced: [{ zoom: want * scope.base }] }).then(() => new Promise(r => setTimeout(r, 90))).then(() => { scope.hw = want; }, () => { scope.max = scope.hw = 1; }).finally(() => { scope.busy = false; });
-};
 /* Hand shake grows with zoom, so above 2x the aim is smoothed and the picture is shifted by the same amount to stay in step. */
 const steady = { q: new Quaternion(), i: new Quaternion(), v: new V3(), x: 0, y: 0 };
 function steadyAim(dt, z) {
@@ -987,9 +1003,9 @@ function clearField() {
   for (const e of S.foes) gone(e); for (const k of ['bolts', 'shots', 'orbs']) { for (const b of S[k]) { scene.remove(b.o); b.trail?.stop?.(); b.pv?.dispose(); b.o.userData.free?.(); } S[k] = []; } drawStains([]);
   for (const f of fx) scene.remove(f.o); fx.length = 0; S.foes = []; vis?.fx.clearMarks?.(); cover?.reset(); bombs?.clear();
 }
-const shutMenus = () => { for (const id of ['armory', 'smith', 'setup', 'around', 'camhelp']) $(id).hidden = true; };
+const shutMenus = () => { openGuns(false); for (const id of ['armory', 'smith', 'setup', 'around', 'camhelp']) $(id).hidden = true; };
 function newGame() {
-  clearField(); shutMenus(); earned = 0; showcase.visible = false; resetGuns(); S.spin = S.slash = 0;
+  clearField(); shutMenus(); earned = 0; showcase.visible = false; S.main = null; resetGuns(); S.spin = S.slash = 0;
   Object.assign(S, { mode: 'play', t: 0, hp: CONFIG.player.hp, score: 0, combo: 1, comboT: 0, wave: 0, queue: [], gap: 1.2, lamp: 0, lampT: 0, cool: 0, lootT: 7, supplied: 0, sos: 0, hitWho: 0, firing: false, aiming: false, kills: 0, fired: 0, landed: 0, kit: freshKit(), meds: ex('meds') ? MED.start : 0, med: null, dbl: 0, side: 0, slideT: 0, dodgeCd: 0, beatT: 0, beatN: 0, bossE: null, shake: 0, told: {}, hurtT: 0, white: 0, hitT: 0, dealt: 0, taken: 0, topCombo: 1, kitWas: null, medsWas: null, waveBest: gear.wave });
   shield?.reset(); shield?.setPlayer({ name: $('name').value }); recenter(); for (const id of ['title', 'over', 'pause']) $(id).hidden = true; $('hud').hidden = false; $('dodge').hidden = look.motion; camText(); layout?.refresh();
   $('white').style.opacity = $('hurt').style.opacity = 0; hud(true); extras?.newGame();
@@ -1397,12 +1413,12 @@ async function openPvp(first) {
   const fail = t => { stopCam(); setBackdrop(false); $('tell').textContent = t; }; vis?.loadHuman?.();
   try {
     const cam = await openCam(1920, 1080); if (ask !== asked) return fail(said); if (!cam) { fail('Playing with friends needs the camera.'); return camHelp(() => openPvp(first)); }
-    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=46'), import('./pvp/lobby.js?v=46'), import('./pvp/shop.js?v=46')]); if (ask !== asked) return fail(said);
-    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own, countdownMs: 2500 }, hitFoe: w => extras?.hitFoe(w) || false, hitKeeper: w => extras?.hitKeeper(w) ?? null, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=46')).mountMarks($('marks'), pvp, $('cam'));
+    const [m, l, shop] = await Promise.all([import('./pvp/pvp.js?v=47'), import('./pvp/lobby.js?v=47'), import('./pvp/shop.js?v=47')]); if (ask !== asked) return fail(said);
+    pvp = m.create({ video: $('cam'), getWeapon: pvpWeapon, rules: { crateGuns: CRATE_GUNS, extras: own, countdownMs: 2500 }, hitFoe: w => extras?.hitFoe(w) || false, hitKeeper: w => extras?.hitKeeper(w) ?? null, hasLine: (id) => !ex('lines') || !!extras?.hasLine(id), getZoom: () => scope.hw, getHeading: () => cover && look.seen ? window.LWCover.heading(look.q) : null, getShield: () => shield && { state: shield.state, busy: window.LWShield.busy, setHands: n => shield.setHands(n) }, ...window.lwPvpOptions }); pvp.prepare().catch(() => {}); marks = (await import('./pvp/marks.js?v=47')).mountMarks($('marks'), pvp, $('cam'));
     voice = window.LWVoice?.create({ pvp, button: $('mic'), chips: $('talk'), session: t => window.LWAudio?.session?.(t), onTalk: on => window.LWAudio?.setVolume({ music: on ? .15 : .5 }), note: t => S.mode === 'pvp' && note(t), ...window.lwVoiceOptions }) ?? null;
     map = window.LWMap?.create({ pvp, canvas: $('map'), heading: () => look.seen && window.LWCover ? window.LWCover.heading(look.q) : null, zoom: () => scope.hw, note: t => S.mode === 'pvp' && note(t), onChange: on => $('place').textContent = 'Share my location: ' + (on ? 'on' : 'off') }) ?? null; $('place').textContent = 'Share my location: off';
     setBackdrop(true); showcase.visible = false; S.mode = 'lobby'; $('title').hidden = true; $('pvp').hidden = false; $('pvp').className = 'lob';
-    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=46'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, sheet: matchSheet, gun: p => p.id === pvp?.state?.me ? gunPic(p.look?.gun) : gunPic(p.look?.gun, {}, skins()[0]?.id), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up(), onBack: () => pause() }); unmount = () => { offLobby(); offShop(); };
+    pvpOffs = [...Object.entries(pvpEvents), ...Object.entries(coverEvents)].map(([k, f]) => pvp.on(k, f)); pvpOffs.push(...(extras?.enter(pvp) || [])); { const m = await import('./pvp/selfie.js?v=47'); selfie = m.selfiePanel(pvp, selfieCam); photos = m.badgePhotos($('photos'), pvp, { below: $('msg') }); } const offLobby = l.mountLobby($('pvp'), pvp, { onPlay: beginMatch, onClose: toTitle, first, modes: () => own.modes, sheet: matchSheet, gun: p => p.id === pvp?.state?.me ? gunPic(p.look?.gun) : gunPic(p.look?.gun, {}, skins()[0]?.id), extra: both(roomPanel(), lookPanel(), xwrap('selfie', selfie.el), xwrap('voice', voice?.panel), xwrap('map', map?.panel)) }), offShop = shop.mountRounds(roundsBox, pvp, { onSound: k => k === 'no' ? snd.no() : snd.up(), onBack: () => pause() }); unmount = () => { offLobby(); offShop(); };
   } catch (e) { console.warn(e); closePvp(); fail('Could not open the friends mode. Check your connection and try again.'); $('title').hidden = false; showcase.visible = true; S.mode = 'title'; }
   finally { home.forEach(b => b.disabled = false); if ($('tell').textContent === 'Opening the camera') $('tell').textContent = said; }
 }
@@ -1416,7 +1432,7 @@ function drawAlive(s, me) {
 const sight = on => $('ticks').setAttribute('stroke', on ? '#ff4260' : '#fff');
 const freshKit = () => ({ ...CONFIG.kit, ...(ex('rockets') ? null : { rocket: 0, flash: 0 }) }), restock = () => Object.assign(S, { seen: false, kit: freshKit() });
 function beginMatch() {
-  clearField(); shutMenus(); earned = 0; Object.assign(S, { fired: 0, landed: 0, dealt: 0, taken: 0, heads: 0, ended: null, liveAt: performance.now(), outAt: 0 }); Object.assign(S, { mode: 'pvp', t: 0, hp: 100, alive: true, meds: MED.start, med: null, side: 0, slideT: 0, cool: 0, spin: 0, lootN: 0, slash: 0, lootClock: undefined, dbl: 0, lamp: 0, lampT: 0, firing: false, aiming: false, bossE: null, told: {}, count: 0, hurtT: 0, white: 0, combo: 1, wave: 0, queue: [], mixT: 0, fakes: [] }); S.meds = ex('meds') ? MED.start : 0; showExtras(); restock(); resetGuns(); shield?.reset(); shield?.setPlayer({ name: who(pvp?.state?.me) }); ex('shield') && shield?.start().then(ok => ok && S.mode === 'pvp' && note('Hold up your left hand for a shield'));
+  clearField(); shutMenus(); earned = 0; Object.assign(S, { fired: 0, landed: 0, dealt: 0, taken: 0, heads: 0, ended: null, liveAt: performance.now(), outAt: 0 }); Object.assign(S, { mode: 'pvp', t: 0, hp: 100, alive: true, meds: MED.start, med: null, side: 0, slideT: 0, cool: 0, spin: 0, lootN: 0, slash: 0, lootClock: undefined, dbl: 0, lamp: 0, lampT: 0, firing: false, aiming: false, bossE: null, told: {}, count: 0, hurtT: 0, white: 0, combo: 1, wave: 0, queue: [], mixT: 0, fakes: [] }); S.meds = ex('meds') ? MED.start : 0; showExtras(); restock(); S.main = null; resetGuns(); shield?.reset(); shield?.setPlayer({ name: who(pvp?.state?.me) }); ex('shield') && shield?.start().then(ok => ok && S.mode === 'pvp' && note('Hold up your left hand for a shield'));
   $('pvp').className = 'lob off'; $('hud').hidden = false; camText(); $('mic').hidden = !voice; $('dodge').hidden = true; $('alive').hidden = false; takeLoadout(); layout?.refresh(); $('radar').hidden = true; $('map').hidden = $('place').hidden = !map; $('mark').hidden = false; $('clock').hidden = false; $('boss').hidden = $('bossn').hidden = true; for (const a of arrows) a.style.opacity = 0; eyeAt.set(0, 0, 0); extras?.begin();
 }
 function endMatch() { if (S.mode !== 'pvp') return; outView(false); standUp(); photos?.clear(); layout?.close(); drawStains([]); S.mode = 'lobby'; S.firing = S.aiming = false; shield?.stop(); shield?.reset(); clearField(); snd.quiet(); snd.music('menu'); $('hud').hidden = $('pause').hidden = true; $('pvp').className = 'lob'; $('hurt').style.opacity = $('white').style.opacity = 0; sight(false); }
@@ -1555,8 +1571,8 @@ function step(dt) {
     p.lerp(gunAt.set(q.x, q.y - (S.reload > 0 ? .035 * Math.sin(Math.PI * Math.min(1, S.reload)) : 0), q.z), k); gunSize += (small - gunSize) * k; gunRig.scale.setScalar(q.scale * gunSize); gunHold.position.y = -.16 * gunDip; gunRig.rotation.y += (q.turn[1] - gunRig.rotation.y) * k;
     const n = halfTan(camera.fov) / halfTan(view.fov); gunHold.scale.set(n, n, 1); gun.setSupport?.(!guarding()); gun.setReload?.(S.reload > 0 ? 1 - S.reload : 0);
     gun.setAim(S.aiming); gun.setCharge?.(has(S.gun) ? S.reload > 0 ? 1 - S.reload : has(S.gun).mag / CONFIG.guns[S.gun].mag : 1); }
-  scope.camera(); if (camera.fov > view.fov + .02) { camera.fov = view.fov; camera.updateProjectionMatrix(); } /* never wider than the lens: the picture would shrink on the screen */ const f = 2 * Math.atan(halfTan(view.fov) / (S.aiming ? scope.zoom : 1)) * 180 / Math.PI; if (Math.abs(camera.fov - f) > .02) { camera.fov += (f - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
-  const now = halfTan(view.fov) / halfTan(camera.fov); const place = `translate(${steady.x.toFixed(1)}px,${steady.y.toFixed(1)}px) scale(${(now / scope.hw).toFixed(3)})` + (turned() ? ` rotate(${-turned()}deg)` : ''); $('cam').style.transform = place; if (camView) camView.style.transform = place;
+  if (camera.fov > view.fov + .02) { camera.fov = view.fov; camera.updateProjectionMatrix(); } /* never wider than the lens: the picture would shrink on the screen */ const f = 2 * Math.atan(halfTan(view.fov) / (S.aiming ? scope.zoom : 1)) * 180 / Math.PI; if (Math.abs(camera.fov - f) > .02) { camera.fov += (f - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
+  const now = halfTan(view.fov) / halfTan(camera.fov); const place = `translate(${steady.x.toFixed(1)}px,${steady.y.toFixed(1)}px) scale(${Math.max(1, now).toFixed(3)})` + (turned() ? ` rotate(${-turned()}deg)` : ''); $('cam').style.transform = place; if (camView) camView.style.transform = place;
   set('zo', S.aiming && scope.range()[1] > 1 ? scope.zoom.toFixed(1).replace('.0', '') + '×' : 'AIM', v => $('aim').textContent = v); set('zs', now > 3.2, v => $('scope').style.opacity = v ? 1 : 0);
   if (S.mode === 'play') tick(dt); if (S.mode === 'pvp') tickPvp(dt); if (S.mode === 'play' || S.mode === 'pvp') { coverTick(dt); bombTick(dt); } if (S.mode === 'play' || S.mode === 'pvp') { shield?.setPlayer({ hp: S.hp }); shield?.update(dt); showHands(); } drawLaser(); vis?.update(dt); tipView(); fadeFx(dt); if (S.mode === 'play') hud();
 }
@@ -1594,7 +1610,7 @@ async function openCam(width, height, useWide = false) {
     // Some Android phones need a moment to let go of the camera, or refuse the size: ask again, more simply each time.
     const asks = [useWide && wide.id ? { deviceId: { exact: wide.id }, ...size } : { facingMode: { ideal: 'environment' }, ...size }, { facingMode: { ideal: 'environment' }, ...size }, { facingMode: 'environment' }, true];
     for (let i = 0; ; i++) try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: asks[i] }); if (i) useWide = false; break; } catch (e) { if (i === asks.length - 1 || !navigator.mediaDevices || ['NotAllowedError', 'SecurityError', 'NotFoundError'].includes(e?.name)) throw e; await new Promise(r => setTimeout(r, 350)); }
-    wide.on = useWide && !!wide.id; $('cam').srcObject = stream; $('cam').hidden = false; { const t = stream.getVideoTracks()[0]; t.onended = reviveCam; t.onunmute = () => $('cam').play().catch(() => {}); } camStarts++; camShape = ''; showCam(); await Promise.race([$('cam').play().catch(() => {}), new Promise(r => setTimeout(r, 2500))]); scope.probe(); fitView();
+    wide.on = useWide && !!wide.id; $('cam').srcObject = stream; $('cam').hidden = false; { const t = stream.getVideoTracks()[0]; t.onended = reviveCam; t.onunmute = () => $('cam').play().catch(() => {}); } camStarts++; camShape = ''; showCam(); await Promise.race([$('cam').play().catch(() => {}), new Promise(r => setTimeout(r, 2500))]); fitView();
     wide.id ??= (await navigator.mediaDevices.enumerateDevices().catch(() => [])).find(d => d.kind === 'videoinput' && /ultra.?wide/i.test(d.label) && !/front/i.test(d.label))?.deviceId ?? null; return true;
   } catch (e) { camError = navigator.mediaDevices ? e?.name || 'Error' : 'Unsupported'; stopCam(); return false; }
 }
@@ -1682,7 +1698,7 @@ function gunPic(id, fit = guns[id] && CONFIG.guns[id] && !CONFIG.guns[id].melee 
 }
 { const g = $('grenade'); if (vis) g.firstChild.replaceWith(gunPic('grenade')); }
 for (const e of document.querySelectorAll('[data-pic]')) { const add = () => { const g = gunPic(e.dataset.pic, {}, skins()[0]?.id); g.alt = ''; return g; }; e.append(add()); if (e.classList.contains('x')) e.append(add()); }
-function showGun() { $('gunbtn').querySelector('img').src = gunPic(myGun).src; $('gunbtn').querySelector('b').textContent = CONFIG.guns[myGun].name; $('skinbtn').querySelector('b').textContent = skins().find(f => f.id === skinOf(myGun))?.name || 'Factory'; $('purse').textContent = gear.credits.toLocaleString() + ' credits'; if (vis) dress(guns[myGun], myGun, partsOn() ? fitOf(myGun) : {}); roomPanel.now?.draw(); }
+function showGun() { $('gunbtn').querySelector('img').src = gunPic(myGun).src; $('gunbtn').querySelector('b').textContent = CONFIG.guns[myGun].name; $('skinbtn').querySelector('b').textContent = skins().find(f => f.id === skinOf(myGun))?.name || 'Factory'; $('purse').textContent = gear.credits.toLocaleString() + ' credits'; if (vis) dress(guns[myGun], myGun, partsOn() ? fitOf(myGun) : {}); roomPanel.now?.draw(); warmGuns(); }
 let looking = myGun;
 function drawArmory() {
   const G = withParts(looking, fitOf(looking)), top = k => Math.max(...PICKS.map(i => k(withParts(i, fitOf(i))))), a = $('armory'); a.querySelector('h2').textContent = G.name; a.querySelector('small').textContent = looking === myGun ? 'Your gun' : ''; a.querySelector('.main img').src = gunPic(looking).src; a.querySelector('.main img').alt = G.name;
@@ -1757,7 +1773,7 @@ function hold(el, down, up) {
 }
 hold($('fire'), () => { S.firing = true; if (guarding()) note('Lower your shield to shoot'); }, () => S.firing = false); hold($('aim'), e => { scope.y = e.clientY; scope.open(); snd.fx('aim_on'); }, () => { S.aiming = false; snd.fx('aim_off'); }); hold($('shield'), () => ex('shield') && shield?.setHeld(true), () => shield?.setHeld(false)); hold($('gl'));
 $('aim').addEventListener('pointermove', e => { if (!drags.has(e.pointerId)) return; scope.slide(2 ** ((scope.y - e.clientY) / 60)); scope.y = e.clientY; }); addEventListener('wheel', e => scope.slide(2 ** (-e.deltaY / 400)), { passive: true });
-hold($('rocket'), () => launch('rocket')); for (const k of ['grenade', 'flash']) { hold($(k), e => pinOut(k, e), e => throwOut(k, e)); $(k).addEventListener('pointermove', e => { if (bombs?.held && (look.motion || S.mode === 'pvp')) bombs.cancel = Math.hypot(e.clientX - bombAim.x, e.clientY - bombAim.y) > 90; }); } hold($('dodge'), () => dodge()); hold($('mark'), () => { if (!ex('marks')) return; const r = pvp?.mark(); if (!r?.id) { snd.no(); note('Point at an enemy to mark them'); } }); hold($('mine'), useMine); hold($('rmed'), useMed); [...$('slots').children].forEach((b, i) => hold(b, () => pickSlot(i)));
+hold($('rocket'), () => launch('rocket')); for (const k of ['grenade', 'flash']) { hold($(k), e => pinOut(k, e), e => throwOut(k, e)); $(k).addEventListener('pointermove', e => { if (bombs?.held && (look.motion || S.mode === 'pvp')) bombs.cancel = Math.hypot(e.clientX - bombAim.x, e.clientY - bombAim.y) > 90; }); } hold($('dodge'), () => dodge()); hold($('mark'), () => { if (!ex('marks')) return; const r = pvp?.mark(); if (!r?.id) { snd.no(); note('Point at an enemy to mark them'); } }); hold($('mine'), useMine); hold($('rmed'), useMed); [...$('slots').children].forEach((b, i) => hold(b, () => pickSlot(i))); hold($('arms'), () => openGuns(armsBox.hidden)); for (const b of armsBox.children) hold(b, () => { openGuns(false); takeGun(b.dataset.gun); });
 
 let pausedAt = -1e9; const pause = () => { if ($('pause').hidden) pausedAt = performance.now(); if (S.mode === 'pvp') { S.firing = S.aiming = false; $('center').hidden = true; $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('pause').querySelector('h2').textContent = 'Match still running'; return; } if (S.mode !== 'play' && !(camBusy && S.mode === 'pause' && $('pause').hidden)) return; $('center').hidden = false; $('pause').querySelector('h2').textContent = 'Paused'; S.mode = 'pause'; shield?.setHeld(false); snd.quiet(); S.firing = S.aiming = false; look.keys = {}; document.exitPointerLock?.(); $('pause').hidden = false; $('rate').textContent = pace.ms ? `Smoothness: ${Math.round(1000 / pace.ms)} frames per second` : ''; $('hud').hidden = true; };
 const resume = () => { if (S.mode === 'pvp') { $('pause').hidden = true; $('cam').play().catch(() => {}); return; } S.mode = 'play'; snd.start(); $('pause').hidden = true; $('hud').hidden = false; reviveCam(); };
@@ -1801,10 +1817,10 @@ addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { S.firing =
 addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat && (!['play', 'pause'].includes(S.mode) || ['setup', 'smith', 'armory', 'around', 'camhelp'].some(id => !$(id).hidden))) return void goBack(); if (S.mode === 'pvp') { if (e.key === ' ') S.firing = true; if (e.key === 'Shift' && !e.repeat) scope.open(); const k = { 1: 'rocket', 2: 'grenade', 3: 'flash' }[e.key]; if (k && !e.repeat) k === 'rocket' ? launch(k) : pinOut(k); if (e.key.toLowerCase() === 'e' && !e.repeat) swapGun(); if (!e.repeat && e.key === '5') useMine(); if (!e.repeat && e.key === '6') useMed(); return; } if (S.mode === 'pause' && e.key === 'Escape') return resume(); if (S.mode !== 'play') return; look.keys[e.key] = 1; const k = e.key.toLowerCase(); if (k === ' ') { S.firing = true; e.preventDefault(); } if (e.repeat) return; if (k === 'shift') scope.open(); if (k === 'q') ex('shield') && shield?.setHeld(true); if (k === 'e') swapGun(); if (k === '1') launch('rocket'); if (k === '2') pinOut('grenade'); if (k === '3') pinOut('flash'); if (k === '5') useMine(); if (k === '6') useMed(); if (k === 'a') dodge(-1); if (k === 'd') dodge(1); if (k === 'escape' || k === 'p') pause(); });
 addEventListener('keyup', e => { delete look.keys[e.key]; if (e.key === '2') throwOut('grenade'); if (e.key === '3') throwOut('flash'); if (e.key === ' ') S.firing = false; if (e.key === 'Shift') S.aiming = false; if (e.key.toLowerCase() === 'q') shield?.setHeld(false); });
 
-try { extras = (await import('./extras/lw-extras.js?v=46')).create({ pictureScale, renderer, damage, blast, launch, kill, burst, startReload, guns, gunRig, room, arena, get gun() { return gun; }, spawn, gone, shootAt, hurt, beam, polar, end, eye: () => eyeAt.clone(), get shield() { return shield; }, ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
+try { extras = (await import('./extras/lw-extras.js?v=47')).create({ pictureScale, renderer, damage, blast, launch, kill, burst, startReload, guns, gunRig, room, arena, get gun() { return gun; }, spawn, gone, shootAt, hurt, beam, polar, end, eye: () => eyeAt.clone(), get shield() { return shield; }, ex, THREE, $, S, CONFIG, scene, camera, vis, snd, say, note, tell, buzz, store, look, slots, set, left, setLoadout, useGun, placeLoot, heading, toPhone, sight, who, arrow: arrows[0], zoom: () => halfTan(view.fov) / halfTan(camera.fov) / scope.hw, get pvp() { return pvp; } }); }
 catch (e) { console.warn('Extras not used', e); }
 toTitle();
-applied = ''; showExtras(); shell?.changed(); if (location.hash === '#test') window.lw = { gear, CONFIG, ex, own, setBackdrop, flip, openArmory, openSetup, gunPic, bombs, get extras() { return extras }, dropSupplies, wide, camOn, camOff, pace, keepPace, renderer, drawStains, cover, useMine, useMed, startReload, setLoadout, addAmmo, left, scope, steady, markHit, bearing, hurt, unlock, LOOT, placeLoot, take, look2: look, get gun() { return gun }, get stream() { return stream }, set stream(v) { stream = v }, view, fitView, laser, room, roomLight, swapGun, useGun, pickSlot, slots, lootGun, firstHit, barrel, get pvp() { return pvp }, shield, S, lampLevel, readLamp, step, look, camera, CONFIG, spawn, spawnBoss, nextWave, newGame, launch, dodge, drop, kill, scene, fx, render: () => renderer.render(scene, camera) }; else renderer.setAnimationLoop(frame);
+applied = ''; showExtras(); shell?.changed(); if (location.hash === '#test') window.lw = { gear, CONFIG, ex, own, setBackdrop, flip, openArmory, openSetup, gunPic, bombs, get extras() { return extras }, dropSupplies, wide, camOn, camOff, pace, keepPace, renderer, drawStains, cover, useMine, useMed, startReload, setLoadout, addAmmo, left, scope, steady, markHit, bearing, hurt, unlock, LOOT, placeLoot, take, look2: look, takeGun, freeGuns, get gun() { return gun }, get stream() { return stream }, set stream(v) { stream = v }, view, fitView, laser, room, roomLight, swapGun, useGun, pickSlot, slots, lootGun, firstHit, barrel, get pvp() { return pvp }, shield, S, lampLevel, readLamp, step, look, camera, CONFIG, spawn, spawnBoss, nextWave, newGame, launch, dodge, drop, kill, scene, fx, render: () => renderer.render(scene, camera) }; else renderer.setAnimationLoop(frame);
 </script>
 </body>
 </html>

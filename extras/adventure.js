@@ -1,15 +1,15 @@
 // Adventure: a mode for one player. The Ash Host climbs out of your floor, wave after wave, and every eighth wave one of its five lords comes. You carry every gun,
 // call artillery, and call your two guards, Pride and Silence, to fight beside you. lw-extras.js calls the hooks returned here.
 // Nothing is loaded or drawn until the mode is started.
-import { createPeople } from './people.js?v=46';
-import { createGear } from './gear.js?v=46';
-import { createGrowls } from './growls.js?v=46';
-import { strike } from './moves.js?v=46';
-import { createLastStand } from './laststand.js?v=46';
-import { createWorkshop } from './workshop.js?v=46';
-import { createGuards, createGuardFight, GUARDS } from './guards.js?v=46';
-import { createHost, LORDS } from './host.js?v=46';
-import { createShadows } from './shadows.js?v=46';
+import { createPeople } from './people.js?v=47';
+import { createGear } from './gear.js?v=47';
+import { createGrowls } from './growls.js?v=47';
+import { strike } from './moves.js?v=47';
+import { createLastStand } from './laststand.js?v=47';
+import { createWorkshop } from './workshop.js?v=47';
+import { createGuards, createGuardFight, GUARDS } from './guards.js?v=47';
+import { createHost, LORDS } from './host.js?v=47';
+import { createShadows } from './shadows.js?v=47';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SLOTS = ['pulse', 'scar', 'ak47', 'deagle', 'mg', 'launcher', 'khukuri'];

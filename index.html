@@ -54,7 +54,7 @@ const soon = () => { fit(); for (const t of [60, 250, 600, 1200]) setTimeout(() 
 addEventListener('resize', fit); document.addEventListener('fullscreenchange', soon); addEventListener('orientationchange', soon); visualViewport?.addEventListener('resize', () => setTimeout(fit, 60));
 for (const t of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
 frame.allow = 'camera; microphone; accelerometer; gyroscope; magnetometer; autoplay; fullscreen; screen-wake-lock; clipboard-write; web-share; geolocation';
-frame.title = 'Lightwars AR'; frame.src = 'play.html?v=46' + location.search.replace('?', '&') + location.hash; soon(); document.body.append(frame); frame.onload = () => frame.contentWindow.focus();
+frame.title = 'Lightwars AR'; frame.src = 'play.html?v=47' + location.search.replace('?', '&') + location.hash; soon(); document.body.append(frame); frame.onload = () => frame.contentWindow.focus();
 </script>
 </body>
 </html>

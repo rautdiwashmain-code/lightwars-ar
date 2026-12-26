@@ -1,6 +1,6 @@
 // Your two guards, both of them your dark side. Ahankar is pride: huge, calm, a black sun at his back, and everything before him kneels.
 // Maun is silence: a masked man with a pistol and a khukuri who never stands still. Both are our own.
-import { MOVES, strike } from './moves.js?v=46';
+import { MOVES, strike } from './moves.js?v=47';
 const TAU = Math.PI * 2, LR = Math.PI / 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), M = { metal: 0.9 };
 export const GUARDS = [
   { id: 300, way: 'pride', name: 'Ahankar', title: 'your pride', line: 'Do not hurry. They will still lose.', says: ['Kneel.', 'Is that all of you?', 'I felt nothing.', 'You may look at me.'], hair: 'curtain', beard: 'full', under: 0x0d0c0c, main: 0x1b1815, dark: 0x0d0c0b, trim: 0xe2a01c, glow: 0xffa526, lit: 0xff7a10, cape: 0x0c0a0b, hem: 0x3a2608, wide: 0.3, long: 1.3, size: 1.4, bulk: 1.32, head: 0.86, hp: 1300, speed: 1.25, reach: 0.95 },
